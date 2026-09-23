@@ -1,10 +1,16 @@
 import { ICONS } from "./icons";
 import { Lock, ArrowRight } from "lucide-react";
 
-export default function ServiceCard({ icon, title, desc, locked, index = 0 }) {
+export default function ServiceCard({ icon, title, desc, locked, index = 0, onOpen }) {
   const Icon = ICONS[icon];
+  const clickable = Boolean(onOpen) && !locked;
+  const Tag = clickable ? "button" : "div";
   return (
-    <div className={`service-card${locked ? " is-locked" : ""}`} style={{ "--i": index }}>
+    <Tag
+      className={`service-card${locked ? " is-locked" : ""}${clickable ? " is-clickable" : ""}`}
+      style={{ "--i": index }}
+      {...(clickable ? { type: "button", onClick: onOpen } : {})}
+    >
       <div className="service-card-icon">
         <Icon size={18} strokeWidth={1.8} />
       </div>
@@ -21,6 +27,6 @@ export default function ServiceCard({ icon, title, desc, locked, index = 0 }) {
           <ArrowRight size={13} strokeWidth={2} />
         </span>
       )}
-    </div>
+    </Tag>
   );
 }

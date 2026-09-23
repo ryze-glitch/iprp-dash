@@ -114,6 +114,13 @@ export const services = [
   },
   {
     category: "personale",
+    icon: "Briefcase",
+    title: "Risorse Umane",
+    desc: "Rilascio equipaggiamento e personale",
+    view: "hr",
+  },
+  {
+    category: "personale",
     icon: "CalendarDays",
     title: "Turni di Servizio",
     desc: "Pianifica e consulta i turni",

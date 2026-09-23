@@ -30,7 +30,7 @@ export function useBuildWatcher() {
         if (cancelled || !latest || latest === BUILD_ID) return;
         if (sessionStorage.getItem(RELOAD_FLAG) === latest) return;
         sessionStorage.setItem(RELOAD_FLAG, latest);
-        window.location.replace(`/?v=${encodeURIComponent(latest)}`);
+        window.location.replace(`/?v=${encodeURIComponent(latest)}${window.location.hash}`);
       } catch {
         // offline: riprova al prossimo giro
       }

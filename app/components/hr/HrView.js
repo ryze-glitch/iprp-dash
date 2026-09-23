@@ -1,0 +1,56 @@
+"use client";
+
+import { useState } from "react";
+import { Lock, PackageCheck, ShieldCheck } from "lucide-react";
+import EquipmentRelease from "./EquipmentRelease";
+import AccessManager from "./AccessManager";
+import { useHrAccess } from "./useHr";
+
+export default function HrView({ profile }) {
+  const { allowed, isOwner } = useHrAccess(profile.discordId);
+  const [tab, setTab] = useState("equip");
+
+  if (allowed === undefined) {
+    return <p className="tb-empty">Verifica accesso…</p>;
+  }
+
+  if (!allowed) {
+    return (
+      <div className="hr-denied">
+        <Lock size={22} strokeWidth={1.8} />
+        <h3>Accesso riservato</h3>
+        <p>Non sei abilitato alla sezione Risorse Umane. Chiedi al responsabile di aggiungerti.</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="hr">
+      <div className="tabs hr-tabs" role="tablist">
+        <button
+          className={`tab${tab === "equip" ? " is-active" : ""}`}
+          role="tab"
+          aria-selected={tab === "equip"}
+          onClick={() => setTab("equip")}
+        >
+          <PackageCheck size={13} strokeWidth={2} />
+          Rilascio Equipaggiamento
+        </button>
+        {isOwner ? (
+          <button
+            className={`tab${tab === "access" ? " is-active" : ""}`}
+            role="tab"
+            aria-selected={tab === "access"}
+            onClick={() => setTab("access")}
+          >
+            <ShieldCheck size={13} strokeWidth={2} />
+            Gestione accessi
+          </button>
+        ) : null}
+      </div>
+      <div className="hr-panel" key={tab}>
+        {tab === "access" && isOwner ? <AccessManager profile={profile} /> : <EquipmentRelease profile={profile} />}
+      </div>
+    </div>
+  );
+}

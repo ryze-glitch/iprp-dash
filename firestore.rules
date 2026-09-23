@@ -50,5 +50,63 @@ service cloud.firestore {
         && isHighRank(request.resource.data.updatedBy);
       allow delete: if false;
     }
+
+    // ---------------------------------------------------------------
+    // Risorse Umane. Come per le foto, senza Firebase Auth l'ID di chi
+    // scrive ("updatedBy"/"by") non è verificabile: le regole bloccano
+    // firme non autorizzate e dati malformati, non chi falsifica di
+    // proposito l'ID del responsabile.
+    // ---------------------------------------------------------------
+    function isHrOwner(id) {
+      return id == "1387684968536477756"; // tenere allineato con lib/hr.js
+    }
+
+    function isHrMember(id) {
+      let path = /databases/$(database)/documents/hrAccess/$(id);
+      return isHrOwner(id) || (exists(path) && get(path).data.active == true);
+    }
+
+    match /hrAccess/{discordId} {
+      allow read: if true;
+      allow create, update: if isHrOwner(request.resource.data.updatedBy)
+        && request.resource.data.keys().hasOnly(["nome", "matricola", "qualifica", "active", "updatedBy", "updatedAt"])
+        && request.resource.data.active is bool
+        && request.resource.data.updatedAt == request.time
+        && exists(/databases/$(database)/documents/roster/$(discordId));
+      allow delete: if false;
+    }
+
+    match /hrConfig/main {
+      allow read: if true;
+      allow create, update: if isHrOwner(request.resource.data.updatedBy)
+        && request.resource.data.keys().hasOnly(["equipWebhook", "updatedBy", "updatedAt"])
+        && request.resource.data.equipWebhook is string
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    match /hrConfig/equipCounter {
+      allow read: if true;
+      allow create, update: if request.resource.data.keys().hasOnly(["value", "by", "updatedAt"])
+        && request.resource.data.value is int
+        && request.resource.data.value >= 0
+        && request.resource.data.updatedAt == request.time
+        && (isHrOwner(request.resource.data.by)
+            || (isHrMember(request.resource.data.by)
+                && request.resource.data.value == (resource == null ? 0 : resource.data.value) + 1));
+      allow delete: if false;
+    }
+
+    match /hrEquipment/{number} {
+      allow read: if true;
+      allow create: if isHrMember(request.resource.data.by)
+        && request.resource.data.number is int
+        && string(request.resource.data.number) == number
+        && request.resource.data.status == "pending";
+      allow update: if isHrMember(request.resource.data.by)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["status", "by"])
+        && request.resource.data.status in ["sent", "error"];
+      allow delete: if false;
+    }
   }
 }

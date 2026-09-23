@@ -24,9 +24,11 @@ import {
   Bell,
   LogOut,
   RefreshCw,
+  Briefcase,
 } from "lucide-react";
 
 export const ICONS = {
+  Briefcase,
   Siren,
   FileText,
   Users,
