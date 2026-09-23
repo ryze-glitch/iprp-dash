@@ -9,14 +9,15 @@ import { fade, pageSwap } from "@/lib/motion";
 import ServiceCard from "./ServiceCard";
 import TopbarActions from "./TopbarActions";
 import { usePresence } from "./usePresence";
-import HrView from "./hr/HrView";
-import HierarchyView from "./HierarchyView";
+import { SECTIONS } from "./sections/registry";
 import { useHrAccess, useRoster } from "./hr/useHr";
 import { openView, useView } from "./useView";
 
 export default function Dashboard({ profile, onLogout, onSync, syncing, onManagePhotos }) {
   const [active, setActive] = useState("tutto");
-  const view = useView();
+  const route = useView();
+  const section = SECTIONS[route];
+  const view = section ? route : "home";
   const { allowed: hrAllowed } = useHrAccess(profile.discordId);
   const roster = useRoster();
   const rank = rankInfo(profile.qualifica);
@@ -39,27 +40,17 @@ export default function Dashboard({ profile, onLogout, onSync, syncing, onManage
       <div className="topbar">
         <div className="topbar-heading">
           <AnimatePresence mode="wait" initial={false}>
-            {view === "gerarchia" ? (
-              <motion.div key="hier-head" {...pageSwap}>
+            {section ? (
+              <motion.div key={`${view}-head`} {...pageSwap}>
                 <button type="button" className="back-link" onClick={() => openView("home")}>
                   <ArrowLeft size={14} strokeWidth={2} />
                   Torna alla dashboard
                 </button>
                 <h1 className="topbar-title">
-                  <span>Gerarchia</span>
+                  {section.title[0] ? `${section.title[0]} ` : null}
+                  <span>{section.title[1]}</span>
                 </h1>
-                <p className="topbar-sub">L&apos;organico della Polizia di Stato ordinato per grado, dal Dirigente Generale all&apos;Allievo Agente.</p>
-              </motion.div>
-            ) : view === "hr" ? (
-              <motion.div key="hr-head" {...pageSwap}>
-                <button type="button" className="back-link" onClick={() => openView("home")}>
-                  <ArrowLeft size={14} strokeWidth={2} />
-                  Torna alla dashboard
-                </button>
-                <h1 className="topbar-title">
-                  Risorse <span>Umane</span>
-                </h1>
-                <p className="topbar-sub">Rilascio equipaggiamento agli agenti, con invio automatico su Discord.</p>
+                <p className="topbar-sub">{section.sub}</p>
               </motion.div>
             ) : (
               <motion.div key="home-head" {...pageSwap}>
@@ -89,10 +80,8 @@ export default function Dashboard({ profile, onLogout, onSync, syncing, onManage
 
       <AnimatePresence mode="wait" initial={false} onExitComplete={() => window.scrollTo({ top: 0 })}>
       <motion.div key={view} {...pageSwap}>
-      {view === "gerarchia" ? (
-        <HierarchyView profile={profile} onlineIds={onlineIds} />
-      ) : view === "hr" ? (
-        <HrView profile={profile} />
+      {section ? (
+        <section.Component profile={profile} onlineIds={onlineIds} roster={roster} />
       ) : (
         <>
         <div className="stat-grid">
@@ -153,7 +142,8 @@ export default function Dashboard({ profile, onLogout, onSync, syncing, onManage
                       index={i}
                       {...item}
                       locked={item.view === "hr" ? !hrAllowed : item.locked}
-                      onOpen={item.view ? () => openView(item.view) : undefined}
+                      soon={!item.view || !SECTIONS[item.view]}
+                      onOpen={item.view && SECTIONS[item.view] ? () => openView(item.view) : undefined}
                     />
                   ))}
                 </div>

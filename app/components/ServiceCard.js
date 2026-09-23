@@ -1,5 +1,5 @@
 import { ICONS } from "./icons";
-import { Lock, ArrowRight } from "lucide-react";
+import { Lock, ArrowRight, Hourglass } from "lucide-react";
 
 // Un solo aggiornamento per frame, qualunque sia la frequenza del mouse.
 function trackPointer(e) {
@@ -15,15 +15,15 @@ function trackPointer(e) {
   });
 }
 
-export default function ServiceCard({ icon, title, desc, locked, index = 0, onOpen }) {
+export default function ServiceCard({ icon, title, desc, locked, soon, index = 0, onOpen }) {
   const Icon = ICONS[icon];
-  const clickable = Boolean(onOpen) && !locked;
+  const clickable = Boolean(onOpen) && !locked && !soon;
   const Tag = clickable ? "button" : "div";
   return (
     <Tag
-      className={`service-card${locked ? " is-locked" : ""}${clickable ? " is-clickable" : ""}`}
+      className={`service-card${locked || soon ? " is-locked" : ""}${clickable ? " is-clickable" : ""}`}
       style={{ "--i": index }}
-      onMouseMove={locked ? undefined : trackPointer}
+      onMouseMove={locked || soon ? undefined : trackPointer}
       {...(clickable ? { type: "button", onClick: onOpen } : {})}
     >
       <div className="service-card-icon">
@@ -31,7 +31,12 @@ export default function ServiceCard({ icon, title, desc, locked, index = 0, onOp
       </div>
       <h3 className="service-card-title">{title}</h3>
       <p className="service-card-desc">{desc}</p>
-      {locked ? (
+      {soon ? (
+        <span className="service-card-lock">
+          <Hourglass size={12} strokeWidth={2} />
+          In arrivo
+        </span>
+      ) : locked ? (
         <span className="service-card-lock">
           <Lock size={12} strokeWidth={2} />
           Accesso riservato

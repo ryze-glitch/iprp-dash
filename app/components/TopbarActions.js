@@ -1,16 +1,19 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { dropdown, toastSlide } from "@/lib/motion";
-import { Bell, BellOff, Camera, ChevronDown, Clock, LogIn, LogOut, RefreshCw } from "lucide-react";
+import { Bell, BellOff, Camera, ChevronDown, Clock, LogIn, LogOut, Mail, RefreshCw } from "lucide-react";
 import { canManagePhotos, rankLabel } from "@/lib/ranks";
 import { DiscordIcon } from "./icons";
 import SessionTimer from "./SessionTimer";
 import { initials } from "@/lib/initials";
 import { useAgentPhoto } from "./useLiveDoc";
 import { RankLine } from "./Rank";
+import { openView, useView } from "./useView";
+import { useUnreadMail } from "./sections/mail/useMail";
+import { tsMillis } from "@/lib/dates";
 
 function useDropdown() {
   const [open, setOpen] = useState(false);
@@ -44,6 +47,19 @@ function timeAgo(at, now) {
 }
 
 function EventLine({ event }) {
+  if (event.type === "mail") {
+    return (
+      <>
+        <span className="tb-event-icon is-mail" aria-hidden="true">
+          <Mail size={13} strokeWidth={2} />
+        </span>
+        <span className="tb-event-text">
+          <strong>{event.nome}</strong> ti ha scritto
+          <small>{event.subject}</small>
+        </span>
+      </>
+    );
+  }
   const join = event.type === "join";
   return (
     <>
@@ -59,6 +75,31 @@ function EventLine({ event }) {
 }
 
 const TOAST_MS = 4500;
+
+// Messaggi arrivati durante la sessione (non quelli già in casella al
+// login). Il primo snapshot può arrivare tardi, insieme al messaggio nuovo:
+// per questo si confronta anche l'orario di invio con l'apertura della pagina.
+function useMailEvents(unread) {
+  const known = useRef(null);
+  const mountedAt = useRef(Date.now());
+  const [events, setEvents] = useState([]);
+
+  useEffect(() => {
+    if (!unread) return;
+    if (!known.current) {
+      known.current = new Set(unread.filter((m) => tsMillis(m.createdAt) < mountedAt.current).map((m) => m.id));
+    }
+    const fresh = unread.filter((m) => !known.current.has(m.id));
+    if (!fresh.length) return;
+    fresh.forEach((m) => known.current.add(m.id));
+    setEvents((ev) => [
+      ...fresh.map((m) => ({ id: `mail-${m.id}`, type: "mail", nome: m.fromNome, subject: m.subject, at: Date.now() })),
+      ...ev,
+    ]);
+  }, [unread]);
+
+  return events;
+}
 
 function useToasts(events) {
   const [toasts, setToasts] = useState([]);
@@ -104,7 +145,11 @@ export default function TopbarActions({
   const canEdit = canManagePhotos(profile.qualifica);
   const [seenAt, setSeenAt] = useState(() => Date.now());
   const unread = events.filter((e) => e.at > seenAt).length;
-  const toasts = useToasts(events);
+  const view = useView();
+  const { inbox, unread: unreadMail } = useUnreadMail(profile.discordId);
+  const mailEvents = useMailEvents(inbox ? unreadMail : null);
+  const toastEvents = useMemo(() => [...mailEvents, ...events], [mailEvents, events]);
+  const toasts = useToasts(toastEvents);
   const now = Date.now();
 
   useEffect(() => {
@@ -142,6 +187,20 @@ export default function TopbarActions({
       </div>
 
       <span className="tb-sep" aria-hidden="true" />
+
+      <button
+        className={`tb-btn${view === "posta" ? " is-open" : ""}`}
+        aria-label={unreadMail.length ? `Posta Interna, ${unreadMail.length} da leggere` : "Posta Interna"}
+        title="Posta Interna"
+        onClick={() => openView("posta")}
+      >
+        <Mail size={15} strokeWidth={1.9} />
+        {unreadMail.length ? (
+          <span className="tb-badge" key={unreadMail.length}>
+            {unreadMail.length > 9 ? "9+" : unreadMail.length}
+          </span>
+        ) : null}
+      </button>
 
       <div className="tb-menu" ref={notif.ref}>
         <button
@@ -279,7 +338,13 @@ export default function TopbarActions({
         <div className="toasts" aria-live="polite">
           <AnimatePresence initial={false}>
             {toasts.map((t) => (
-              <motion.div className="toast" key={t.id} layout {...toastSlide}>
+              <motion.div
+                className={`toast${t.type === "mail" ? " is-clickable" : ""}`}
+                key={t.id}
+                layout
+                onClick={t.type === "mail" ? () => openView("posta") : undefined}
+                {...toastSlide}
+              >
                 <EventLine event={t} />
               </motion.div>
             ))}

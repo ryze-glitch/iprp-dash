@@ -2,27 +2,48 @@
 
 import { useEffect, useState } from "react";
 
-// Sezione aperta, condivisa tra la navbar della sidebar e la dashboard.
-// Vive nell'hash dell'indirizzo così un refresh resta nella stessa sezione.
-export const VIEW_HASH = { hr: "risorse-umane", gerarchia: "gerarchia" };
+// Sezione aperta, condivisa tra barra in alto, card dei servizi e dashboard.
+// Vive nell'hash dell'indirizzo (#sezione o #sezione/parametro) così un
+// refresh resta nella stessa sezione.
+export const VIEW_HASH = {
+  gerarchia: "gerarchia",
+  hr: "risorse-umane",
+  posta: "posta-interna",
+  permessi: "richieste-permesso",
+  turni: "turni-di-servizio",
+  rapporti: "revisione-rapporti",
+  udienze: "udienze",
+  formazione: "formazione",
+  fascicolo: "fascicolo-operatore",
+  investigativa: "investigativa",
+  regolamento: "regolamento",
+};
 const EVENT = "iprp:view";
 
-function viewFromHash(hash) {
-  const key = hash.replace(/^#/, "");
-  return Object.keys(VIEW_HASH).find((v) => VIEW_HASH[v] === key) || "home";
+function parseHash(hash) {
+  const [key, param = null] = hash.replace(/^#/, "").split("/");
+  const view = Object.keys(VIEW_HASH).find((v) => VIEW_HASH[v] === key);
+  return view ? { view, param: param && decodeURIComponent(param) } : { view: "home", param: null };
 }
 
-export function openView(next) {
-  const url = next === "home" ? window.location.pathname : `#${VIEW_HASH[next]}`;
+export function openView(next, param) {
+  const url =
+    next === "home"
+      ? window.location.pathname
+      : `#${VIEW_HASH[next]}${param ? `/${encodeURIComponent(param)}` : ""}`;
   window.history.pushState(null, "", url);
   window.dispatchEvent(new Event(EVENT));
 }
 
-export function useView() {
-  const [view, setView] = useState("home");
+export function useRoute() {
+  const [route, setRoute] = useState({ view: "home", param: null });
 
   useEffect(() => {
-    const read = () => setView(viewFromHash(window.location.hash));
+    const read = () =>
+      setRoute((prev) => {
+        const next = parseHash(window.location.hash);
+        return prev.view === next.view && prev.param === next.param ? prev : next;
+      });
     read();
     window.addEventListener("hashchange", read);
     window.addEventListener("popstate", read);
@@ -34,5 +55,9 @@ export function useView() {
     };
   }, []);
 
-  return view;
+  return route;
+}
+
+export function useView() {
+  return useRoute().view;
 }

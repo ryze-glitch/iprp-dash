@@ -23,11 +23,11 @@ export function useFormatting() {
       ? value.slice(0, a - mark.length) + value.slice(a, b) + value.slice(b + mark.length)
       : value.slice(0, a) + mark + value.slice(a, b) + mark + value.slice(b);
     const shift = wrapped ? -mark.length : mark.length;
+    // DOM aggiornato subito: chi scrive veloce non finisce fuori dai segni
+    f.el.value = next;
+    f.el.setSelectionRange(a + shift, b + shift);
     f.set(next);
-    requestAnimationFrame(() => {
-      f.el.focus();
-      f.el.setSelectionRange(a + shift, b + shift);
-    });
+    if (document.activeElement !== f.el) f.el.focus();
   }
 
   function bind(key, value, setValue) {
