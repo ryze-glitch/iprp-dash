@@ -8,6 +8,10 @@ import Sidebar from "./Sidebar";
 import Dashboard from "./Dashboard";
 
 const STORAGE_KEY = "iprp_profile";
+// Aumentare ad ogni cambio di forma del profilo salvato (nuovi campi letti
+// dai componenti): invalida automaticamente le sessioni vecchie invece di
+// lasciarle "mancanti" di feature finché l'utente non fa logout a mano.
+const PROFILE_VERSION = 2;
 const SESSION_TTL = 1000 * 60 * 60 * 12; // 12 ore
 const DISCORD_CLIENT_ID = "1504517522110812181";
 
@@ -34,7 +38,11 @@ function loadStoredProfile() {
     const raw = sessionStorage.getItem(STORAGE_KEY);
     if (!raw) return null;
     const data = JSON.parse(raw);
-    if (!data.expires || data.expires < Date.now()) {
+    if (
+      !data.expires ||
+      data.expires < Date.now() ||
+      data.version !== PROFILE_VERSION
+    ) {
       sessionStorage.removeItem(STORAGE_KEY);
       return null;
     }
@@ -84,6 +92,7 @@ async function completeLogin(accessToken) {
     ruoli,
     loginAt: Date.now(),
     expires: Date.now() + SESSION_TTL,
+    version: PROFILE_VERSION,
   };
   sessionStorage.setItem(STORAGE_KEY, JSON.stringify(profile));
   return { profile };
