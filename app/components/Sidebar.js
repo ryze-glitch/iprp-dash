@@ -1,10 +1,11 @@
 "use client";
 
-import { Camera, LogOut, Shield } from "lucide-react";
+import { Camera, LogOut } from "lucide-react";
 import { resolveRoles } from "@/lib/discordRoles";
 import { canManagePhotos } from "@/lib/ranks";
 import { initials } from "@/lib/initials";
 import { useAgentPhoto, useRoleMeta } from "./useLiveDoc";
+import { RankCorner, RankLine } from "./Rank";
 
 function RoleChip({ role, index }) {
   const style = { "--i": index, ...(role.color ? { "--role": role.color } : {}) };
@@ -54,6 +55,7 @@ export default function Sidebar({ profile, onLogout, onManagePhotos }) {
           ) : (
             <span aria-hidden="true">{initials(profile.nome)}</span>
           )}
+          <RankCorner qualifica={profile.qualifica} />
           {canEdit ? (
             <button
               className="agent-portrait-edit"
@@ -69,10 +71,7 @@ export default function Sidebar({ profile, onLogout, onManagePhotos }) {
         <div className="sidebar-grado">
           @{profile.username} <span aria-hidden="true">|</span> {profile.matricola}
         </div>
-        <div className="sidebar-clearance">
-          <Shield size={12} strokeWidth={2.2} />
-          {profile.qualifica}
-        </div>
+        <RankLine qualifica={profile.qualifica} className="sidebar-rank" />
 
         <dl className="sidebar-meta">
           <div>

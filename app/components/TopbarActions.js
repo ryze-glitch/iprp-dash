@@ -8,6 +8,7 @@ import { DiscordIcon } from "./icons";
 import SessionTimer from "./SessionTimer";
 import { initials } from "@/lib/initials";
 import { useAgentPhoto } from "./useLiveDoc";
+import { RankLine } from "./Rank";
 
 function useDropdown() {
   const [open, setOpen] = useState(false);
@@ -125,7 +126,9 @@ export default function TopbarActions({
                   <span>
                     {p.nome}
                     {p.self ? <em> (tu)</em> : null}
-                    <small>{p.qualifica}</small>
+                    <small>
+                      <RankLine qualifica={p.qualifica} />
+                    </small>
                   </span>
                 </li>
               ))
@@ -219,7 +222,7 @@ export default function TopbarActions({
               <div>
                 <strong>{profile.nome}</strong>
                 <span>@{profile.username}</span>
-                <span className="tb-profile-rank">{profile.qualifica}</span>
+                <RankLine qualifica={profile.qualifica} className="tb-profile-rank" />
               </div>
             </div>
             <a
