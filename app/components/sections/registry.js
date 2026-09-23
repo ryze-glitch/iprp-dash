@@ -3,6 +3,9 @@ import HrView from "../hr/HrView";
 import MailView from "./mail/MailView";
 import LeaveView from "./leave/LeaveView";
 import ShiftsView from "./shifts/ShiftsView";
+import ReportsView from "./reports/ReportsView";
+import HearingsView from "./hearings/HearingsView";
+import TrainingView from "./training/TrainingView";
 
 // Intestazione e contenuto di ogni sezione aperta dalla dashboard.
 // title: [parte normale, parte in accento]
@@ -31,5 +34,20 @@ export const SECTIONS = {
     title: ["Turni di", "Servizio"],
     sub: "Il calendario settimanale dei turni: prenota il tuo posto.",
     Component: ShiftsView,
+  },
+  rapporti: {
+    title: ["Revisione", "Rapporti"],
+    sub: "Rapporti e verbali di servizio: scrivili, inviali in revisione e seguine l'esito.",
+    Component: ReportsView,
+  },
+  udienze: {
+    title: ["", "Udienze"],
+    sub: "Calendario delle udienze e convocazioni degli agenti come testi.",
+    Component: HearingsView,
+  },
+  formazione: {
+    title: ["", "Formazione"],
+    sub: "Corsi, iscrizioni e certificazioni del personale.",
+    Component: TrainingView,
   },
 };

@@ -1,6 +1,7 @@
 "use client";
 
-import { where } from "firebase/firestore";
+import { addDoc, collection, serverTimestamp, where } from "firebase/firestore";
+import { db } from "@/lib/firebaseClient";
 import { useCollection } from "../../ui/useCollection";
 
 export const MAIL_LIMITS = { subject: 150, body: 8000, to: 300 };
@@ -29,4 +30,23 @@ export function snippet(text, max = 110) {
     .replace(/\s+/g, " ")
     .trim();
   return plain.length > max ? `${plain.slice(0, max - 1)}…` : plain;
+}
+
+// Messaggio automatico (esiti, convocazioni...) firmato da chi compie
+// l'azione. Non blocca mai l'azione principale se l'invio fallisce.
+export function sendMail(profile, to, subject, body) {
+  const list = [...new Set(to)].filter((id) => id && id !== profile.discordId);
+  if (!list.length) return Promise.resolve();
+  return addDoc(collection(db, "mail"), {
+    from: profile.discordId,
+    fromNome: profile.nome,
+    fromQualifica: profile.qualifica || "",
+    to: list.slice(0, MAIL_LIMITS.to),
+    subject: subject.slice(0, MAIL_LIMITS.subject),
+    body: body.slice(0, MAIL_LIMITS.body),
+    broadcast: false,
+    readBy: [],
+    deletedBy: [],
+    createdAt: serverTimestamp(),
+  }).catch(() => {});
 }

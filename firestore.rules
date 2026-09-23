@@ -231,5 +231,124 @@ service cloud.firestore {
           && request.resource.data.updatedAt == request.time));
       allow delete: if false;
     }
+  
+
+    function sizeStep(field) {
+      return (request.resource.data[field].size() - resource.data[field].size()) in [-1, 1];
+    }
+
+    function uniqueList(v, max) {
+      return v is list && v.size() <= max && v.toSet().size() == v.size();
+    }
+
+    // Revisione Rapporti: l'autore invia, la dirigenza approva / respinge /
+    // rimanda indietro; un rapporto "da correggere" torna in revisione.
+    function reportShapeOk(d) {
+      return d.type in ["Rapporto di servizio", "Relazione di intervento", "Verbale di arresto", "Verbale di sequestro", "Verbale di fermo", "Rapporto incidente stradale"]
+        && textOk(d.title, 1, 120)
+        && isDay(d.date)
+        && textOk(d.place, 0, 120)
+        && uniqueList(d.involved, 50)
+        && textOk(d.body, 1, 12000)
+        && d.revision is int;
+    }
+
+    match /reports/{id} {
+      allow read: if true;
+      allow create: if request.resource.data.keys().hasOnly(["by", "nome", "matricola", "qualifica", "type", "title", "date", "place", "involved", "body", "status", "revision", "createdAt", "updatedAt"])
+        && inRoster(request.resource.data.by)
+        && reportShapeOk(request.resource.data)
+        && request.resource.data.status == "submitted"
+        && request.resource.data.revision == 1
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+      allow update: if reportShapeOk(request.resource.data) && (
+        (resource.data.status == "submitted"
+          && onlyChanged(["status", "reviewedBy", "reviewedNome", "reviewNote", "reviewedAt"])
+          && request.resource.data.status in ["approved", "revise", "rejected"]
+          && isManager(request.resource.data.reviewedBy)
+          && request.resource.data.reviewedBy != resource.data.by
+          && request.resource.data.reviewedNome is string
+          && textOk(request.resource.data.reviewNote, 0, 1000)
+          && request.resource.data.reviewedAt == request.time)
+        || (resource.data.status == "revise"
+          && onlyChanged(["type", "title", "date", "place", "involved", "body", "status", "revision", "updatedAt"])
+          && request.resource.data.status == "submitted"
+          && request.resource.data.revision == resource.data.revision + 1
+          && request.resource.data.updatedAt == request.time));
+      allow delete: if false;
+    }
+
+    // Udienze: le fissa la dirigenza, i testi convocati confermano.
+    function hearingShapeOk(d) {
+      return isDay(d.date) && isTime(d.time)
+        && d.type in ["Convalida dell'arresto", "Direttissima", "Udienza preliminare", "Dibattimento", "Riesame"]
+        && textOk(d.place, 0, 120)
+        && textOk(d.defendant, 1, 120)
+        && textOk(d.charges, 0, 500)
+        && textOk(d.judge, 0, 120)
+        && textOk(d.notes, 0, 1000)
+        && textOk(d.outcome, 0, 1000)
+        && uniqueList(d.convocati, 50)
+        && uniqueList(d.confirmed, 50)
+        && d.convocati.hasAll(d.confirmed)
+        && d.status in ["scheduled", "held", "cancelled"];
+    }
+
+    match /hearings/{id} {
+      allow read: if true;
+      allow create: if request.resource.data.keys().hasOnly(["date", "time", "place", "type", "defendant", "charges", "judge", "notes", "convocati", "confirmed", "status", "outcome", "createdBy", "createdNome", "createdAt"])
+        && hearingShapeOk(request.resource.data)
+        && request.resource.data.confirmed == []
+        && request.resource.data.status == "scheduled"
+        && isManager(request.resource.data.createdBy)
+        && request.resource.data.createdNome is string
+        && request.resource.data.createdAt == request.time;
+      allow update: if hearingShapeOk(request.resource.data) && (
+        (onlyChanged(["confirmed"])
+          && resource.data.status == "scheduled"
+          && sizeStep("confirmed"))
+        || (onlyChanged(["date", "time", "place", "type", "defendant", "charges", "judge", "notes", "convocati", "confirmed", "status", "outcome", "updatedBy", "updatedAt"])
+          && isManager(request.resource.data.updatedBy)
+          && request.resource.data.updatedAt == request.time));
+      allow delete: if false;
+    }
+
+    // Formazione: corsi creati dalla dirigenza, gestiti anche
+    // dall'istruttore; gli agenti si iscrivono finché ci sono posti.
+    function courseShapeOk(d) {
+      return textOk(d.title, 1, 120)
+        && d.category in ["Formazione base", "Specializzazione", "Abilitazione", "Aggiornamento"]
+        && textOk(d.description, 0, 6000)
+        && isDay(d.date) && isTime(d.time)
+        && textOk(d.place, 0, 120)
+        && d.seats is int && d.seats >= 1 && d.seats <= 100
+        && inRoster(d.instructorId)
+        && d.instructorNome is string
+        && uniqueList(d.enrolled, d.seats)
+        && uniqueList(d.certified, 100)
+        && d.enrolled.hasAll(d.certified)
+        && d.status in ["open", "closed", "done", "cancelled"];
+    }
+
+    match /courses/{id} {
+      allow read: if true;
+      allow create: if request.resource.data.keys().hasOnly(["title", "category", "description", "date", "time", "place", "seats", "instructorId", "instructorNome", "enrolled", "certified", "status", "createdBy", "createdAt"])
+        && courseShapeOk(request.resource.data)
+        && request.resource.data.enrolled == []
+        && request.resource.data.certified == []
+        && request.resource.data.status == "open"
+        && isManager(request.resource.data.createdBy)
+        && request.resource.data.createdAt == request.time;
+      allow update: if courseShapeOk(request.resource.data) && (
+        (onlyChanged(["enrolled"])
+          && resource.data.status == "open"
+          && sizeStep("enrolled"))
+        || (onlyChanged(["title", "category", "description", "date", "time", "place", "seats", "instructorId", "instructorNome", "enrolled", "certified", "status", "updatedBy", "updatedAt"])
+          && resource.data.enrolled.hasAll(request.resource.data.enrolled)
+          && (isManager(request.resource.data.updatedBy) || request.resource.data.updatedBy == resource.data.instructorId)
+          && request.resource.data.updatedAt == request.time));
+      allow delete: if false;
+    }
   }
 }

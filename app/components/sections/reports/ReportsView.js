@@ -1,0 +1,353 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
+import { addDoc, collection, doc, serverTimestamp, updateDoc, where } from "firebase/firestore";
+import { Check, FilePen, FileText, Inbox, Library, MapPin, Plus, RotateCcw, Search, Users, X } from "lucide-react";
+import { db } from "@/lib/firebaseClient";
+import { fmtDay, fmtTimestamp, isoDay } from "@/lib/dates";
+import { isManager } from "@/lib/perm";
+import { rankLabel } from "@/lib/ranks";
+import { stepSwap } from "@/lib/motion";
+import { AgentMultiPicker } from "../../ui/AgentSearch";
+import { Badge, Dialog, EmptyState, Field, Status } from "../../ui/Kit";
+import Markdown from "../../ui/Markdown";
+import RichText from "../../ui/RichText";
+import { useCollection } from "../../ui/useCollection";
+import { sendMail } from "../mail/useMail";
+
+export const REPORT_TYPES = [
+  "Rapporto di servizio",
+  "Relazione di intervento",
+  "Verbale di arresto",
+  "Verbale di sequestro",
+  "Verbale di fermo",
+  "Rapporto incidente stradale",
+];
+
+export const REPORT_STATUS = {
+  submitted: { label: "In revisione", tone: "warn" },
+  revise: { label: "Da correggere", tone: "info" },
+  approved: { label: "Approvato", tone: "ok" },
+  rejected: { label: "Respinto", tone: "danger" },
+};
+
+export const reportCode = (r) => `R-${r.id.slice(0, 6).toUpperCase()}`;
+
+function Editor({ profile, roster, report, onClose }) {
+  const editing = Boolean(report);
+  const [type, setType] = useState(report?.type || REPORT_TYPES[0]);
+  const [title, setTitle] = useState(report?.title || "");
+  const [date, setDate] = useState(report?.date || isoDay());
+  const [place, setPlace] = useState(report?.place || "");
+  const [involved, setInvolved] = useState(report?.involved || []);
+  const [body, setBody] = useState(report?.body || "");
+  const [status, setStatus] = useState(null);
+
+  async function save() {
+    if (!title.trim()) return setStatus({ kind: "error", text: "Scrivi un titolo." });
+    if (!body.trim()) return setStatus({ kind: "error", text: "Il rapporto è vuoto." });
+    setStatus({ kind: "busy", text: "Invio in corso…" });
+    const data = {
+      type,
+      title: title.trim().slice(0, 120),
+      date,
+      place: place.trim().slice(0, 120),
+      involved,
+      body: body.trim().slice(0, 12000),
+      status: "submitted",
+      updatedAt: serverTimestamp(),
+    };
+    try {
+      if (editing) {
+        await updateDoc(doc(db, "reports", report.id), { ...data, revision: (report.revision || 1) + 1 });
+      } else {
+        await addDoc(collection(db, "reports"), {
+          ...data,
+          by: profile.discordId,
+          nome: profile.nome,
+          matricola: profile.matricola || "",
+          qualifica: profile.qualifica || "",
+          revision: 1,
+          createdAt: serverTimestamp(),
+        });
+      }
+      onClose(editing ? "Rapporto corretto e inviato di nuovo in revisione." : "Rapporto inviato in revisione.");
+    } catch {
+      setStatus({ kind: "error", text: "Invio non riuscito. Riprova tra poco." });
+    }
+  }
+
+  return (
+    <Dialog title={editing ? `Correggi ${reportCode(report)}` : "Nuovo rapporto"} kicker="Revisione Rapporti" onClose={() => onClose()} wide>
+      <div className="hr-card is-plain">
+        {editing && report.reviewNote ? <p className="rec-card-note">Nota del revisore: “{report.reviewNote}”</p> : null}
+        <div className="grid-2">
+          <Field label="Tipo">
+            <select value={type} onChange={(e) => setType(e.target.value)}>
+              {REPORT_TYPES.map((t) => (
+                <option key={t}>{t}</option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Data dei fatti">
+            <input type="date" value={date} max={isoDay()} onChange={(e) => setDate(e.target.value)} />
+          </Field>
+        </div>
+        <Field label="Titolo">
+          <input maxLength={120} placeholder="es. Arresto per rapina in via Roma" value={title} onChange={(e) => setTitle(e.target.value)} />
+        </Field>
+        <Field label="Luogo">
+          <input maxLength={120} value={place} onChange={(e) => setPlace(e.target.value)} />
+        </Field>
+        <Field label="Agenti coinvolti">
+          <AgentMultiPicker roster={(roster || []).filter((a) => a.id !== profile.discordId)} value={involved} onChange={setInvolved} />
+        </Field>
+        <RichText
+          label="Descrizione dei fatti"
+          value={body}
+          onChange={setBody}
+          rows={12}
+          max={12000}
+          placeholder="Ricostruisci i fatti in ordine: orario, persone, azioni svolte, esito."
+        />
+        <Status status={status} />
+        <div className="hr-actions">
+          <button type="button" className="btn-ghost" onClick={() => onClose()}>
+            Annulla
+          </button>
+          <button type="button" className="btn-accent" onClick={save} disabled={status?.kind === "busy"}>
+            <FileText size={14} strokeWidth={2} />
+            {editing ? "Invia correzione" : "Invia in revisione"}
+          </button>
+        </div>
+      </div>
+    </Dialog>
+  );
+}
+
+function Detail({ report: r, profile, manager, nameOf, onClose, onEdit }) {
+  const me = profile.discordId;
+  const [note, setNote] = useState("");
+  const [status, setStatus] = useState(null);
+  const st = REPORT_STATUS[r.status] || REPORT_STATUS.submitted;
+
+  async function review(next) {
+    if (next !== "approved" && !note.trim()) return setStatus({ kind: "error", text: "Scrivi una nota per spiegare cosa correggere." });
+    setStatus({ kind: "busy", text: "Salvataggio…" });
+    try {
+      await updateDoc(doc(db, "reports", r.id), {
+        status: next,
+        reviewedBy: me,
+        reviewedNome: profile.nome,
+        reviewNote: note.trim().slice(0, 1000),
+        reviewedAt: serverTimestamp(),
+      });
+      const label = { approved: "approvato", revise: "da correggere", rejected: "respinto" }[next];
+      sendMail(
+        profile,
+        [r.by],
+        `Rapporto ${reportCode(r)} ${label}`,
+        `Il tuo rapporto **${r.title}** (${r.type}) è stato **${label}**.${note.trim() ? `\n\n> ${note.trim()}` : ""}${
+          next === "revise" ? "\n\nAprilo in *Revisione Rapporti* per correggerlo e inviarlo di nuovo." : ""
+        }`
+      );
+      onClose();
+    } catch {
+      setStatus({ kind: "error", text: "Operazione non riuscita." });
+    }
+  }
+
+  return (
+    <Dialog title={r.title} kicker={`${reportCode(r)} · ${r.type}`} onClose={onClose} wide>
+      <div className="report">
+        <div className="report-meta">
+          <Badge tone={st.tone}>{st.label}</Badge>
+          <span>
+            <FileText size={13} strokeWidth={1.9} /> {r.nome} · {rankLabel(r.qualifica)}
+          </span>
+          <span>{fmtDay(r.date, { weekday: true })}</span>
+          {r.place ? (
+            <span>
+              <MapPin size={13} strokeWidth={1.9} /> {r.place}
+            </span>
+          ) : null}
+          {r.revision > 1 ? <span>Revisione n. {r.revision}</span> : null}
+        </div>
+        {r.involved?.length ? (
+          <p className="report-involved">
+            <Users size={13} strokeWidth={1.9} /> Coinvolti: {r.involved.map(nameOf).join(", ")}
+          </p>
+        ) : null}
+        <Markdown className="report-body" text={r.body} />
+        {r.reviewedNome ? (
+          <div className="rec-card-note">
+            <strong>{r.reviewedNome}</strong> · {fmtTimestamp(r.reviewedAt)}
+            {r.reviewNote ? <p>{r.reviewNote}</p> : null}
+          </div>
+        ) : null}
+
+        {manager && r.status === "submitted" && r.by !== me ? (
+          <div className="rec-review">
+            <input placeholder="Nota per l'autore (obbligatoria se respingi o chiedi correzioni)" maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} />
+            <button type="button" className="btn-ghost is-danger" disabled={status?.kind === "busy"} onClick={() => review("rejected")}>
+              <X size={14} strokeWidth={2.2} />
+              Respingi
+            </button>
+            <button type="button" className="btn-ghost" disabled={status?.kind === "busy"} onClick={() => review("revise")}>
+              <RotateCcw size={14} strokeWidth={2.2} />
+              Da correggere
+            </button>
+            <button type="button" className="btn-accent" disabled={status?.kind === "busy"} onClick={() => review("approved")}>
+              <Check size={14} strokeWidth={2.2} />
+              Approva
+            </button>
+          </div>
+        ) : null}
+        {r.by === me && r.status === "revise" ? (
+          <div className="hr-actions">
+            <button type="button" className="btn-accent" onClick={() => onEdit(r)}>
+              <FilePen size={14} strokeWidth={2} />
+              Correggi e invia di nuovo
+            </button>
+          </div>
+        ) : null}
+        <Status status={status} />
+      </div>
+    </Dialog>
+  );
+}
+
+function ReportList({ list, nameOf, onOpen, showAuthor = true }) {
+  return (
+    <ul className="rec-list">
+      {list.map((r) => {
+        const st = REPORT_STATUS[r.status] || REPORT_STATUS.submitted;
+        return (
+          <li key={r.id} className="rec-card is-clickable" onClick={() => onOpen(r.id)}>
+            <div className="rec-card-head">
+              <div>
+                <span className="rec-code">
+                  {reportCode(r)} · {r.type}
+                </span>
+                <strong>{r.title}</strong>
+              </div>
+              <Badge tone={st.tone}>{st.label}</Badge>
+            </div>
+            <div className="rec-card-meta">
+              {showAuthor ? <span>{r.nome}</span> : null}
+              <span>{fmtDay(r.date)}</span>
+              {r.place ? <span>{r.place}</span> : null}
+              {r.involved?.length ? <span>+{r.involved.length} coinvolti</span> : null}
+              <span>Aggiornato il {fmtTimestamp(r.updatedAt)}</span>
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+export default function ReportsView({ profile, roster }) {
+  const me = profile.discordId;
+  const manager = isManager(profile);
+  const [tab, setTab] = useState(manager ? "queue" : "mine");
+  const [q, setQ] = useState("");
+  const [openId, setOpenId] = useState(null);
+  const [editor, setEditor] = useState(null);
+  const [flash, setFlash] = useState(null);
+
+  const mine = useCollection("reports", [where("by", "==", me)], [me], { sort: "updatedAt" });
+  const involved = useCollection("reports", [where("involved", "array-contains", me)], [me], { sort: "updatedAt" });
+  const all = useCollection("reports", [], [], { enabled: manager, sort: "updatedAt" });
+
+  const byId = useMemo(() => new Map((roster || []).map((a) => [a.id, a])), [roster]);
+  const nameOf = (id) => byId.get(id)?.nome || "Agente";
+  const queue = (all || []).filter((r) => r.status === "submitted" && r.by !== me);
+  const source = { mine, involved, queue: all && queue, archive: all }[tab];
+  const list = useMemo(() => {
+    const t = q.trim().toLowerCase();
+    if (!source) return null;
+    return source.filter((r) => !t || `${r.title} ${r.nome} ${r.type} ${r.place} ${reportCode(r)}`.toLowerCase().includes(t));
+  }, [source, q]);
+  const current = [...(all || []), ...(mine || []), ...(involved || [])].find((r) => r.id === openId);
+
+  const tabs = [
+    ...(manager ? [{ key: "queue", label: "Da revisionare", Icon: Inbox, count: queue.length }] : []),
+    { key: "mine", label: "I miei rapporti", Icon: FileText, count: (mine || []).filter((r) => r.status === "revise").length },
+    { key: "involved", label: "Mi coinvolgono", Icon: Users },
+    ...(manager ? [{ key: "archive", label: "Archivio", Icon: Library }] : []),
+  ];
+
+  return (
+    <div className="section">
+      <div className="section-toolbar">
+        <div className="tabs" role="tablist">
+          {tabs.map(({ key, label, Icon, count }) => (
+            <button key={key} className={`tab${tab === key ? " is-active" : ""}`} role="tab" aria-selected={tab === key} onClick={() => setTab(key)}>
+              <Icon size={13} strokeWidth={2} />
+              {label} {count ? <span>{count}</span> : null}
+            </button>
+          ))}
+        </div>
+        <button type="button" className="btn-accent" onClick={() => setEditor({})}>
+          <Plus size={15} strokeWidth={2} />
+          Nuovo rapporto
+        </button>
+      </div>
+      {flash ? <p className="hr-status is-ok">{flash}</p> : null}
+      <label className="search-box is-wide">
+        <Search size={14} strokeWidth={1.9} />
+        <input type="search" placeholder="Cerca per titolo, agente, luogo o codice" value={q} onChange={(e) => setQ(e.target.value)} />
+      </label>
+
+      <AnimatePresence mode="wait" initial={false}>
+        <motion.div key={tab} {...stepSwap}>
+          {list === null ? (
+            <p className="tb-empty">Caricamento…</p>
+          ) : list.length === 0 ? (
+            <EmptyState
+              icon={tab === "queue" ? Check : FileText}
+              title={q ? "Nessun risultato" : tab === "queue" ? "Nessun rapporto da revisionare" : "Nessun rapporto"}
+              text={tab === "mine" && !q ? "Scrivi il primo con “Nuovo rapporto”." : undefined}
+            />
+          ) : (
+            <ReportList list={list} nameOf={nameOf} onOpen={setOpenId} showAuthor={tab !== "mine"} />
+          )}
+        </motion.div>
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {current ? (
+          <Detail
+            key="detail"
+            report={current}
+            profile={profile}
+            manager={manager}
+            nameOf={nameOf}
+            onClose={() => setOpenId(null)}
+            onEdit={(r) => {
+              setOpenId(null);
+              setEditor({ report: r });
+            }}
+          />
+        ) : null}
+        {editor ? (
+          <Editor
+            key="editor"
+            profile={profile}
+            roster={roster}
+            report={editor.report}
+            onClose={(msg) => {
+              setEditor(null);
+              if (msg) {
+                setFlash(msg);
+                setTab("mine");
+              }
+            }}
+          />
+        ) : null}
+      </AnimatePresence>
+    </div>
+  );
+}

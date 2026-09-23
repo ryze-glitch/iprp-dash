@@ -6,8 +6,7 @@ import { Megaphone, Send } from "lucide-react";
 import { db } from "@/lib/firebaseClient";
 import { AgentMultiPicker } from "../../ui/AgentSearch";
 import { Dialog, Field, Status } from "../../ui/Kit";
-import Markdown from "../../ui/Markdown";
-import { FormatToolbar, useFormatting } from "../../ui/useFormatting";
+import RichText from "../../ui/RichText";
 import { MAIL_LIMITS } from "./useMail";
 
 export default function Compose({ profile, roster, draft, manager, onClose, onSent }) {
@@ -16,9 +15,7 @@ export default function Compose({ profile, roster, draft, manager, onClose, onSe
   const [broadcast, setBroadcast] = useState(false);
   const [subject, setSubject] = useState(draft.subject || "");
   const [body, setBody] = useState(draft.body || "");
-  const [preview, setPreview] = useState(false);
   const [status, setStatus] = useState(null);
-  const fmt = useFormatting();
   const everyone = (roster || []).filter((a) => a.id !== me).map((a) => a.id);
   const recipients = broadcast ? everyone : to;
 
@@ -67,30 +64,7 @@ export default function Compose({ profile, roster, draft, manager, onClose, onSe
         <Field label="Oggetto">
           <input maxLength={MAIL_LIMITS.subject} value={subject} onChange={(e) => setSubject(e.target.value)} />
         </Field>
-        <div className="field">
-          <div className="field-head">
-            <span>Messaggio</span>
-            <div className="seg">
-              <button type="button" className={preview ? "" : "is-active"} onClick={() => setPreview(false)}>
-                Scrivi
-              </button>
-              <button type="button" className={preview ? "is-active" : ""} onClick={() => setPreview(true)}>
-                Anteprima
-              </button>
-            </div>
-          </div>
-          {preview ? (
-            <Markdown className="md-preview" text={body || "*Niente da mostrare*"} />
-          ) : (
-            <>
-              <FormatToolbar fmt={fmt} />
-              <textarea rows={9} maxLength={MAIL_LIMITS.body} {...fmt.bind("body", body, setBody)} />
-            </>
-          )}
-          <small className="hr-hint">
-            **grassetto**, *corsivo*, __sottolineato__, &gt; citazione, - elenco · {body.length}/{MAIL_LIMITS.body}
-          </small>
-        </div>
+        <RichText label="Messaggio" value={body} onChange={setBody} rows={9} max={MAIL_LIMITS.body} />
         <Status status={status} />
         <div className="hr-actions">
           <button type="button" className="btn-ghost" onClick={onClose}>

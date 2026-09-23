@@ -11,6 +11,7 @@ import { rankLabel } from "@/lib/ranks";
 import { stepSwap } from "@/lib/motion";
 import { Badge, EmptyState, Field, Status } from "../../ui/Kit";
 import { useCollection } from "../../ui/useCollection";
+import { sendMail } from "../mail/useMail";
 
 export const LEAVE_TYPES = ["Ferie", "Permesso breve", "Malattia", "Motivi personali", "Congedo"];
 
@@ -166,20 +167,14 @@ function ReviewActions({ r, profile }) {
         reviewedAt: serverTimestamp(),
       });
       const esito = status === "approved" ? "approvata" : "respinta";
-      await addDoc(collection(db, "mail"), {
-        from: profile.discordId,
-        fromNome: profile.nome,
-        fromQualifica: profile.qualifica || "",
-        to: [r.by],
-        subject: `Richiesta di ${r.type.toLowerCase()} ${esito}`,
-        body: `La tua richiesta di **${r.type.toLowerCase()}** (${period(r)}, ${dayCount(r)}) è stata **${esito}**.${
+      await sendMail(
+        profile,
+        [r.by],
+        `Richiesta di ${r.type.toLowerCase()} ${esito}`,
+        `La tua richiesta di **${r.type.toLowerCase()}** (${period(r)}, ${dayCount(r)}) è stata **${esito}**.${
           note.trim() ? `\n\n> ${note.trim()}` : ""
-        }`,
-        broadcast: false,
-        readBy: [],
-        deletedBy: [],
-        createdAt: serverTimestamp(),
-      }).catch(() => {});
+        }`
+      );
     } catch {
       setError("Operazione non riuscita.");
       setBusy(false);
