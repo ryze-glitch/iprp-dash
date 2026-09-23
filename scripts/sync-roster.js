@@ -6,7 +6,8 @@
 //   SHEETS_API_KEY=xxxx \
 //   node scripts/sync-roster.js
 
-const admin = require("firebase-admin");
+const { initializeApp, applicationDefault } = require("firebase-admin/app");
+const { getFirestore, FieldValue } = require("firebase-admin/firestore");
 
 const SHEET_ID = "12VhLXV-f8J7BfaGREjSn9DiH91hafzGqcpo_K9D6Ej8";
 const SHEET_RANGE = "MATRICOLE OPERATORI!A9:J1000";
@@ -68,8 +69,8 @@ async function main() {
     throw new Error("Manca la variabile SHEETS_API_KEY");
   }
 
-  admin.initializeApp({ credential: admin.credential.applicationDefault() });
-  const db = admin.firestore();
+  initializeApp({ credential: applicationDefault() });
+  const db = getFirestore();
 
   console.log("Leggo il foglio...");
   const roster = await fetchRoster(apiKey);
@@ -85,7 +86,7 @@ async function main() {
         matricola: entry.matricola,
         qualifica: entry.qualifica,
         disabled: entry.disabled,
-        syncedAt: admin.firestore.FieldValue.serverTimestamp(),
+        syncedAt: FieldValue.serverTimestamp(),
       });
     }
     await batch.commit();
