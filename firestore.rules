@@ -18,5 +18,37 @@ service cloud.firestore {
       allow read: if true;
       allow write: if request.resource.data.keys().hasAll(["nome", "qualifica", "lastSeen"]);
     }
+
+    // Nomi/colori/ordine dei ruoli Discord, scritti dal workflow con il bot.
+    match /meta/{docId} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    // Da Vice Questore Aggiunto in su (tenere allineato con lib/ranks.js).
+    function isHighRank(discordId) {
+      let path = /databases/$(database)/documents/roster/$(discordId);
+      return exists(path)
+        && get(path).data.disabled != true
+        && get(path).data.qualifica.lower().matches('.*(questore|dirigente|prefetto|capo della polizia).*');
+    }
+
+    // Foto in-game degli agenti (JPEG 4:5 compresso nel browser). Senza
+    // Firebase Auth "updatedBy" non è verificabile crittograficamente: la
+    // regola blocca formati/dimensioni sbagliati e firme di gradi inferiori,
+    // non chi falsifica di proposito l'ID di un dirigente.
+    match /agentPhotos/{discordId} {
+      allow read: if true;
+      allow create, update: if exists(/databases/$(database)/documents/roster/$(discordId))
+        && request.resource.data.keys().hasOnly(["image", "updatedBy", "updatedAt"])
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.image is string
+        && (request.resource.data.image == ""
+            || (request.resource.data.image.size() < 300000
+                && request.resource.data.image.matches('^data:image/jpeg;base64,[A-Za-z0-9+/=]+$')))
+        && request.resource.data.updatedBy is string
+        && isHighRank(request.resource.data.updatedBy);
+      allow delete: if false;
+    }
   }
 }

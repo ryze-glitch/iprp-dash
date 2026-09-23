@@ -15,15 +15,14 @@ const ONLINE_WINDOW_MS = 60000;
 
 export function usePresence(profile) {
   const [online, setOnline] = useState({ count: 1, people: [] });
+  const { discordId, nome, qualifica } = profile;
 
   useEffect(() => {
-    if (!profile) return undefined;
-
-    const ref = doc(db, "presence", profile.discordId);
+    const ref = doc(db, "presence", discordId);
     const beat = () =>
       setDoc(ref, {
-        nome: profile.nome,
-        qualifica: profile.qualifica,
+        nome,
+        qualifica,
         lastSeen: serverTimestamp(),
       }).catch(() => {});
 
@@ -48,7 +47,7 @@ export function usePresence(profile) {
       clearInterval(interval);
       unsub();
     };
-  }, [profile]);
+  }, [discordId, nome, qualifica]);
 
   return online;
 }

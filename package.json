@@ -5,7 +5,8 @@
   "scripts": {
     "prebuild": "node scripts/write-build-id.js",
     "build": "next build",
-    "sync-roster": "node scripts/sync-roster.js"
+    "sync-roster": "node scripts/sync-roster.js",
+    "sync-discord-roles": "node scripts/sync-discord-roles.js"
   },
   "dependencies": {
     "next": "14.2.35",

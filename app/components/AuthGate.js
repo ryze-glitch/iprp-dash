@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { doc, getDoc } from "firebase/firestore";
 import { db } from "@/lib/firebaseClient";
-import { GUILD_ID, ROLE_NAMES } from "@/lib/discordRoles";
+import { GUILD_ID } from "@/lib/discordRoles";
 import Sidebar from "./Sidebar";
 import Dashboard from "./Dashboard";
+import PhotoManager from "./PhotoManager";
 
 const STORAGE_KEY = "iprp_profile";
 // Aumentare ad ogni cambio di forma del profilo salvato (nuovi campi letti
@@ -52,17 +53,23 @@ function loadStoredProfile() {
   }
 }
 
-async function fetchRuoli(accessToken) {
+function storeProfile(profile) {
+  sessionStorage.setItem(STORAGE_KEY, JSON.stringify(profile));
+}
+
+// null = impossibile leggere (token scaduto, rete): il chiamante tiene i
+// ruoli che aveva già invece di svuotarli.
+async function fetchRoleIds(accessToken) {
   try {
     const res = await fetch(
       `https://discord.com/api/users/@me/guilds/${GUILD_ID}/member`,
       { headers: { Authorization: `Bearer ${accessToken}` } }
     );
-    if (!res.ok) return [];
+    if (!res.ok) return null;
     const member = await res.json();
-    return (member.roles || []).map((id) => ROLE_NAMES[id] || id);
+    return member.roles || [];
   } catch {
-    return [];
+    return null;
   }
 }
 
@@ -72,7 +79,7 @@ async function completeLogin(accessToken) {
   });
   if (!userRes.ok) throw new Error("discord user fetch failed");
   const discordUser = await userRes.json();
-  const ruoli = await fetchRuoli(accessToken);
+  const roleIds = (await fetchRoleIds(accessToken)) ?? [];
 
   const rosterSnap = await getDoc(doc(db, "roster", discordUser.id));
   if (!rosterSnap.exists()) return { reason: "not_found" };
@@ -89,17 +96,64 @@ async function completeLogin(accessToken) {
     nome: data.nome,
     matricola: data.matricola,
     qualifica: data.qualifica,
-    ruoli,
+    roleIds,
+    accessToken,
     loginAt: Date.now(),
     expires: Date.now() + SESSION_TTL,
     version: PROFILE_VERSION,
   };
-  sessionStorage.setItem(STORAGE_KEY, JSON.stringify(profile));
+  storeProfile(profile);
   return { profile };
+}
+
+// Rilegge grado/matricola dal roster e i ruoli da Discord senza toccare
+// loginAt, così il timer di sessione non riparte.
+async function refreshProfile(profile) {
+  const rosterSnap = await getDoc(doc(db, "roster", profile.discordId));
+  if (!rosterSnap.exists()) return { reason: "not_found" };
+  const data = rosterSnap.data();
+  if (data.disabled) return { reason: "denied" };
+
+  const roleIds = profile.accessToken ? await fetchRoleIds(profile.accessToken) : null;
+  const updated = {
+    ...profile,
+    nome: data.nome,
+    matricola: data.matricola,
+    qualifica: data.qualifica,
+    ...(roleIds ? { roleIds } : {}),
+  };
+  storeProfile(updated);
+  return { profile: updated };
 }
 
 export default function AuthGate() {
   const [state, setState] = useState({ status: "loading", profile: null, reason: null });
+  const [syncing, setSyncing] = useState(false);
+  const [photoTarget, setPhotoTarget] = useState(null);
+  const openPhotos = useCallback((id) => setPhotoTarget({ id: id ?? null }), []);
+
+  const applyResult = useCallback((result) => {
+    if (result.profile) {
+      setState({ status: "authenticated", profile: result.profile, reason: null });
+    } else {
+      sessionStorage.removeItem(STORAGE_KEY);
+      setState({ status: "unauthenticated", profile: null, reason: result.reason });
+    }
+  }, []);
+
+  const sync = useCallback(
+    async (profile) => {
+      setSyncing(true);
+      try {
+        applyResult(await refreshProfile(profile));
+      } catch {
+        // rete giù: resta sul profilo attuale
+      } finally {
+        setSyncing(false);
+      }
+    },
+    [applyResult]
+  );
 
   useEffect(() => {
     const hash = window.location.hash;
@@ -109,13 +163,7 @@ export default function AuthGate() {
       window.history.replaceState(null, "", window.location.pathname);
 
       completeLogin(accessToken)
-        .then((result) => {
-          if (result.profile) {
-            setState({ status: "authenticated", profile: result.profile, reason: null });
-          } else {
-            setState({ status: "unauthenticated", profile: null, reason: result.reason });
-          }
-        })
+        .then(applyResult)
         .catch(() => {
           setState({ status: "unauthenticated", profile: null, reason: "error" });
         });
@@ -125,13 +173,15 @@ export default function AuthGate() {
     const stored = loadStoredProfile();
     if (stored) {
       setState({ status: "authenticated", profile: stored, reason: null });
+      sync(stored);
     } else {
       setState({ status: "unauthenticated", profile: null, reason: null });
     }
-  }, []);
+  }, [applyResult, sync]);
 
   function handleLogout() {
     sessionStorage.removeItem(STORAGE_KEY);
+    setPhotoTarget(null);
     setState({ status: "unauthenticated", profile: null, reason: null });
   }
 
@@ -144,10 +194,28 @@ export default function AuthGate() {
   }
 
   if (state.status === "authenticated") {
+    const { profile } = state;
     return (
       <>
-        <Sidebar profile={state.profile} onLogout={handleLogout} />
-        <Dashboard profile={state.profile} onLogout={handleLogout} />
+        <Sidebar
+          profile={profile}
+          onLogout={handleLogout}
+          onManagePhotos={openPhotos}
+        />
+        <Dashboard
+          profile={profile}
+          onLogout={handleLogout}
+          onSync={() => sync(profile)}
+          syncing={syncing}
+          onManagePhotos={openPhotos}
+        />
+        {photoTarget ? (
+          <PhotoManager
+            profile={profile}
+            initialId={photoTarget.id}
+            onClose={() => setPhotoTarget(null)}
+          />
+        ) : null}
       </>
     );
   }
