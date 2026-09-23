@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Bell, BellOff, Camera, ChevronDown, Clock, LogIn, LogOut, RefreshCw } from "lucide-react";
-import { canManagePhotos } from "@/lib/ranks";
+import { canManagePhotos, rankLabel } from "@/lib/ranks";
 import { DiscordIcon } from "./icons";
 import SessionTimer from "./SessionTimer";
 import { initials } from "@/lib/initials";
@@ -50,7 +50,7 @@ function EventLine({ event }) {
       </span>
       <span className="tb-event-text">
         <strong>{event.nome}</strong> {join ? "è entrato nella dashboard" : "è uscito dalla dashboard"}
-        <small>{event.qualifica}</small>
+        <small>{rankLabel(event.qualifica)}</small>
       </span>
     </>
   );

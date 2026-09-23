@@ -10,7 +10,7 @@ export function RankLine({ qualifica, className = "" }) {
   return (
     <span className={`rank-line tier-${info.tier} ${className}`} title={tooltip(info)}>
       <i className="rank-gem" aria-hidden="true" />
-      {qualifica}
+      {info.rank}
     </span>
   );
 }

@@ -2,7 +2,7 @@
 
 import { Camera, LogOut } from "lucide-react";
 import { resolveRoles } from "@/lib/discordRoles";
-import { canManagePhotos } from "@/lib/ranks";
+import { canManagePhotos, rankLabel } from "@/lib/ranks";
 import { initials } from "@/lib/initials";
 import { useAgentPhoto, useRoleMeta } from "./useLiveDoc";
 import { RankCorner, RankLine } from "./Rank";
@@ -80,7 +80,7 @@ export default function Sidebar({ profile, onLogout, onManagePhotos }) {
           </div>
           <div>
             <dt>Qualifica</dt>
-            <dd>{profile.qualifica}</dd>
+            <dd>{rankLabel(profile.qualifica)}</dd>
           </div>
           <div>
             <dt>ID Discord</dt>

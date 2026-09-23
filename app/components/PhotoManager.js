@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { collection, doc, getDocs, serverTimestamp, setDoc } from "firebase/firestore";
 import { ImagePlus, Search, Trash2, X } from "lucide-react";
 import { db } from "@/lib/firebaseClient";
-import { canManagePhotos } from "@/lib/ranks";
+import { canManagePhotos, rankLabel } from "@/lib/ranks";
 import { initials } from "@/lib/initials";
 import { useAgentPhoto } from "./useLiveDoc";
 
@@ -84,7 +84,7 @@ export default function PhotoManager({ profile, initialId, onClose }) {
       (a) =>
         a.nome.toLowerCase().includes(q) ||
         (a.matricola || "").toLowerCase().includes(q) ||
-        (a.qualifica || "").toLowerCase().includes(q)
+        rankLabel(a.qualifica || "").toLowerCase().includes(q)
     );
   }, [roster, query]);
 
@@ -179,7 +179,7 @@ export default function PhotoManager({ profile, initialId, onClose }) {
                     >
                       <span>{a.nome}</span>
                       <small>
-                        {a.matricola} · {a.qualifica}
+                        {a.matricola} · {rankLabel(a.qualifica)}
                       </small>
                     </button>
                   </li>
@@ -199,7 +199,7 @@ export default function PhotoManager({ profile, initialId, onClose }) {
                   </div>
                   <div className="photo-mgr-name">{selected.nome}</div>
                   <div className="photo-mgr-sub">
-                    {selected.matricola} · {selected.qualifica}
+                    {selected.matricola} · {rankLabel(selected.qualifica)}
                   </div>
                   <div className="photo-mgr-actions">
                     <button

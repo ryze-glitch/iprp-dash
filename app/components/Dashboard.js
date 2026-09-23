@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { categories, services } from "../data";
+import { rankLabel } from "@/lib/ranks";
 import ServiceCard from "./ServiceCard";
 import TopbarActions from "./TopbarActions";
 import { usePresence } from "./usePresence";
@@ -30,7 +31,7 @@ export default function Dashboard({ profile, onLogout, onSync, syncing, onManage
             Benvenuto, <span>{profile.nome}</span>
           </h1>
           <p className="topbar-sub">
-            Sei autenticato come <strong>{profile.qualifica}</strong>. Le
+            Sei autenticato come <strong>{rankLabel(profile.qualifica)}</strong>. Le
             funzioni disponibili dipendono dal tuo grado.
           </p>
         </div>
