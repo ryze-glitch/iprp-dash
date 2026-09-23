@@ -12,7 +12,7 @@ function initials(name) {
     .toUpperCase();
 }
 
-export default function Sidebar({ profile }) {
+export default function Sidebar({ profile, onLogout }) {
   return (
     <aside className="sidebar">
       <div className="sidebar-brand">
@@ -55,10 +55,10 @@ export default function Sidebar({ profile }) {
         </dl>
       </div>
 
-      <a className="sidebar-logout" href="/api/auth/logout">
+      <button className="sidebar-logout" onClick={onLogout}>
         <LogOut size={14} strokeWidth={2} />
         Esci
-      </a>
+      </button>
     </aside>
   );
 }

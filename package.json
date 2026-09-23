@@ -3,13 +3,17 @@
   "private": true,
   "version": "1.0.0",
   "scripts": {
-    "build": "next build"
+    "build": "next build",
+    "sync-roster": "node scripts/sync-roster.js"
   },
   "dependencies": {
     "next": "14.2.35",
     "react": "18.3.1",
     "react-dom": "18.3.1",
     "lucide-react": "^1.47.0",
-    "jsonwebtoken": "^9.0.2"
+    "firebase": "^12.19.0"
+  },
+  "devDependencies": {
+    "firebase-admin": "^14.4.0"
   }
 }

@@ -1,0 +1,13 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Dati di ruolo (nome, matricola, qualifica, stato) già pubblici sul
+    // foglio di origine: lettura aperta, scrittura solo dallo script admin
+    // (che usa le credenziali di servizio e bypassa queste regole).
+    match /roster/{discordId} {
+      allow read: if true;
+      allow write: if false;
+    }
+  }
+}
