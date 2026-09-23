@@ -17,7 +17,10 @@ const GUILD_ID = "960929150808506368";
 async function main() {
   const token = process.env.DISCORD_BOT_TOKEN;
   if (!token) {
-    throw new Error("Manca la variabile DISCORD_BOT_TOKEN");
+    // Facoltativo: i ruoli noti sono già in lib/discordRoles.js. Il bot serve
+    // solo per quelli non ancora in lista; senza token non è un errore.
+    console.log("DISCORD_BOT_TOKEN non impostato: nulla da sincronizzare.");
+    return;
   }
 
   const res = await fetch(`https://discord.com/api/v10/guilds/${GUILD_ID}/roles`, {
