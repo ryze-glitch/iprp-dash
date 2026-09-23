@@ -9,7 +9,7 @@ import { usePresence } from "./usePresence";
 
 export default function Dashboard({ profile, onLogout }) {
   const [active, setActive] = useState("tutto");
-  const onlineCount = usePresence(profile);
+  const { count: onlineCount, people: onlinePeople } = usePresence(profile);
 
   const counts = useMemo(() => {
     const c = { tutto: services.length };
@@ -36,9 +36,24 @@ export default function Dashboard({ profile, onLogout }) {
           </p>
         </div>
         <div className="topbar-actions">
-          <span className="topbar-online" title="Agenti collegati alla dashboard ora">
+          <span className="topbar-online">
             <Users size={14} strokeWidth={1.8} />
             {onlineCount}
+            <div className="online-popover">
+              <p className="online-popover-title">Online ora</p>
+              <ul>
+                {onlinePeople.length > 0 ? (
+                  onlinePeople.map((p) => (
+                    <li key={p.id}>
+                      <span>{p.nome}</span>
+                      <span className="online-popover-role">{p.qualifica}</span>
+                    </li>
+                  ))
+                ) : (
+                  <li className="online-popover-empty">Solo tu, per ora</li>
+                )}
+              </ul>
+            </div>
           </span>
           <span className="topbar-timer" title="Durata sessione">
             <SessionTimer since={profile.loginAt ?? Date.now()} />

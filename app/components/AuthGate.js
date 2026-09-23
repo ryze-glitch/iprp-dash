@@ -52,9 +52,7 @@ async function fetchRuoli(accessToken) {
     );
     if (!res.ok) return [];
     const member = await res.json();
-    return (member.roles || [])
-      .map((id) => ROLE_NAMES[id])
-      .filter(Boolean);
+    return (member.roles || []).map((id) => ROLE_NAMES[id] || id);
   } catch {
     return [];
   }

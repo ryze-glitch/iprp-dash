@@ -14,7 +14,7 @@ const HEARTBEAT_MS = 25000;
 const ONLINE_WINDOW_MS = 60000;
 
 export function usePresence(profile) {
-  const [onlineCount, setOnlineCount] = useState(1);
+  const [online, setOnline] = useState({ count: 1, people: [] });
 
   useEffect(() => {
     if (!profile) return undefined;
@@ -32,12 +32,16 @@ export function usePresence(profile) {
 
     const unsub = onSnapshot(collection(db, "presence"), (snap) => {
       const now = Date.now();
-      let count = 0;
+      const people = [];
       snap.forEach((d) => {
-        const ts = d.data().lastSeen?.toMillis?.();
-        if (ts && now - ts < ONLINE_WINDOW_MS) count += 1;
+        const data = d.data();
+        const ts = data.lastSeen?.toMillis?.();
+        if (ts && now - ts < ONLINE_WINDOW_MS) {
+          people.push({ id: d.id, nome: data.nome, qualifica: data.qualifica });
+        }
       });
-      setOnlineCount(Math.max(count, 1));
+      people.sort((a, b) => a.nome.localeCompare(b.nome));
+      setOnline({ count: Math.max(people.length, 1), people });
     });
 
     return () => {
@@ -46,5 +50,5 @@ export function usePresence(profile) {
     };
   }, [profile]);
 
-  return onlineCount;
+  return online;
 }
