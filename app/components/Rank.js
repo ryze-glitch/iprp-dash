@@ -14,13 +14,3 @@ export function RankLine({ qualifica, className = "" }) {
     </span>
   );
 }
-
-export function RankCorner({ qualifica }) {
-  const info = rankInfo(qualifica);
-  if (!info) return null;
-  return (
-    <span className={`rank-corner tier-${info.tier}`} title={tooltip(info)}>
-      {info.roman}
-    </span>
-  );
-}

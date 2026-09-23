@@ -5,7 +5,7 @@ import { resolveRoles } from "@/lib/discordRoles";
 import { canManagePhotos, rankLabel } from "@/lib/ranks";
 import { initials } from "@/lib/initials";
 import { useAgentPhoto, useRoleMeta } from "./useLiveDoc";
-import { RankCorner, RankLine } from "./Rank";
+import { RankLine } from "./Rank";
 
 function RoleChip({ role, index }) {
   const style = { "--i": index, ...(role.color ? { "--role": role.color } : {}) };
@@ -41,10 +41,16 @@ export default function Sidebar({ profile, onLogout, onManagePhotos }) {
   return (
     <aside className="sidebar">
       <div className="sidebar-brand">
-        <img className="sidebar-crest" src="/assets/crest.svg" alt="" width={28} height={30} />
+        <img
+          className="sidebar-crest"
+          src="/assets/stemma-polizia.png"
+          alt="Stemma della Polizia di Stato"
+          width={34}
+          height={54}
+        />
         <div>
-          <div className="sidebar-brand-name">IPRP</div>
-          <div className="sidebar-brand-sub">Portale federale</div>
+          <div className="sidebar-brand-name">Polizia di Stato</div>
+          <div className="sidebar-brand-sub">Dashboard operativa</div>
         </div>
       </div>
 
@@ -55,7 +61,6 @@ export default function Sidebar({ profile, onLogout, onManagePhotos }) {
           ) : (
             <span aria-hidden="true">{initials(profile.nome)}</span>
           )}
-          <RankCorner qualifica={profile.qualifica} />
           {canEdit ? (
             <button
               className="agent-portrait-edit"
