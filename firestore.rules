@@ -350,5 +350,100 @@ service cloud.firestore {
           && request.resource.data.updatedAt == request.time));
       allow delete: if false;
     }
+  
+
+    // Fascicolo Operatore: encomi, richiami e note della dirigenza.
+    // Non si cancellano: si revocano.
+    match /personnelNotes/{id} {
+      allow read: if true;
+      allow create: if request.resource.data.keys().hasOnly(["agentId", "kind", "text", "by", "byNome", "revoked", "createdAt"])
+        && inRoster(request.resource.data.agentId)
+        && request.resource.data.kind in ["Encomio", "Richiamo", "Nota"]
+        && textOk(request.resource.data.text, 1, 2000)
+        && isManager(request.resource.data.by)
+        && request.resource.data.by != request.resource.data.agentId
+        && request.resource.data.byNome is string
+        && request.resource.data.revoked == false
+        && request.resource.data.createdAt == request.time;
+      allow update: if resource.data.revoked == false
+        && onlyChanged(["revoked", "revokedBy", "revokedAt"])
+        && request.resource.data.revoked == true
+        && isManager(request.resource.data.revokedBy)
+        && request.resource.data.revokedAt == request.time;
+      allow delete: if false;
+    }
+
+    // Investigativa: accesso gestito dal responsabile come per HR.
+    function isInvMember(id) {
+      let path = /databases/$(database)/documents/invAccess/$(id);
+      return id is string && (isHrOwner(id) || (exists(path) && get(path).data.active == true));
+    }
+
+    match /invAccess/{discordId} {
+      allow read: if true;
+      allow create, update: if isHrOwner(request.resource.data.updatedBy)
+        && request.resource.data.keys().hasOnly(["nome", "matricola", "qualifica", "active", "updatedBy", "updatedAt"])
+        && request.resource.data.active is bool
+        && request.resource.data.updatedAt == request.time
+        && exists(/databases/$(database)/documents/roster/$(discordId));
+      allow delete: if false;
+    }
+
+    function dossierShapeOk(d) {
+      return textOk(d.title, 1, 120)
+        && textOk(d.subject, 1, 120)
+        && d.subjectType in ["Persona", "Organizzazione", "Veicolo", "Evento"]
+        && d.priority in ["bassa", "media", "alta"]
+        && textOk(d.summary, 0, 8000)
+        && uniqueList(d.assigned, 30)
+        && d.status in ["open", "closed", "archived"];
+    }
+
+    match /dossiers/{id} {
+      allow read: if true;
+      allow create: if request.resource.data.keys().hasOnly(["title", "subject", "subjectType", "priority", "summary", "assigned", "status", "createdBy", "createdNome", "createdAt", "updatedBy", "updatedAt"])
+        && dossierShapeOk(request.resource.data)
+        && request.resource.data.status == "open"
+        && isInvMember(request.resource.data.createdBy)
+        && request.resource.data.updatedBy == request.resource.data.createdBy
+        && request.resource.data.createdNome is string
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+      allow update: if dossierShapeOk(request.resource.data)
+        && onlyChanged(["title", "subject", "subjectType", "priority", "summary", "assigned", "status", "updatedBy", "updatedAt"])
+        && isInvMember(request.resource.data.updatedBy)
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    match /dossierEntries/{id} {
+      allow read: if true;
+      allow create: if request.resource.data.keys().hasOnly(["dossierId", "kind", "text", "by", "byNome", "createdAt"])
+        && exists(/databases/$(database)/documents/dossiers/$(request.resource.data.dossierId))
+        && get(/databases/$(database)/documents/dossiers/$(request.resource.data.dossierId)).data.status == "open"
+        && request.resource.data.kind in ["Nota", "Prova", "Testimonianza", "Sopralluogo", "Intercettazione", "Perquisizione"]
+        && textOk(request.resource.data.text, 1, 4000)
+        && isInvMember(request.resource.data.by)
+        && request.resource.data.byNome is string
+        && request.resource.data.createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // Regolamento: articoli scritti dalla dirigenza, eliminazione logica.
+    match /regolamento/{id} {
+      allow read: if true;
+      allow create, update: if request.resource.data.keys().hasOnly(["num", "chapter", "title", "body", "deleted", "updatedBy", "updatedNome", "updatedAt"])
+        && request.resource.data.num is int
+        && request.resource.data.num >= 1
+        && request.resource.data.num <= 999
+        && textOk(request.resource.data.chapter, 1, 80)
+        && textOk(request.resource.data.title, 1, 120)
+        && textOk(request.resource.data.body, 1, 10000)
+        && request.resource.data.deleted is bool
+        && isManager(request.resource.data.updatedBy)
+        && request.resource.data.updatedNome is string
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if false;
+    }
   }
 }

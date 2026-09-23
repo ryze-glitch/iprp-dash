@@ -4442,3 +4442,495 @@ button {
     font-size: 16px;
   }
 }
+
+/* ---------------------------------------------------------------------
+   Fascicolo Operatore, Investigativa, Regolamento
+--------------------------------------------------------------------- */
+.file-search .hr-picker {
+  flex: 1 1 320px;
+  max-width: 460px;
+}
+
+.file-search .hr-input-icon {
+  display: flex;
+  padding: 0 11px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+}
+
+.file-search .hr-input-icon input {
+  flex: 1;
+  min-width: 0;
+  padding: 9px 0;
+  border: none;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  outline: none;
+}
+
+.file-head {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: linear-gradient(120deg, color-mix(in srgb, var(--accent) 10%, transparent), transparent 55%);
+}
+
+.file-portrait {
+  position: relative;
+  flex: none;
+  width: 112px;
+  height: 140px;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--line));
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--accent) 12%, var(--bg));
+}
+
+.file-portrait img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.file-portrait span {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  font-size: 34px;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.file-id {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.file-id h2 {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 700;
+}
+
+.file-id dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 28px;
+  margin: 8px 0 0;
+}
+
+.file-id dt {
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-dim);
+}
+
+.file-id dd {
+  margin: 2px 0 0;
+  font-size: 13.5px;
+  overflow-wrap: anywhere;
+}
+
+.file-stats {
+  margin-bottom: 0;
+}
+
+.file-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+.file-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.file-list li {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+}
+
+.file-list li:last-child {
+  padding-bottom: 0;
+  border-bottom: none;
+}
+
+.file-list li.is-revoked {
+  opacity: 0.55;
+}
+
+.file-list li.is-revoked p {
+  text-decoration: line-through;
+}
+
+.file-list strong {
+  font-weight: 600;
+}
+
+.file-list small {
+  font-size: 11.5px;
+  color: var(--ink-dim);
+}
+
+.file-list p {
+  margin: 2px 0 0;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.file-list-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+}
+
+.file-list-head .link-btn {
+  margin-left: auto;
+  font-size: 11.5px;
+}
+
+.file-note-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+.file-note-form .seg {
+  width: fit-content;
+}
+
+/* Investigativa */
+.inv-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.inv-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  height: 100%;
+  padding: 16px 16px 14px 20px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--bg) 94%, white 3%);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  animation: fade-up 0.3s cubic-bezier(0.2, 0, 0, 1) both;
+  transition: border-color 0.15s ease, transform 0.15s ease;
+}
+
+.inv-card::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 4px;
+  background: #8a98a9;
+}
+
+.inv-card.is-media::before { background: #e8b04a; }
+.inv-card.is-alta::before { background: #e0625c; }
+
+.inv-card:hover {
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  transform: translateY(-1px);
+}
+
+.inv-card strong {
+  font-size: 14.5px;
+  font-weight: 600;
+}
+
+.inv-subject {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--ink-dim);
+}
+
+.inv-card-foot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: auto;
+  padding-top: 6px;
+}
+
+.inv-card-foot small {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--ink-dim);
+}
+
+.inv-card-foot small:last-child {
+  margin-left: auto;
+}
+
+.inv-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.inv-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.inv-head h2 {
+  margin: 4px 0 10px;
+  font-size: 22px;
+}
+
+.split.is-wide-side {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 300px);
+}
+
+.split.is-wide-side .split-main {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.inv-timeline {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.inv-entry-row {
+  display: grid;
+  grid-template-columns: 170px minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+}
+
+.timeline {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin: 0;
+  padding: 0 0 0 22px;
+  list-style: none;
+}
+
+.timeline::before {
+  content: "";
+  position: absolute;
+  left: 6px;
+  top: 6px;
+  bottom: 6px;
+  width: 2px;
+  background: var(--line);
+}
+
+.timeline li {
+  position: relative;
+  animation: fade-up 0.3s cubic-bezier(0.2, 0, 0, 1) both;
+}
+
+.timeline-dot {
+  position: absolute;
+  left: -21px;
+  top: 5px;
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--bg);
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.timeline-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  font-size: 12.5px;
+}
+
+.timeline-head time {
+  font-size: 11px;
+  color: var(--ink-dim);
+}
+
+.timeline p {
+  margin: 6px 0 0;
+  font-size: 13.5px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* Regolamento */
+.rules-search {
+  flex: 1 1 280px;
+  max-width: 420px;
+}
+
+.rules {
+  display: grid;
+  grid-template-columns: minmax(0, 260px) minmax(0, 1fr);
+  gap: 28px;
+  align-items: start;
+}
+
+.rules-toc {
+  position: sticky;
+  top: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-height: calc(100vh - 40px);
+  overflow-y: auto;
+  padding-right: 6px;
+}
+
+.rules-toc p {
+  margin: 0 0 4px;
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.rules-toc button {
+  display: block;
+  width: 100%;
+  padding: 5px 8px;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  color: var(--ink-dim);
+  font: inherit;
+  font-size: 12.5px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.rules-toc button:hover {
+  background: rgba(238, 244, 250, 0.05);
+  color: var(--ink);
+}
+
+.rules-toc button span {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.rules-body {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  min-width: 0;
+}
+
+.rules-chapter h2 {
+  margin: 0 0 12px;
+  padding-bottom: 8px;
+  border-bottom: 2px solid color-mix(in srgb, var(--accent) 50%, transparent);
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.rules-article {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+  scroll-margin-top: 20px;
+}
+
+.rules-article header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.rules-article h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.rules-article h3 span {
+  margin-right: 6px;
+  color: var(--accent);
+}
+
+.rules-updated {
+  font-size: 11px;
+  color: var(--ink-dim);
+}
+
+@media (max-width: 900px) {
+  .rules,
+  .split.is-wide-side {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .rules-toc {
+    position: static;
+    max-height: none;
+  }
+}
+
+@media (max-width: 560px) {
+  .file-head {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .file-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .inv-entry-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

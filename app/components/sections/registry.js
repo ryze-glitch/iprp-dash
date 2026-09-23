@@ -6,6 +6,9 @@ import ShiftsView from "./shifts/ShiftsView";
 import ReportsView from "./reports/ReportsView";
 import HearingsView from "./hearings/HearingsView";
 import TrainingView from "./training/TrainingView";
+import OperatorFile from "./file/OperatorFile";
+import InvestigationsView from "./investigations/InvestigationsView";
+import RulesView from "./rules/RulesView";
 
 // Intestazione e contenuto di ogni sezione aperta dalla dashboard.
 // title: [parte normale, parte in accento]
@@ -49,5 +52,21 @@ export const SECTIONS = {
     title: ["", "Formazione"],
     sub: "Corsi, iscrizioni e certificazioni del personale.",
     Component: TrainingView,
+  },
+
+  fascicolo: {
+    title: ["Fascicolo", "Operatore"],
+    sub: "Stato di servizio: turni, rapporti, udienze, certificazioni, permessi e note.",
+    Component: OperatorFile,
+  },
+  investigativa: {
+    title: ["", "Investigativa"],
+    sub: "Fascicoli d'indagine con diario investigativo. Accesso riservato.",
+    Component: InvestigationsView,
+  },
+  regolamento: {
+    title: ["", "Regolamento"],
+    sub: "Il regolamento interno della Polizia di Stato, articolo per articolo.",
+    Component: RulesView,
   },
 };

@@ -6,7 +6,7 @@ import { Check, Crown, Eye, EyeOff, Search, UserMinus, UserPlus, Webhook } from 
 import { db } from "@/lib/firebaseClient";
 import { HR_OWNER_ID } from "@/lib/hr";
 import { rankLabel } from "@/lib/ranks";
-import { useEquipCounter, useHrConfig, useHrMembers, useRoster } from "./useHr";
+import { useAccessMembers, useEquipCounter, useHrConfig, useRoster } from "./useHr";
 
 const WEBHOOK_RE = /^https:\/\/(?:canary\.|ptb\.)?discord(?:app)?\.com\/api\/webhooks\/\d+\/[\w-]+$/;
 
@@ -105,9 +105,10 @@ function WebhookSettings({ profile }) {
   );
 }
 
-export default function AccessManager({ profile }) {
+// Elenco abilitati di una sezione riservata (col: hrAccess, invAccess).
+export function AccessList({ profile, col, title }) {
   const roster = useRoster();
-  const members = useHrMembers(true);
+  const members = useAccessMembers(col, true);
   const [q, setQ] = useState("");
   const [error, setError] = useState(null);
 
@@ -124,7 +125,7 @@ export default function AccessManager({ profile }) {
   async function setAccess(agent, active) {
     setError(null);
     try {
-      await setDoc(doc(db, "hrAccess", agent.id), {
+      await setDoc(doc(db, col, agent.id), {
         nome: agent.nome,
         matricola: agent.matricola || "",
         qualifica: agent.qualifica || "",
@@ -138,62 +139,70 @@ export default function AccessManager({ profile }) {
   }
 
   return (
-    <div className="hr-access">
-      <section className="hr-card">
-        <h3>Chi può entrare in Risorse Umane</h3>
-        <p className="hr-hint">Solo tu puoi aggiungere o togliere persone. Le modifiche valgono subito, anche per chi ha già la pagina aperta.</p>
-        <label className="hr-input-icon">
-          <Search size={15} strokeWidth={1.9} />
-          <input type="search" placeholder="Cerca un agente da abilitare" value={q} onChange={(e) => setQ(e.target.value)} />
-        </label>
-        {candidates.length ? (
-          <ul className="hr-people">
-            {candidates.map((a) => (
-              <li key={a.id}>
-                <div>
-                  <strong>{a.nome}</strong>
-                  <small>
-                    {a.matricola} · {rankLabel(a.qualifica)}
-                  </small>
-                </div>
-                <button type="button" className="btn-accent" onClick={() => setAccess(a, true).then(() => setQ(""))}>
-                  <UserPlus size={14} strokeWidth={2} />
-                  Abilita
-                </button>
-              </li>
-            ))}
-          </ul>
-        ) : null}
-
-        <p className="hr-subtitle">Abilitati</p>
+    <section className="hr-card">
+      <h3>{title}</h3>
+      <p className="hr-hint">
+        Solo tu puoi aggiungere o togliere persone. Le modifiche valgono subito, anche per chi ha già la pagina aperta.
+      </p>
+      <label className="hr-input-icon">
+        <Search size={15} strokeWidth={1.9} />
+        <input type="search" placeholder="Cerca un agente da abilitare" value={q} onChange={(e) => setQ(e.target.value)} />
+      </label>
+      {candidates.length ? (
         <ul className="hr-people">
-          <li className="is-owner">
-            <div>
-              <strong>
-                <Crown size={13} strokeWidth={2} /> {profile.discordId === HR_OWNER_ID ? profile.nome : "Responsabile"}
-              </strong>
-              <small>Responsabile · accesso permanente</small>
-            </div>
-          </li>
-          {members === null ? <li className="tb-empty">Caricamento…</li> : null}
-          {members?.map((m) => (
-            <li key={m.id}>
+          {candidates.map((a) => (
+            <li key={a.id}>
               <div>
-                <strong>{m.nome}</strong>
+                <strong>{a.nome}</strong>
                 <small>
-                  {m.matricola} · {rankLabel(m.qualifica)}
+                  {a.matricola} · {rankLabel(a.qualifica)}
                 </small>
               </div>
-              <button type="button" className="btn-ghost is-danger" onClick={() => setAccess({ id: m.id, ...m }, false)}>
-                <UserMinus size={14} strokeWidth={2} />
-                Rimuovi
+              <button type="button" className="btn-accent" onClick={() => setAccess(a, true).then(() => setQ(""))}>
+                <UserPlus size={14} strokeWidth={2} />
+                Abilita
               </button>
             </li>
           ))}
         </ul>
-        {error ? <p className="hr-status is-error">{error}</p> : null}
-      </section>
+      ) : null}
 
+      <p className="hr-subtitle">Abilitati</p>
+      <ul className="hr-people">
+        <li className="is-owner">
+          <div>
+            <strong>
+              <Crown size={13} strokeWidth={2} /> {profile.discordId === HR_OWNER_ID ? profile.nome : "Responsabile"}
+            </strong>
+            <small>Responsabile · accesso permanente</small>
+          </div>
+        </li>
+        {members === null ? <li className="tb-empty">Caricamento…</li> : null}
+        {members?.map((m) => (
+          <li key={m.id}>
+            <div>
+              <strong>{m.nome}</strong>
+              <small>
+                {m.matricola} · {rankLabel(m.qualifica)}
+              </small>
+            </div>
+            <button type="button" className="btn-ghost is-danger" onClick={() => setAccess({ id: m.id, ...m }, false)}>
+              <UserMinus size={14} strokeWidth={2} />
+              Rimuovi
+            </button>
+          </li>
+        ))}
+      </ul>
+      {error ? <p className="hr-status is-error">{error}</p> : null}
+    </section>
+  );
+}
+
+export default function AccessManager({ profile }) {
+  return (
+    <div className="hr-access">
+      <AccessList profile={profile} col="hrAccess" title="Chi può entrare in Risorse Umane" />
+      <AccessList profile={profile} col="invAccess" title="Chi può entrare in Investigativa" />
       <WebhookSettings profile={profile} />
     </div>
   );

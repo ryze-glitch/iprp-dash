@@ -10,15 +10,17 @@ import ServiceCard from "./ServiceCard";
 import TopbarActions from "./TopbarActions";
 import { usePresence } from "./usePresence";
 import { SECTIONS } from "./sections/registry";
-import { useHrAccess, useRoster } from "./hr/useHr";
-import { openView, useView } from "./useView";
+import { useAccess, useRoster } from "./hr/useHr";
+import { openView, useRoute } from "./useView";
 
 export default function Dashboard({ profile, onLogout, onSync, syncing, onManagePhotos }) {
   const [active, setActive] = useState("tutto");
-  const route = useView();
-  const section = SECTIONS[route];
-  const view = section ? route : "home";
-  const { allowed: hrAllowed } = useHrAccess(profile.discordId);
+  const route = useRoute();
+  const section = SECTIONS[route.view];
+  const view = section ? route.view : "home";
+  const { allowed: hrAllowed } = useAccess("hrAccess", profile.discordId);
+  const { allowed: invAllowed } = useAccess("invAccess", profile.discordId);
+  const restricted = { hr: hrAllowed, investigativa: invAllowed };
   const roster = useRoster();
   const rank = rankInfo(profile.qualifica);
   const { count: onlineCount, people: onlinePeople, events } = usePresence(profile);
@@ -81,7 +83,7 @@ export default function Dashboard({ profile, onLogout, onSync, syncing, onManage
       <AnimatePresence mode="wait" initial={false} onExitComplete={() => window.scrollTo({ top: 0 })}>
       <motion.div key={view} {...pageSwap}>
       {section ? (
-        <section.Component profile={profile} onlineIds={onlineIds} roster={roster} />
+        <section.Component profile={profile} onlineIds={onlineIds} roster={roster} param={route.param} />
       ) : (
         <>
         <div className="stat-grid">
@@ -141,7 +143,7 @@ export default function Dashboard({ profile, onLogout, onSync, syncing, onManage
                       key={item.title}
                       index={i}
                       {...item}
-                      locked={item.view === "hr" ? !hrAllowed : item.locked}
+                      locked={item.view in restricted ? !restricted[item.view] : item.locked}
                       soon={!item.view || !SECTIONS[item.view]}
                       onOpen={item.view && SECTIONS[item.view] ? () => openView(item.view) : undefined}
                     />

@@ -5,30 +5,33 @@ import { collection, doc, onSnapshot } from "firebase/firestore";
 import { db } from "@/lib/firebaseClient";
 import { HR_OWNER_ID } from "@/lib/hr";
 
-// undefined = ancora in caricamento
-export function useHrAccess(discordId) {
+// Accesso a una sezione riservata (hrAccess, invAccess): il responsabile
+// entra sempre, gli altri se abilitati. undefined = ancora in caricamento.
+export function useAccess(col, discordId) {
   const isOwner = discordId === HR_OWNER_ID;
   const [allowed, setAllowed] = useState(isOwner ? true : undefined);
 
   useEffect(() => {
     if (isOwner || !discordId) return undefined;
     return onSnapshot(
-      doc(db, "hrAccess", discordId),
+      doc(db, col, discordId),
       (snap) => setAllowed(snap.exists() && snap.data().active === true),
       () => setAllowed(false)
     );
-  }, [discordId, isOwner]);
+  }, [col, discordId, isOwner]);
 
   return { allowed, isOwner };
 }
 
-export function useHrMembers(enabled) {
+export const useHrAccess = (discordId) => useAccess("hrAccess", discordId);
+
+export function useAccessMembers(col, enabled) {
   const [members, setMembers] = useState(null);
 
   useEffect(() => {
     if (!enabled) return undefined;
     return onSnapshot(
-      collection(db, "hrAccess"),
+      collection(db, col),
       (snap) => {
         const list = [];
         snap.forEach((d) => {
@@ -40,10 +43,12 @@ export function useHrMembers(enabled) {
       },
       () => setMembers([])
     );
-  }, [enabled]);
+  }, [col, enabled]);
 
   return members;
 }
+
+export const useHrMembers = (enabled) => useAccessMembers("hrAccess", enabled);
 
 export function useHrConfig() {
   const [config, setConfig] = useState(null);
