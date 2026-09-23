@@ -6,11 +6,20 @@ import { canManagePhotos } from "@/lib/ranks";
 import { initials } from "@/lib/initials";
 import { useAgentPhoto, useRoleMeta } from "./useLiveDoc";
 
-function RoleChip({ role }) {
+function RoleChip({ role, index }) {
+  const style = { "--i": index, ...(role.color ? { "--role": role.color } : {}) };
+  if (role.separator) {
+    return (
+      <li className="role-sep" style={style}>
+        <span>{role.separator}</span>
+      </li>
+    );
+  }
+  const cls = ["role-chip", role.wide && "is-wide", !role.known && "is-unknown"].filter(Boolean).join(" ");
   return (
     <li
-      className={`role-chip${role.known ? "" : " is-unknown"}`}
-      style={role.color ? { "--role": role.color } : undefined}
+      className={cls}
+      style={style}
       title={role.known ? role.name : `Ruolo non ancora sincronizzato (${role.id})`}
     >
       <span className="role-chip-dot" aria-hidden="true" />
@@ -85,11 +94,11 @@ export default function Sidebar({ profile, onLogout, onManagePhotos }) {
         <div className="sidebar-roles">
           <div className="sidebar-roles-label">
             Ruoli Discord
-            <span>{roles.length}</span>
+            <span>{roles.filter((r) => !r.separator).length}</span>
           </div>
           <ul>
-            {roles.map((role) => (
-              <RoleChip key={role.id} role={role} />
+            {roles.map((role, i) => (
+              <RoleChip key={role.id} role={role} index={i} />
             ))}
           </ul>
         </div>

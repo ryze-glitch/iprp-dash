@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Bell, BellOff, Camera, ChevronDown, Clock, LogOut, RefreshCw } from "lucide-react";
+import { createPortal } from "react-dom";
+import { Bell, BellOff, Camera, ChevronDown, Clock, LogIn, LogOut, RefreshCw } from "lucide-react";
 import { canManagePhotos } from "@/lib/ranks";
 import { DiscordIcon } from "./icons";
 import SessionTimer from "./SessionTimer";
@@ -31,6 +32,48 @@ function useDropdown() {
   return { open, setOpen, ref };
 }
 
+function timeAgo(at, now) {
+  const s = Math.max(0, Math.round((now - at) / 1000));
+  if (s < 45) return "ora";
+  const m = Math.round(s / 60);
+  if (m < 60) return `${m} min fa`;
+  return `${Math.round(m / 60)} h fa`;
+}
+
+function EventLine({ event }) {
+  const join = event.type === "join";
+  return (
+    <>
+      <span className={`tb-event-icon ${join ? "is-join" : "is-leave"}`} aria-hidden="true">
+        {join ? <LogIn size={13} strokeWidth={2} /> : <LogOut size={13} strokeWidth={2} />}
+      </span>
+      <span className="tb-event-text">
+        <strong>{event.nome}</strong> {join ? "è entrato nella dashboard" : "è uscito dalla dashboard"}
+        <small>{event.qualifica}</small>
+      </span>
+    </>
+  );
+}
+
+const TOAST_MS = 4500;
+
+function useToasts(events) {
+  const [toasts, setToasts] = useState([]);
+  const shownRef = useRef(new Set());
+
+  useEffect(() => {
+    const fresh = events.filter((e) => !shownRef.current.has(e.id));
+    if (!fresh.length) return;
+    fresh.forEach((e) => shownRef.current.add(e.id));
+    setToasts((t) => [...fresh.slice(0, 3), ...t].slice(0, 4));
+    for (const e of fresh) {
+      setTimeout(() => setToasts((t) => t.filter((x) => x.id !== e.id)), TOAST_MS);
+    }
+  }, [events]);
+
+  return toasts;
+}
+
 function Avatar({ src, name, size }) {
   return src ? (
     <img className="tb-avatar-img" src={src} alt="" width={size} height={size} />
@@ -45,6 +88,7 @@ export default function TopbarActions({
   profile,
   onlineCount,
   onlinePeople,
+  events,
   onSync,
   syncing,
   onLogout,
@@ -55,12 +99,22 @@ export default function TopbarActions({
   const photo = useAgentPhoto(profile.discordId);
   const avatar = photo || profile.avatar;
   const canEdit = canManagePhotos(profile.qualifica);
+  const [seenAt, setSeenAt] = useState(() => Date.now());
+  const unread = events.filter((e) => e.at > seenAt).length;
+  const toasts = useToasts(events);
+  const now = Date.now();
+
+  useEffect(() => {
+    if (notif.open) setSeenAt(Date.now());
+  }, [events, notif.open]);
 
   return (
     <div className="tb-bar">
       <div className="tb-online" tabIndex={0} aria-label={`${onlineCount} agenti online`}>
         <span className="tb-online-dot" aria-hidden="true" />
-        {onlineCount}
+        <span className="tb-online-count" key={onlineCount}>
+          {onlineCount}
+        </span>
         <div className="tb-pop tb-online-pop" role="tooltip">
           <p className="tb-pop-title">Online ora · {onlineCount}</p>
           <ul className="tb-online-list">
@@ -70,6 +124,7 @@ export default function TopbarActions({
                   <span className="tb-online-dot" aria-hidden="true" />
                   <span>
                     {p.nome}
+                    {p.self ? <em> (tu)</em> : null}
                     <small>{p.qualifica}</small>
                   </span>
                 </li>
@@ -86,19 +141,38 @@ export default function TopbarActions({
       <div className="tb-menu" ref={notif.ref}>
         <button
           className={`tb-btn${notif.open ? " is-open" : ""}`}
-          aria-label="Notifiche"
+          aria-label={unread ? `Notifiche, ${unread} nuove` : "Notifiche"}
           aria-expanded={notif.open}
-          onClick={() => notif.setOpen((o) => !o)}
+          onClick={() => {
+            notif.setOpen((o) => !o);
+            setSeenAt(Date.now());
+          }}
         >
-          <Bell size={15} strokeWidth={1.9} />
+          <Bell size={15} strokeWidth={1.9} className={unread ? "tb-bell-ring" : undefined} />
+          {unread ? (
+            <span className="tb-badge" key={unread}>
+              {unread > 9 ? "9+" : unread}
+            </span>
+          ) : null}
         </button>
         {notif.open ? (
           <div className="tb-pop tb-pop-right tb-notif-pop">
-            <p className="tb-pop-title">Notifiche</p>
-            <div className="tb-notif-empty">
-              <BellOff size={18} strokeWidth={1.6} />
-              Nessuna nuova notifica
-            </div>
+            <p className="tb-pop-title">Notifiche · questa sessione</p>
+            {events.length ? (
+              <ul className="tb-event-list">
+                {events.map((e) => (
+                  <li key={e.id}>
+                    <EventLine event={e} />
+                    <time>{timeAgo(e.at, now)}</time>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <div className="tb-notif-empty">
+                <BellOff size={18} strokeWidth={1.6} />
+                Nessuna nuova notifica
+              </div>
+            )}
           </div>
         ) : null}
       </div>
@@ -189,6 +263,19 @@ export default function TopbarActions({
           </div>
         ) : null}
       </div>
+
+      {/* portal: .main keeps a transform from its entrance animation, which
+          would otherwise turn position:fixed into position:absolute */}
+      {createPortal(
+        <div className="toasts" aria-live="polite">
+          {toasts.map((t) => (
+            <div className="toast" key={t.id}>
+              <EventLine event={t} />
+            </div>
+          ))}
+        </div>,
+        document.body
+      )}
     </div>
   );
 }

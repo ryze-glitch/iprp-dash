@@ -5,12 +5,10 @@ import { categories, services } from "../data";
 import ServiceCard from "./ServiceCard";
 import TopbarActions from "./TopbarActions";
 import { usePresence } from "./usePresence";
-import { useBuildWatcher } from "./useBuildWatcher";
 
 export default function Dashboard({ profile, onLogout, onSync, syncing, onManagePhotos }) {
   const [active, setActive] = useState("tutto");
-  const { count: onlineCount, people: onlinePeople } = usePresence(profile);
-  useBuildWatcher();
+  const { count: onlineCount, people: onlinePeople, events } = usePresence(profile);
 
   const counts = useMemo(() => {
     const c = { tutto: services.length };
@@ -40,6 +38,7 @@ export default function Dashboard({ profile, onLogout, onSync, syncing, onManage
           profile={profile}
           onlineCount={onlineCount}
           onlinePeople={onlinePeople}
+          events={events}
           onSync={onSync}
           syncing={syncing}
           onLogout={onLogout}
@@ -91,19 +90,21 @@ export default function Dashboard({ profile, onLogout, onSync, syncing, onManage
         </div>
       </div>
 
-      {visibleCategories.map((cat) => {
-        const items = services.filter((s) => s.category === cat.key);
-        return (
-          <section className="service-section" key={cat.key}>
-            <h3 className="service-section-title">{cat.label}</h3>
-            <div className="service-grid">
-              {items.map((item) => (
-                <ServiceCard key={item.title} {...item} />
-              ))}
-            </div>
-          </section>
-        );
-      })}
+      <div className="service-sections" key={active}>
+        {visibleCategories.map((cat, ci) => {
+          const items = services.filter((s) => s.category === cat.key);
+          return (
+            <section className="service-section" key={cat.key} style={{ "--s": ci }}>
+              <h3 className="service-section-title">{cat.label}</h3>
+              <div className="service-grid">
+                {items.map((item, i) => (
+                  <ServiceCard key={item.title} index={i} {...item} />
+                ))}
+              </div>
+            </section>
+          );
+        })}
+      </div>
     </main>
   );
 }

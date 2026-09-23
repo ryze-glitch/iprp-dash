@@ -1,10 +1,10 @@
 import { ICONS } from "./icons";
 import { Lock, ArrowRight } from "lucide-react";
 
-export default function ServiceCard({ icon, title, desc, locked }) {
+export default function ServiceCard({ icon, title, desc, locked, index = 0 }) {
   const Icon = ICONS[icon];
   return (
-    <div className={`service-card${locked ? " is-locked" : ""}`}>
+    <div className={`service-card${locked ? " is-locked" : ""}`} style={{ "--i": index }}>
       <div className="service-card-icon">
         <Icon size={18} strokeWidth={1.8} />
       </div>

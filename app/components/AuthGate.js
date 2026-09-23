@@ -1,12 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { doc, getDoc } from "firebase/firestore";
+import { doc, getDoc, onSnapshot } from "firebase/firestore";
 import { db } from "@/lib/firebaseClient";
 import { GUILD_ID } from "@/lib/discordRoles";
 import Sidebar from "./Sidebar";
 import Dashboard from "./Dashboard";
 import PhotoManager from "./PhotoManager";
+import LoginScreen from "./LoginScreen";
+import { useBuildWatcher } from "./useBuildWatcher";
 
 const STORAGE_KEY = "iprp_profile";
 // Aumentare ad ogni cambio di forma del profilo salvato (nuovi campi letti
@@ -14,25 +16,7 @@ const STORAGE_KEY = "iprp_profile";
 // lasciarle "mancanti" di feature finché l'utente non fa logout a mano.
 const PROFILE_VERSION = 2;
 const SESSION_TTL = 1000 * 60 * 60 * 12; // 12 ore
-const DISCORD_CLIENT_ID = "1504517522110812181";
-
-const REASONS = {
-  denied: "Accesso disabilitato: risulti licenziato dal dipartimento.",
-  not_found: "Il tuo account Discord non è collegato a nessuna matricola.",
-  error: "Errore durante l'accesso con Discord. Riprova.",
-};
-
-function authorizeUrl() {
-  const redirectUri = `${window.location.origin}/`;
-  const params = new URLSearchParams({
-    client_id: DISCORD_CLIENT_ID,
-    redirect_uri: redirectUri,
-    response_type: "token",
-    scope: "identify guilds.members.read",
-    prompt: "consent",
-  });
-  return `https://discord.com/api/oauth2/authorize?${params.toString()}`;
-}
+const ROLES_REFRESH_MS = 3 * 60 * 1000;
 
 function loadStoredProfile() {
   try {
@@ -128,6 +112,7 @@ async function refreshProfile(profile) {
 
 export default function AuthGate() {
   const [state, setState] = useState({ status: "loading", profile: null, reason: null });
+  const [signingIn, setSigningIn] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [photoTarget, setPhotoTarget] = useState(null);
   const openPhotos = useCallback((id) => setPhotoTarget({ id: id ?? null }), []);
@@ -155,6 +140,66 @@ export default function AuthGate() {
     [applyResult]
   );
 
+  useBuildWatcher();
+
+  const status = state.status;
+  const discordId = state.profile?.discordId;
+  const accessToken = state.profile?.accessToken;
+
+  // Roster live: un cambio di grado/matricola sul foglio (dopo il sync) o un
+  // licenziamento arrivano subito, senza ricaricare.
+  useEffect(() => {
+    if (status !== "authenticated" || !discordId) return undefined;
+    return onSnapshot(
+      doc(db, "roster", discordId),
+      (snap) => {
+        if (!snap.exists()) {
+          if (!snap.metadata.fromCache) applyResult({ reason: "not_found" });
+          return;
+        }
+        const d = snap.data();
+        if (d.disabled) return applyResult({ reason: "denied" });
+        setState((s) => {
+          const p = s.profile;
+          if (!p || (p.nome === d.nome && p.matricola === d.matricola && p.qualifica === d.qualifica)) {
+            return s;
+          }
+          const updated = { ...p, nome: d.nome, matricola: d.matricola, qualifica: d.qualifica };
+          storeProfile(updated);
+          return { ...s, profile: updated };
+        });
+      },
+      () => {}
+    );
+  }, [status, discordId, applyResult]);
+
+  // Discord non ha un canale in tempo reale per i ruoli via OAuth: li
+  // rileggiamo periodicamente e quando la tab torna visibile.
+  useEffect(() => {
+    if (status !== "authenticated" || !accessToken) return undefined;
+    const refresh = async () => {
+      const roleIds = await fetchRoleIds(accessToken);
+      if (!roleIds) return;
+      setState((s) => {
+        const p = s.profile;
+        if (!p || (p.roleIds || []).join() === roleIds.join()) return s;
+        const updated = { ...p, roleIds };
+        storeProfile(updated);
+        return { ...s, profile: updated };
+      });
+    };
+    refresh();
+    const id = setInterval(refresh, ROLES_REFRESH_MS);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") refresh();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [status, accessToken]);
+
   useEffect(() => {
     const hash = window.location.hash;
     if (hash.includes("access_token=")) {
@@ -162,22 +207,24 @@ export default function AuthGate() {
       const accessToken = params.get("access_token");
       window.history.replaceState(null, "", window.location.pathname);
 
+      setSigningIn(true);
+      setState({ status: "unauthenticated", profile: null, reason: null });
       completeLogin(accessToken)
         .then(applyResult)
         .catch(() => {
           setState({ status: "unauthenticated", profile: null, reason: "error" });
-        });
+        })
+        .finally(() => setSigningIn(false));
       return;
     }
 
     const stored = loadStoredProfile();
     if (stored) {
       setState({ status: "authenticated", profile: stored, reason: null });
-      sync(stored);
     } else {
       setState({ status: "unauthenticated", profile: null, reason: null });
     }
-  }, [applyResult, sync]);
+  }, [applyResult]);
 
   function handleLogout() {
     sessionStorage.removeItem(STORAGE_KEY);
@@ -186,11 +233,7 @@ export default function AuthGate() {
   }
 
   if (state.status === "loading") {
-    return (
-      <div className="auth-screen">
-        <p className="auth-loading">Verifica in corso…</p>
-      </div>
-    );
+    return <div className="auth-screen" />;
   }
 
   if (state.status === "authenticated") {
@@ -220,23 +263,5 @@ export default function AuthGate() {
     );
   }
 
-  const reason = state.reason && REASONS[state.reason];
-
-  return (
-    <div className="auth-screen">
-      <div className="auth-card">
-        <img className="auth-crest" src="/assets/crest.svg" alt="" width={32} height={34} />
-        <p className="auth-kicker">IPRP — Fascicolo Agente</p>
-        <h1 className="auth-title">Accesso riservato</h1>
-        <p className="auth-body">
-          Il portale è visibile solo agli agenti in servizio. Accedi con il
-          tuo account Discord per continuare.
-        </p>
-        {reason ? <p className="auth-error">{reason}</p> : null}
-        <a className="auth-btn" href={authorizeUrl()}>
-          Accedi con Discord
-        </a>
-      </div>
-    </div>
-  );
+  return <LoginScreen reason={state.reason} signingIn={signingIn} />;
 }
