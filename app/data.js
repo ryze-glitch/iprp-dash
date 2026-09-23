@@ -1,61 +1,10 @@
 export const categories = [
-  { key: "operativa", label: "Attività operativa" },
-  { key: "armeria", label: "Armeria e licenze" },
   { key: "reparti", label: "Reparti specializzati" },
   { key: "giudiziario", label: "Ambito giudiziario" },
   { key: "personale", label: "Personale e servizio" },
 ];
 
 export const services = [
-  {
-    category: "operativa",
-    icon: "Siren",
-    title: "Registro Arresti",
-    desc: "Tutti gli arresti effettuati",
-    locked: false,
-  },
-  {
-    category: "operativa",
-    icon: "FileText",
-    title: "Registro Denunce",
-    desc: "Tutte le denunce redatte",
-    locked: false,
-  },
-  {
-    category: "operativa",
-    icon: "Users",
-    title: "Cittadini",
-    desc: "Anagrafica e schede documento",
-    locked: false,
-  },
-  {
-    category: "operativa",
-    icon: "Mail",
-    title: "Posta Interna",
-    desc: "Comunicazioni tra agenti",
-    locked: false,
-  },
-  {
-    category: "armeria",
-    icon: "Crosshair",
-    title: "Armeria",
-    desc: "Consulta PDA e registra armi",
-    locked: true,
-  },
-  {
-    category: "armeria",
-    icon: "IdCard",
-    title: "Porto d'Armi",
-    desc: "Rilascio PDA ai cittadini",
-    locked: false,
-  },
-  {
-    category: "reparti",
-    icon: "Plane",
-    title: "Reparto Volo",
-    desc: "Supporto aereo e brevetti di volo",
-    locked: true,
-  },
   {
     category: "reparti",
     icon: "ClipboardCheck",
@@ -71,38 +20,10 @@ export const services = [
     locked: true,
   },
   {
-    category: "reparti",
-    icon: "Database",
-    title: "Banca Dati",
-    desc: "Cerca una persona in tutto l'archivio",
-    locked: true,
-  },
-  {
-    category: "reparti",
-    icon: "Radio",
-    title: "Coordinamento",
-    desc: "Sala operativa, APB e pattuglie",
-    locked: true,
-  },
-  {
-    category: "reparti",
-    icon: "ScanFace",
-    title: "Biometrica",
-    desc: "Riconoscimento facciale",
-    locked: true,
-  },
-  {
     category: "giudiziario",
-    icon: "Gavel",
-    title: "Fascicoli Giudiziari",
-    desc: "Pratiche in corso presso il tribunale",
-    locked: true,
-  },
-  {
-    category: "giudiziario",
-    icon: "FileWarning",
-    title: "Mandati",
-    desc: "Elenco mandati attivi",
+    icon: "FolderOpen",
+    title: "Fascicolo Operatore",
+    desc: "Fascicolo personale di servizio dell'operatore",
     locked: true,
   },
   {

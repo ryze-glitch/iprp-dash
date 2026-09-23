@@ -1,11 +1,46 @@
 "use client";
 
-import { Camera, LogOut } from "lucide-react";
+import { Briefcase, Camera, LayoutDashboard, Lock, LogOut, Mail, Network } from "lucide-react";
 import { resolveRoles } from "@/lib/discordRoles";
 import { canManagePhotos, rankLabel } from "@/lib/ranks";
 import { initials } from "@/lib/initials";
 import { useAgentPhoto, useRoleMeta } from "./useLiveDoc";
 import { RankLine } from "./Rank";
+import { useHrAccess } from "./hr/useHr";
+import { openView, useView } from "./useView";
+
+function SideNav({ discordId }) {
+  const view = useView();
+  const { allowed: hrAllowed } = useHrAccess(discordId);
+  const items = [
+    { key: "home", label: "Dashboard", Icon: LayoutDashboard },
+    { key: "gerarchia", label: "Gerarchia", Icon: Network },
+    { key: "hr", label: "Risorse Umane", Icon: Briefcase, locked: !hrAllowed },
+    { key: "posta", label: "Posta Interna", Icon: Mail, soon: true },
+  ];
+
+  return (
+    <nav className="side-nav" aria-label="Sezioni">
+      {items.map(({ key, label, Icon, locked, soon }) => {
+        const disabled = locked || soon;
+        return (
+          <button
+            key={key}
+            type="button"
+            className={`side-nav-item${view === key ? " is-active" : ""}`}
+            aria-current={view === key ? "page" : undefined}
+            disabled={disabled}
+            onClick={() => openView(key)}
+          >
+            <Icon size={16} strokeWidth={1.9} />
+            <span>{label}</span>
+            {soon ? <em>Presto</em> : locked ? <Lock size={12} strokeWidth={2} className="side-nav-lock" /> : null}
+          </button>
+        );
+      })}
+    </nav>
+  );
+}
 
 function RoleChip({ role, index }) {
   const style = { "--i": index, ...(role.color ? { "--role": role.color } : {}) };
@@ -53,6 +88,8 @@ export default function Sidebar({ profile, onLogout, onManagePhotos }) {
           <div className="sidebar-brand-sub">Dashboard operativa</div>
         </div>
       </div>
+
+      <SideNav discordId={profile.discordId} />
 
       <div className="sidebar-profile">
         <div className="agent-portrait">

@@ -1,47 +1,25 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowLeft } from "lucide-react";
 import { categories, services } from "../data";
-import { rankLabel } from "@/lib/ranks";
+import { rankInfo, rankLabel } from "@/lib/ranks";
 import { fade, pageSwap } from "@/lib/motion";
 import ServiceCard from "./ServiceCard";
 import TopbarActions from "./TopbarActions";
 import { usePresence } from "./usePresence";
 import HrView from "./hr/HrView";
 import HierarchyView from "./HierarchyView";
-import { useHrAccess } from "./hr/useHr";
-
-const VIEW_HASH = { hr: "risorse-umane", gerarchia: "gerarchia" };
-
-function viewFromHash(hash) {
-  const key = hash.replace(/^#/, "");
-  return Object.keys(VIEW_HASH).find((v) => VIEW_HASH[v] === key) || "home";
-}
+import { useHrAccess, useRoster } from "./hr/useHr";
+import { openView, useView } from "./useView";
 
 export default function Dashboard({ profile, onLogout, onSync, syncing, onManagePhotos }) {
   const [active, setActive] = useState("tutto");
-  const [view, setView] = useState("home");
+  const view = useView();
   const { allowed: hrAllowed } = useHrAccess(profile.discordId);
-
-  // La vista sta nell'hash così un refresh resta nella sezione aperta.
-  useEffect(() => {
-    const read = () => setView(viewFromHash(window.location.hash));
-    read();
-    window.addEventListener("hashchange", read);
-    window.addEventListener("popstate", read);
-    return () => {
-      window.removeEventListener("hashchange", read);
-      window.removeEventListener("popstate", read);
-    };
-  }, []);
-
-  function openView(next) {
-    if (next === "home") window.history.pushState(null, "", window.location.pathname);
-    else window.history.pushState(null, "", `#${VIEW_HASH[next]}`);
-    setView(next);
-  }
+  const roster = useRoster();
+  const rank = rankInfo(profile.qualifica);
   const { count: onlineCount, people: onlinePeople, events } = usePresence(profile);
   const onlineIds = useMemo(() => new Set(onlinePeople.map((p) => p.id)), [onlinePeople]);
 
@@ -119,16 +97,16 @@ export default function Dashboard({ profile, onLogout, onSync, syncing, onManage
         <>
         <div className="stat-grid">
           <div className="stat-tile">
-            <div className="stat-tile-value">0</div>
-            <div className="stat-tile-label">I miei arresti</div>
+            <div className="stat-tile-value">{roster ? roster.length : "…"}</div>
+            <div className="stat-tile-label">Agenti in servizio</div>
           </div>
           <div className="stat-tile">
-            <div className="stat-tile-value">0</div>
-            <div className="stat-tile-label">Arresti totali (reparto)</div>
+            <div className="stat-tile-value is-online">{onlineCount}</div>
+            <div className="stat-tile-label">Online ora</div>
           </div>
           <div className="stat-tile">
-            <div className="stat-tile-value">0</div>
-            <div className="stat-tile-label">Denunce totali (reparto)</div>
+            <div className="stat-tile-value">{rank ? `${rank.pos}°` : "—"}</div>
+            <div className="stat-tile-label">{rank ? `Grado su ${rank.total}` : "Grado"}</div>
           </div>
           <div className="stat-tile">
             <div className="stat-tile-value">{profile.matricola}</div>
