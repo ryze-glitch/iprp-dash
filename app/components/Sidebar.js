@@ -15,7 +15,7 @@ function RoleChip({ role, index }) {
       </li>
     );
   }
-  const cls = ["role-chip", role.wide && "is-wide", !role.known && "is-unknown"].filter(Boolean).join(" ");
+  const cls = role.known ? "role-chip" : "role-chip is-unknown";
   return (
     <li
       className={cls}
