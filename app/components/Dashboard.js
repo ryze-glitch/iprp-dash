@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { flushSync } from "react-dom";
 import { ArrowLeft } from "lucide-react";
 import { categories, services } from "../data";
 import { rankLabel } from "@/lib/ranks";
@@ -8,7 +9,15 @@ import ServiceCard from "./ServiceCard";
 import TopbarActions from "./TopbarActions";
 import { usePresence } from "./usePresence";
 import HrView from "./hr/HrView";
+import HierarchyView from "./HierarchyView";
 import { useHrAccess } from "./hr/useHr";
+
+const VIEW_HASH = { hr: "risorse-umane", gerarchia: "gerarchia" };
+
+function viewFromHash(hash) {
+  const key = hash.replace(/^#/, "");
+  return Object.keys(VIEW_HASH).find((v) => VIEW_HASH[v] === key) || "home";
+}
 
 export default function Dashboard({ profile, onLogout, onSync, syncing, onManagePhotos }) {
   const [active, setActive] = useState("tutto");
@@ -17,19 +26,29 @@ export default function Dashboard({ profile, onLogout, onSync, syncing, onManage
 
   // La vista sta nell'hash così un refresh resta nella sezione aperta.
   useEffect(() => {
-    const read = () => setView(window.location.hash === "#risorse-umane" ? "hr" : "home");
+    const read = () => setView(viewFromHash(window.location.hash));
     read();
     window.addEventListener("hashchange", read);
-    return () => window.removeEventListener("hashchange", read);
+    window.addEventListener("popstate", read);
+    return () => {
+      window.removeEventListener("hashchange", read);
+      window.removeEventListener("popstate", read);
+    };
   }, []);
 
   function openView(next) {
-    window.location.hash = next === "hr" ? "risorse-umane" : "";
-    if (next === "home") window.history.replaceState(null, "", window.location.pathname);
-    setView(next);
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    const apply = () => {
+      if (next === "home") window.history.pushState(null, "", window.location.pathname);
+      else window.history.pushState(null, "", `#${VIEW_HASH[next]}`);
+      setView(next);
+      window.scrollTo({ top: 0 });
+    };
+    // Transizione nativa del browser tra le sezioni, dove supportata.
+    if (document.startViewTransition) document.startViewTransition(() => flushSync(apply));
+    else apply();
   }
   const { count: onlineCount, people: onlinePeople, events } = usePresence(profile);
+  const onlineIds = useMemo(() => new Set(onlinePeople.map((p) => p.id)), [onlinePeople]);
 
   const counts = useMemo(() => {
     const c = { tutto: services.length };
@@ -45,7 +64,18 @@ export default function Dashboard({ profile, onLogout, onSync, syncing, onManage
   return (
     <main className="main">
       <div className="topbar">
-        {view === "hr" ? (
+        {view === "gerarchia" ? (
+          <div key="hier-head">
+            <button type="button" className="back-link" onClick={() => openView("home")}>
+              <ArrowLeft size={14} strokeWidth={2} />
+              Torna alla dashboard
+            </button>
+            <h1 className="topbar-title">
+              <span>Gerarchia</span>
+            </h1>
+            <p className="topbar-sub">L&apos;organico della Polizia di Stato ordinato per grado, dal Dirigente Generale all&apos;Allievo Agente.</p>
+          </div>
+        ) : view === "hr" ? (
           <div key="hr-head">
             <button type="button" className="back-link" onClick={() => openView("home")}>
               <ArrowLeft size={14} strokeWidth={2} />
@@ -80,7 +110,10 @@ export default function Dashboard({ profile, onLogout, onSync, syncing, onManage
         />
       </div>
 
-      {view === "hr" ? (
+      <div className="view-stage" key={view}>
+      {view === "gerarchia" ? (
+        <HierarchyView profile={profile} onlineIds={onlineIds} />
+      ) : view === "hr" ? (
         <HrView profile={profile} />
       ) : (
         <>
@@ -140,7 +173,7 @@ export default function Dashboard({ profile, onLogout, onSync, syncing, onManage
                       key={item.title}
                       index={i}
                       {...item}
-                      locked={item.view ? !hrAllowed : item.locked}
+                      locked={item.view === "hr" ? !hrAllowed : item.locked}
                       onOpen={item.view ? () => openView(item.view) : undefined}
                     />
                   ))}
@@ -151,6 +184,7 @@ export default function Dashboard({ profile, onLogout, onSync, syncing, onManage
         </div>
         </>
       )}
+      </div>
     </main>
   );
 }

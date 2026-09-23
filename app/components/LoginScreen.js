@@ -42,7 +42,7 @@ export default function LoginScreen({ reason, signingIn }) {
         <div className="login-crest">
           <span className="login-crest-ring" aria-hidden="true" />
           <span className="login-crest-ring is-delayed" aria-hidden="true" />
-          <img src="/assets/crest.svg" alt="" width={56} height={60} />
+          <img src="/assets/stemma-polizia.png" alt="Stemma della Polizia di Stato" width={48} height={76} />
         </div>
         <p className="auth-kicker">IPRP — Portale federale</p>
         <h1 className="login-title">

@@ -9,6 +9,11 @@ export default function ServiceCard({ icon, title, desc, locked, index = 0, onOp
     <Tag
       className={`service-card${locked ? " is-locked" : ""}${clickable ? " is-clickable" : ""}`}
       style={{ "--i": index }}
+      onMouseMove={(e) => {
+        const r = e.currentTarget.getBoundingClientRect();
+        e.currentTarget.style.setProperty("--mx", `${e.clientX - r.left}px`);
+        e.currentTarget.style.setProperty("--my", `${e.clientY - r.top}px`);
+      }}
       {...(clickable ? { type: "button", onClick: onOpen } : {})}
     >
       <div className="service-card-icon">

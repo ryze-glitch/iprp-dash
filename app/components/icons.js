@@ -25,10 +25,12 @@ import {
   LogOut,
   RefreshCw,
   Briefcase,
+  Network,
 } from "lucide-react";
 
 export const ICONS = {
   Briefcase,
+  Network,
   Siren,
   FileText,
   Users,

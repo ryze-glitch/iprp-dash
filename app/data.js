@@ -114,6 +114,13 @@ export const services = [
   },
   {
     category: "personale",
+    icon: "Network",
+    title: "Gerarchia",
+    desc: "Organico completo diviso per grado",
+    view: "gerarchia",
+  },
+  {
+    category: "personale",
     icon: "Briefcase",
     title: "Risorse Umane",
     desc: "Rilascio equipaggiamento e personale",

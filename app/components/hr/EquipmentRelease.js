@@ -5,16 +5,18 @@ import { doc, runTransaction, serverTimestamp, updateDoc } from "firebase/firest
 import { Bold, Italic, Plus, Send, Trash2, Underline, UserSearch, X } from "lucide-react";
 import { db } from "@/lib/firebaseClient";
 import {
+  ARMERIA,
   CATEGORIE_CONSEGNA,
   buildEquipmentEmbed,
   embedProblems,
   euro,
   itemsTotal,
+  lineTotal,
 } from "@/lib/hr";
 import EmbedPreview from "./EmbedPreview";
 import { useEquipCounter, useHrConfig, useRoster } from "./useHr";
 
-const EMPTY_ITEM = { quantita: 1, oggetto: "", prezzo: "" };
+const EMPTY_ITEM = { quantita: 1, oggetto: "" };
 const emptyForm = () => ({
   discordId: "",
   nome: "",
@@ -100,13 +102,8 @@ export default function EquipmentRelease({ profile }) {
     return m;
   }, [roster, form.discordId, form.nome]);
 
-  const getValue = (key) => (key.startsWith("item:") ? form.items[+key.slice(5)]?.oggetto ?? "" : form[key]);
-  const setValue = (key, value) =>
-    setForm((f) => {
-      if (!key.startsWith("item:")) return { ...f, [key]: value };
-      const i = +key.slice(5);
-      return { ...f, items: f.items.map((it, k) => (k === i ? { ...it, oggetto: value } : it)) };
-    });
+  const getValue = (key) => form[key];
+  const setValue = (key, value) => setForm((f) => ({ ...f, [key]: value }));
 
   function applyFormat(kind, key = active) {
     const el = key && refs.current[key];
@@ -151,7 +148,9 @@ export default function EquipmentRelease({ profile }) {
     const problems = embedProblems(embed);
     if (!webhook) return setStatus({ kind: "error", text: "Webhook non configurato: chiedi al responsabile di impostarlo in Gestione accessi." });
     if (!form.nome.trim()) return setStatus({ kind: "error", text: "Indica a chi viene consegnato l'equipaggiamento." });
-    if (!form.items.some((it) => it.oggetto.trim())) return setStatus({ kind: "error", text: "Aggiungi almeno un oggetto." });
+    if (!form.items.some((it) => it.oggetto && Number(it.quantita) > 0)) {
+      return setStatus({ kind: "error", text: "Scegli almeno un oggetto dall'armeria con una quantità." });
+    }
     if (problems.length) return setStatus({ kind: "error", text: problems[0] });
 
     setStatus({ kind: "busy", text: "Invio in corso…" });
@@ -170,7 +169,9 @@ export default function EquipmentRelease({ profile }) {
           seriale: form.seriale,
           motivo: form.motivo,
           categoria: form.categoria,
-          items: form.items.map((it) => ({ quantita: Number(it.quantita) || 0, oggetto: it.oggetto, prezzo: Number(it.prezzo) || 0 })),
+          items: form.items
+            .filter((it) => it.oggetto)
+            .map((it) => ({ quantita: Number(it.quantita) || 0, oggetto: it.oggetto, prezzo: lineTotal(it) })),
           totale: total,
           status: "pending",
           createdAt: serverTimestamp(),
@@ -292,28 +293,34 @@ export default function EquipmentRelease({ profile }) {
             <div className="hr-items-head">
               <span>Quantità</span>
               <span>Oggetto</span>
-              <span>Prezzo (€)</span>
+              <span>Prezzo</span>
               <span />
             </div>
             {form.items.map((it, i) => (
               <div className="hr-item" key={i}>
                 <input
                   type="number"
-                  min="0"
+                  min="1"
                   value={it.quantita}
                   onChange={(e) => setItem(i, { quantita: e.target.value })}
                   aria-label="Quantità"
                 />
-                <input placeholder={i === 0 ? "Beretta PMX" : "Mun. 9mm"} aria-label="Oggetto" {...bind(`item:${i}`)} />
-                <input
-                  type="number"
-                  min="0"
-                  step="1"
-                  placeholder="0"
-                  value={it.prezzo}
-                  onChange={(e) => setItem(i, { prezzo: e.target.value })}
-                  aria-label="Prezzo"
-                />
+                <select
+                  value={it.oggetto}
+                  onChange={(e) => setItem(i, { oggetto: e.target.value })}
+                  aria-label="Oggetto"
+                  className={it.oggetto ? "" : "is-placeholder"}
+                >
+                  <option value="">Scegli dall&apos;armeria…</option>
+                  {ARMERIA.map((a) => (
+                    <option key={a.nome} value={a.nome}>
+                      {a.nome} — {euro(a.prezzo)}
+                    </option>
+                  ))}
+                </select>
+                <output className="hr-line-total" aria-label="Prezzo">
+                  {it.oggetto ? euro(lineTotal(it)) : "—"}
+                </output>
                 <button
                   type="button"
                   className="hr-icon-btn"

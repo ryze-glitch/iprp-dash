@@ -1,8 +1,19 @@
 import "./globals.css";
 
 export const metadata = {
-  title: "IPRP — Fascicolo Agente",
+  title: "IPRP — Dashboard Operativa",
   description: "Portale interno della Polizia di Stato — IPRP.",
+  icons: {
+    icon: [
+      { url: "/favicon-32.png", sizes: "32x32", type: "image/png" },
+      { url: "/icon-512.png", sizes: "512x512", type: "image/png" },
+    ],
+    apple: "/apple-touch-icon.png",
+  },
+};
+
+export const viewport = {
+  themeColor: "#070a0f",
 };
 
 export default function RootLayout({ children }) {
