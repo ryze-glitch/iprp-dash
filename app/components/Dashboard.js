@@ -6,10 +6,12 @@ import { categories, services } from "../data";
 import ServiceCard from "./ServiceCard";
 import SessionTimer from "./SessionTimer";
 import { usePresence } from "./usePresence";
+import { useBuildWatcher } from "./useBuildWatcher";
 
 export default function Dashboard({ profile, onLogout }) {
   const [active, setActive] = useState("tutto");
   const { count: onlineCount, people: onlinePeople } = usePresence(profile);
+  useBuildWatcher();
 
   const counts = useMemo(() => {
     const c = { tutto: services.length };

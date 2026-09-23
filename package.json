@@ -3,6 +3,7 @@
   "private": true,
   "version": "1.0.0",
   "scripts": {
+    "prebuild": "node scripts/write-build-id.js",
     "build": "next build",
     "sync-roster": "node scripts/sync-roster.js"
   },
