@@ -43,6 +43,25 @@ export default function Dashboard({ profile }) {
         </div>
       </div>
 
+      <div className="stat-grid">
+        <div className="stat-tile">
+          <div className="stat-tile-value">0</div>
+          <div className="stat-tile-label">I miei arresti</div>
+        </div>
+        <div className="stat-tile">
+          <div className="stat-tile-value">0</div>
+          <div className="stat-tile-label">Arresti totali (reparto)</div>
+        </div>
+        <div className="stat-tile">
+          <div className="stat-tile-value">0</div>
+          <div className="stat-tile-label">Denunce totali (reparto)</div>
+        </div>
+        <div className="stat-tile">
+          <div className="stat-tile-value">{profile.matricola}</div>
+          <div className="stat-tile-label">Matricola</div>
+        </div>
+      </div>
+
       <div className="section-head">
         <h2>Servizi disponibili</h2>
         <div className="tabs" role="tablist">
