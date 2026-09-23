@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { AnimatePresence } from "framer-motion";
 import { doc, getDoc, onSnapshot } from "firebase/firestore";
 import { db } from "@/lib/firebaseClient";
 import { GUILD_ID } from "@/lib/discordRoles";
@@ -252,13 +253,16 @@ export default function AuthGate() {
           syncing={syncing}
           onManagePhotos={openPhotos}
         />
-        {photoTarget ? (
-          <PhotoManager
-            profile={profile}
-            initialId={photoTarget.id}
-            onClose={() => setPhotoTarget(null)}
-          />
-        ) : null}
+        <AnimatePresence>
+          {photoTarget ? (
+            <PhotoManager
+              key="photos"
+              profile={profile}
+              initialId={photoTarget.id}
+              onClose={() => setPhotoTarget(null)}
+            />
+          ) : null}
+        </AnimatePresence>
       </>
     );
   }

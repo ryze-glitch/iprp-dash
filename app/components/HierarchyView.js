@@ -1,27 +1,25 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Search, Users } from "lucide-react";
+import { AnimatePresence, motion } from "framer-motion";
+import { Search } from "lucide-react";
 import { TIERS, rankInfo } from "@/lib/ranks";
 import { initials } from "@/lib/initials";
+import { fade } from "@/lib/motion";
 import { useRoster } from "./hr/useHr";
 
 const ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII"];
 
 function AgentCard({ agent, online, self, index }) {
   return (
-    <li className={`hier-agent${online ? " is-online" : ""}${self ? " is-self" : ""}`} style={{ "--i": index }}>
-      <span className="hier-avatar" aria-hidden="true">
+    <li className={`hx-card${self ? " is-self" : ""}`} style={{ "--i": index }}>
+      <span className="hx-avatar" aria-hidden="true">
         {initials(agent.nome)}
-        {online ? <i className="hier-dot" /> : null}
+        {online ? <i className="hx-dot" title="Online" /> : null}
       </span>
-      <span className="hier-agent-text">
-        <strong>
-          {agent.nome}
-          {self ? <em>Tu</em> : null}
-        </strong>
-        <small>{agent.matricola || "—"}</small>
-      </span>
+      <strong>{agent.nome}</strong>
+      <small>{agent.matricola || "—"}</small>
+      {self ? <em>Tu</em> : null}
     </li>
   );
 }
@@ -30,145 +28,135 @@ export default function HierarchyView({ profile, onlineIds }) {
   const roster = useRoster();
   const [q, setQ] = useState("");
   const [tierFilter, setTierFilter] = useState("all");
+  const [showVacant, setShowVacant] = useState(false);
 
-  const grouped = useMemo(() => {
-    const byRank = new Map();
-    const others = [];
+  const { byRank, others } = useMemo(() => {
+    const map = new Map();
+    const rest = [];
     for (const a of roster || []) {
       const info = rankInfo(a.qualifica);
-      if (!info) {
-        others.push(a);
-        continue;
-      }
-      if (!byRank.has(info.rank)) byRank.set(info.rank, []);
-      byRank.get(info.rank).push(a);
+      if (!info) rest.push(a);
+      else (map.get(info.rank) || map.set(info.rank, []).get(info.rank)).push(a);
     }
-    for (const list of byRank.values()) list.sort((x, y) => x.nome.localeCompare(y.nome));
-    others.sort((x, y) => x.nome.localeCompare(y.nome));
-    return { byRank, others };
+    for (const list of map.values()) list.sort((x, y) => x.nome.localeCompare(y.nome));
+    rest.sort((x, y) => x.nome.localeCompare(y.nome));
+    return { byRank: map, others: rest };
   }, [roster]);
 
   const term = q.trim().toLowerCase();
-  const match = (a) =>
-    !term || a.nome.toLowerCase().includes(term) || (a.matricola || "").toLowerCase().includes(term);
+  const match = (a) => !term || a.nome.toLowerCase().includes(term) || (a.matricola || "").toLowerCase().includes(term);
 
   const total = roster?.length || 0;
-  const onlineTotal = (roster || []).filter((a) => onlineIds.has(a.id)).length;
-  const tierCount = (tier) => tier.ranks.reduce((n, r) => n + (grouped.byRank.get(r)?.length || 0), 0);
+  const online = (roster || []).filter((a) => onlineIds.has(a.id)).length;
+  const tierTotal = (t) => t.ranks.reduce((n, r) => n + (byRank.get(r)?.length || 0), 0);
 
-  const visibleTiers = TIERS.filter((t) => tierFilter === "all" || tierFilter === t.key);
-  const othersShown = tierFilter === "all" ? grouped.others.filter(match) : [];
-  const hits =
-    visibleTiers.reduce((n, t) => n + t.ranks.reduce((m, r) => m + (grouped.byRank.get(r) || []).filter(match).length, 0), 0) +
-    othersShown.length;
+  const tiers = TIERS.filter((t) => tierFilter === "all" || t.key === tierFilter)
+    .map((t) => ({
+      ...t,
+      levels: t.ranks
+        .map((rank, i) => ({ rank, level: t.ranks.length - i, info: rankInfo(rank), agents: (byRank.get(rank) || []).filter(match) }))
+        .filter((l) => l.agents.length || (showVacant && !term)),
+    }))
+    .filter((t) => t.levels.length);
+  const othersShown = tierFilter === "all" ? others.filter(match) : [];
 
   return (
-    <div className="hier">
-      <div className="hier-summary">
-        <button
-          type="button"
-          className={`hier-stat${tierFilter === "all" ? " is-active" : ""}`}
-          onClick={() => setTierFilter("all")}
-        >
-          <span className="hier-stat-value">{roster ? total : "…"}</span>
-          <span className="hier-stat-label">
-            <Users size={12} strokeWidth={2} /> Agenti in servizio
-          </span>
-          <span className="hier-stat-online">
-            <i /> {onlineTotal} online
-          </span>
-        </button>
-        {TIERS.map((t, i) => (
-          <button
-            key={t.key}
-            type="button"
-            className={`hier-stat tier-${t.key}${tierFilter === t.key ? " is-active" : ""}`}
-            style={{ "--i": i + 1 }}
-            onClick={() => setTierFilter((f) => (f === t.key ? "all" : t.key))}
-          >
-            <span className="hier-stat-value">{roster ? tierCount(t) : "…"}</span>
-            <span className="hier-stat-label">
-              <i className="rank-gem" aria-hidden="true" /> {t.name}
-            </span>
-          </button>
-        ))}
+    <div className="hx">
+      <section className="hx-hero">
+        <div className="hx-hero-top">
+          <div className="hx-total">
+            <span>{roster ? total : "…"}</span>
+            <small>agenti in servizio</small>
+          </div>
+          <div className="hx-online">
+            <i /> {online} online ora
+          </div>
+        </div>
+        <div className="hx-bar" aria-hidden="true">
+          {TIERS.map((t) => {
+            const n = tierTotal(t);
+            return n ? <span key={t.key} className={`tier-${t.key}`} style={{ flexGrow: n }} /> : null;
+          })}
+        </div>
+        <div className="hx-legend">
+          {TIERS.map((t) => (
+            <button
+              key={t.key}
+              type="button"
+              className={`tier-${t.key}${tierFilter === t.key ? " is-active" : ""}`}
+              onClick={() => setTierFilter((f) => (f === t.key ? "all" : t.key))}
+              aria-pressed={tierFilter === t.key}
+            >
+              <i className="rank-gem" aria-hidden="true" />
+              {t.name}
+              <b>{tierTotal(t)}</b>
+            </button>
+          ))}
+        </div>
+      </section>
+
+      <div className="hx-tools">
+        <label className="hx-search">
+          <Search size={15} strokeWidth={1.9} />
+          <input type="search" placeholder="Cerca per nome o matricola" value={q} onChange={(e) => setQ(e.target.value)} />
+        </label>
+        <label className="hx-toggle">
+          <input type="checkbox" checked={showVacant} onChange={(e) => setShowVacant(e.target.checked)} />
+          <span aria-hidden="true" />
+          Mostra gradi vacanti
+        </label>
       </div>
 
-      <label className="hier-search">
-        <Search size={15} strokeWidth={1.9} />
-        <input
-          type="search"
-          placeholder="Cerca un agente per nome o matricola"
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-        />
-      </label>
+      {roster === null ? <p className="tb-empty">Caricamento organico…</p> : null}
 
-      {roster === null ? <p className="tb-empty">Caricamento roster…</p> : null}
+      <AnimatePresence mode="wait" initial={false}>
+        <motion.div className="hx-chart" key={`${tierFilter}-${showVacant}`} {...fade}>
+          {tiers.map((tier, ti) => (
+            <section key={tier.key} className={`hx-tier tier-${tier.key}`} style={{ "--t": ti }}>
+              <h3 className="hx-tier-label">
+                <span>{tier.name}</span>
+              </h3>
+              {tier.levels.map(({ rank, level, info, agents }) => (
+                <div key={rank} className={`hx-level${agents.length ? "" : " is-vacant"}`}>
+                  <div className="hx-level-head" title={`${info.pos}° grado su ${info.total}`}>
+                    <span className="hx-roman">{ROMAN[level - 1]}</span>
+                    <h4>{rank}</h4>
+                    <span className="hx-level-count">{agents.length}</span>
+                  </div>
+                  {agents.length ? (
+                    <ul className="hx-cards">
+                      {agents.map((a, i) => (
+                        <AgentCard key={a.id} agent={a} index={i} online={onlineIds.has(a.id)} self={a.id === profile.discordId} />
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="hx-vacant">Grado vacante</p>
+                  )}
+                </div>
+              ))}
+            </section>
+          ))}
 
-      <ol className="hier-tiers">
-        {visibleTiers.map((tier, ti) => (
-          <li key={tier.key} className={`hier-tier tier-${tier.key}`} style={{ "--t": ti }}>
-            <div className="hier-tier-head">
-              <span className="hier-node" aria-hidden="true" />
-              <h3>{tier.name}</h3>
-              <span className="hier-count">{tierCount(tier)} agenti</span>
-            </div>
-            <div className="hier-ranks">
-              {tier.ranks.map((rank, ri) => {
-                const agents = (grouped.byRank.get(rank) || []).filter(match);
-                const level = tier.ranks.length - ri;
-                if (term && !agents.length) return null;
-                const info = rankInfo(rank);
-                return (
-                  <section key={rank} className={`hier-rank${agents.length ? "" : " is-empty"}`}>
-                    <header>
-                      <span className="hier-level">{ROMAN[level - 1]}</span>
-                      <h4>{rank}</h4>
-                      <span className="hier-pos">
-                        {info.pos}° grado · {agents.length} {agents.length === 1 ? "agente" : "agenti"}
-                      </span>
-                    </header>
-                    {agents.length ? (
-                      <ul className="hier-agents">
-                        {agents.map((a, i) => (
-                          <AgentCard
-                            key={a.id}
-                            agent={a}
-                            index={i}
-                            online={onlineIds.has(a.id)}
-                            self={a.id === profile.discordId}
-                          />
-                        ))}
-                      </ul>
-                    ) : (
-                      <p className="hier-none">Nessun agente con questo grado</p>
-                    )}
-                  </section>
-                );
-              })}
-            </div>
-          </li>
-        ))}
-      </ol>
+          {othersShown.length ? (
+            <section className="hx-tier hx-others">
+              <h3 className="hx-tier-label">
+                <span>Altre qualifiche</span>
+              </h3>
+              <div className="hx-level">
+                <ul className="hx-cards">
+                  {othersShown.map((a, i) => (
+                    <AgentCard key={a.id} agent={a} index={i} online={onlineIds.has(a.id)} self={a.id === profile.discordId} />
+                  ))}
+                </ul>
+              </div>
+            </section>
+          ) : null}
 
-      {othersShown.length ? (
-        <section className="hier-rank hier-others">
-          <header>
-            <h4>Altre qualifiche</h4>
-            <span className="hier-pos">Qualifiche non presenti nella gerarchia</span>
-          </header>
-          <ul className="hier-agents">
-            {othersShown.map((a, i) => (
-              <AgentCard key={a.id} agent={a} index={i} online={onlineIds.has(a.id)} self={a.id === profile.discordId} />
-            ))}
-          </ul>
-        </section>
-      ) : null}
-
-      {roster && term && hits === 0 ? (
-        <p className="tb-empty">Nessun agente trovato per “{q}”.</p>
-      ) : null}
+          {roster && !tiers.length && !othersShown.length ? (
+            <p className="tb-empty hx-empty">{term ? `Nessun agente trovato per “${q}”.` : "Nessun agente in questa fascia."}</p>
+          ) : null}
+        </motion.div>
+      </AnimatePresence>
     </div>
   );
 }

@@ -1,6 +1,20 @@
 import { ICONS } from "./icons";
 import { Lock, ArrowRight } from "lucide-react";
 
+// Un solo aggiornamento per frame, qualunque sia la frequenza del mouse.
+function trackPointer(e) {
+  const el = e.currentTarget;
+  const x = e.clientX;
+  const y = e.clientY;
+  if (el._raf) return;
+  el._raf = requestAnimationFrame(() => {
+    el._raf = 0;
+    const r = el.getBoundingClientRect();
+    el.style.setProperty("--mx", `${x - r.left}px`);
+    el.style.setProperty("--my", `${y - r.top}px`);
+  });
+}
+
 export default function ServiceCard({ icon, title, desc, locked, index = 0, onOpen }) {
   const Icon = ICONS[icon];
   const clickable = Boolean(onOpen) && !locked;
@@ -9,11 +23,7 @@ export default function ServiceCard({ icon, title, desc, locked, index = 0, onOp
     <Tag
       className={`service-card${locked ? " is-locked" : ""}${clickable ? " is-clickable" : ""}`}
       style={{ "--i": index }}
-      onMouseMove={(e) => {
-        const r = e.currentTarget.getBoundingClientRect();
-        e.currentTarget.style.setProperty("--mx", `${e.clientX - r.left}px`);
-        e.currentTarget.style.setProperty("--my", `${e.clientY - r.top}px`);
-      }}
+      onMouseMove={locked ? undefined : trackPointer}
       {...(clickable ? { type: "button", onClick: onOpen } : {})}
     >
       <div className="service-card-icon">

@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { flushSync } from "react-dom";
+import { AnimatePresence, motion } from "framer-motion";
 import { ArrowLeft } from "lucide-react";
 import { categories, services } from "../data";
 import { rankLabel } from "@/lib/ranks";
+import { fade, pageSwap } from "@/lib/motion";
 import ServiceCard from "./ServiceCard";
 import TopbarActions from "./TopbarActions";
 import { usePresence } from "./usePresence";
@@ -37,15 +38,9 @@ export default function Dashboard({ profile, onLogout, onSync, syncing, onManage
   }, []);
 
   function openView(next) {
-    const apply = () => {
-      if (next === "home") window.history.pushState(null, "", window.location.pathname);
-      else window.history.pushState(null, "", `#${VIEW_HASH[next]}`);
-      setView(next);
-      window.scrollTo({ top: 0 });
-    };
-    // Transizione nativa del browser tra le sezioni, dove supportata.
-    if (document.startViewTransition) document.startViewTransition(() => flushSync(apply));
-    else apply();
+    if (next === "home") window.history.pushState(null, "", window.location.pathname);
+    else window.history.pushState(null, "", `#${VIEW_HASH[next]}`);
+    setView(next);
   }
   const { count: onlineCount, people: onlinePeople, events } = usePresence(profile);
   const onlineIds = useMemo(() => new Set(onlinePeople.map((p) => p.id)), [onlinePeople]);
@@ -64,40 +59,44 @@ export default function Dashboard({ profile, onLogout, onSync, syncing, onManage
   return (
     <main className="main">
       <div className="topbar">
-        {view === "gerarchia" ? (
-          <div key="hier-head">
-            <button type="button" className="back-link" onClick={() => openView("home")}>
-              <ArrowLeft size={14} strokeWidth={2} />
-              Torna alla dashboard
-            </button>
-            <h1 className="topbar-title">
-              <span>Gerarchia</span>
-            </h1>
-            <p className="topbar-sub">L&apos;organico della Polizia di Stato ordinato per grado, dal Dirigente Generale all&apos;Allievo Agente.</p>
-          </div>
-        ) : view === "hr" ? (
-          <div key="hr-head">
-            <button type="button" className="back-link" onClick={() => openView("home")}>
-              <ArrowLeft size={14} strokeWidth={2} />
-              Torna alla dashboard
-            </button>
-            <h1 className="topbar-title">
-              Risorse <span>Umane</span>
-            </h1>
-            <p className="topbar-sub">Rilascio equipaggiamento agli agenti, con invio automatico su Discord.</p>
-          </div>
-        ) : (
-          <div key="home-head">
-            <p className="topbar-kicker">IPRP — Fascicolo Agente</p>
-            <h1 className="topbar-title">
-              Benvenuto, <span>{profile.nome}</span>
-            </h1>
-            <p className="topbar-sub">
-              Sei autenticato come <strong>{rankLabel(profile.qualifica)}</strong>. Le
-              funzioni disponibili dipendono dal tuo grado.
-            </p>
-          </div>
-        )}
+        <div className="topbar-heading">
+          <AnimatePresence mode="wait" initial={false}>
+            {view === "gerarchia" ? (
+              <motion.div key="hier-head" {...pageSwap}>
+                <button type="button" className="back-link" onClick={() => openView("home")}>
+                  <ArrowLeft size={14} strokeWidth={2} />
+                  Torna alla dashboard
+                </button>
+                <h1 className="topbar-title">
+                  <span>Gerarchia</span>
+                </h1>
+                <p className="topbar-sub">L&apos;organico della Polizia di Stato ordinato per grado, dal Dirigente Generale all&apos;Allievo Agente.</p>
+              </motion.div>
+            ) : view === "hr" ? (
+              <motion.div key="hr-head" {...pageSwap}>
+                <button type="button" className="back-link" onClick={() => openView("home")}>
+                  <ArrowLeft size={14} strokeWidth={2} />
+                  Torna alla dashboard
+                </button>
+                <h1 className="topbar-title">
+                  Risorse <span>Umane</span>
+                </h1>
+                <p className="topbar-sub">Rilascio equipaggiamento agli agenti, con invio automatico su Discord.</p>
+              </motion.div>
+            ) : (
+              <motion.div key="home-head" {...pageSwap}>
+                <p className="topbar-kicker">IPRP — Fascicolo Agente</p>
+                <h1 className="topbar-title">
+                  Benvenuto, <span>{profile.nome}</span>
+                </h1>
+                <p className="topbar-sub">
+                  Sei autenticato come <strong>{rankLabel(profile.qualifica)}</strong>. Le
+                  funzioni disponibili dipendono dal tuo grado.
+                </p>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
         <TopbarActions
           profile={profile}
           onlineCount={onlineCount}
@@ -110,7 +109,8 @@ export default function Dashboard({ profile, onLogout, onSync, syncing, onManage
         />
       </div>
 
-      <div className="view-stage" key={view}>
+      <AnimatePresence mode="wait" initial={false} onExitComplete={() => window.scrollTo({ top: 0 })}>
+      <motion.div key={view} {...pageSwap}>
       {view === "gerarchia" ? (
         <HierarchyView profile={profile} onlineIds={onlineIds} />
       ) : view === "hr" ? (
@@ -161,7 +161,8 @@ export default function Dashboard({ profile, onLogout, onSync, syncing, onManage
           </div>
         </div>
 
-        <div className="service-sections" key={active}>
+        <AnimatePresence mode="wait" initial={false}>
+        <motion.div className="service-sections" key={active} {...fade}>
           {visibleCategories.map((cat, ci) => {
             const items = services.filter((s) => s.category === cat.key);
             return (
@@ -181,10 +182,12 @@ export default function Dashboard({ profile, onLogout, onSync, syncing, onManage
               </section>
             );
           })}
-        </div>
+        </motion.div>
+        </AnimatePresence>
         </>
       )}
-      </div>
+      </motion.div>
+      </AnimatePresence>
     </main>
   );
 }

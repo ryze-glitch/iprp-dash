@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
+import { stepSwap } from "@/lib/motion";
 import { Lock, PackageCheck, ShieldCheck } from "lucide-react";
 import EquipmentRelease from "./EquipmentRelease";
 import AccessManager from "./AccessManager";
@@ -48,9 +50,11 @@ export default function HrView({ profile }) {
           </button>
         ) : null}
       </div>
-      <div className="hr-panel" key={tab}>
-        {tab === "access" && isOwner ? <AccessManager profile={profile} /> : <EquipmentRelease profile={profile} />}
-      </div>
+      <AnimatePresence mode="wait" initial={false}>
+        <motion.div className="hr-panel" key={tab} {...stepSwap}>
+          {tab === "access" && isOwner ? <AccessManager profile={profile} /> : <EquipmentRelease profile={profile} />}
+        </motion.div>
+      </AnimatePresence>
     </div>
   );
 }

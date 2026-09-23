@@ -2,7 +2,9 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { collection, doc, getDocs, serverTimestamp, setDoc } from "firebase/firestore";
+import { motion } from "framer-motion";
 import { ImagePlus, Search, Trash2, X } from "lucide-react";
+import { fade, popUp } from "@/lib/motion";
 import { db } from "@/lib/firebaseClient";
 import { canManagePhotos, rankLabel } from "@/lib/ranks";
 import { initials } from "@/lib/initials";
@@ -132,8 +134,8 @@ export default function PhotoManager({ profile, initialId, onClose }) {
   }
 
   return (
-    <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="modal" role="dialog" aria-modal="true" aria-labelledby="photo-mgr-title">
+    <motion.div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()} {...fade}>
+      <motion.div className="modal" role="dialog" aria-modal="true" aria-labelledby="photo-mgr-title" {...popUp}>
         <div className="modal-head">
           <div>
             <p className="topbar-kicker">Gestione personale</p>
@@ -240,7 +242,7 @@ export default function PhotoManager({ profile, initialId, onClose }) {
             </div>
           </div>
         )}
-      </div>
-    </div>
+      </motion.div>
+    </motion.div>
   );
 }

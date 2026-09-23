@@ -9,14 +9,15 @@
     "sync-discord-roles": "node scripts/sync-discord-roles.js"
   },
   "dependencies": {
+    "firebase": "^12.19.0",
+    "framer-motion": "^12.43.0",
+    "lucide-react": "^1.47.0",
     "next": "14.2.35",
     "react": "18.3.1",
-    "react-dom": "18.3.1",
-    "lucide-react": "^1.47.0",
-    "firebase": "^12.19.0"
+    "react-dom": "18.3.1"
   },
   "devDependencies": {
-    "firebase-admin": "^14.4.0",
-    "@google-cloud/firestore": "^9.1.0"
+    "@google-cloud/firestore": "^9.1.0",
+    "firebase-admin": "^14.4.0"
   }
 }

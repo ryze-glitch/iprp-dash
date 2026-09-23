@@ -1,6 +1,8 @@
 "use client";
 
+import { AnimatePresence, motion } from "framer-motion";
 import { ArrowRight, Lock, RefreshCw, ShieldCheck, Users } from "lucide-react";
+import { pageSwap } from "@/lib/motion";
 import { DiscordIcon } from "./icons";
 import { authorizeUrl } from "@/lib/discordAuth";
 
@@ -69,8 +71,9 @@ export default function LoginScreen({ reason, signingIn }) {
 
       <section className="login-panel">
         <div className="login-card">
+          <AnimatePresence mode="wait" initial={false}>
           {signingIn ? (
-            <div className="login-verify" role="status" aria-live="polite">
+            <motion.div key="verify" className="login-verify" role="status" aria-live="polite" {...pageSwap}>
               <span className="login-spinner" aria-hidden="true" />
               <h2>Verifica in corso…</h2>
               <ol className="login-steps">
@@ -81,9 +84,9 @@ export default function LoginScreen({ reason, signingIn }) {
                   </li>
                 ))}
               </ol>
-            </div>
+            </motion.div>
           ) : (
-            <>
+            <motion.div key="form" className="login-form" {...pageSwap}>
               <p className="login-card-kicker">
                 <Lock size={12} strokeWidth={2.2} />
                 Accesso riservato
@@ -106,8 +109,9 @@ export default function LoginScreen({ reason, signingIn }) {
                   </li>
                 ))}
               </ol>
-            </>
+            </motion.div>
           )}
+          </AnimatePresence>
         </div>
         <p className="login-foot">
           Problemi di accesso? Contatta un superiore sul server Discord IPRP.

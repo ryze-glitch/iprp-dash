@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { AnimatePresence, motion } from "framer-motion";
+import { dropdown, toastSlide } from "@/lib/motion";
 import { Bell, BellOff, Camera, ChevronDown, Clock, LogIn, LogOut, RefreshCw } from "lucide-react";
 import { canManagePhotos, rankLabel } from "@/lib/ranks";
 import { DiscordIcon } from "./icons";
@@ -158,8 +160,9 @@ export default function TopbarActions({
             </span>
           ) : null}
         </button>
+        <AnimatePresence>
         {notif.open ? (
-          <div className="tb-pop tb-pop-right tb-notif-pop">
+          <motion.div className="tb-pop tb-pop-right tb-notif-pop" {...dropdown}>
             <p className="tb-pop-title">Notifiche · questa sessione</p>
             {events.length ? (
               <ul className="tb-event-list">
@@ -176,8 +179,9 @@ export default function TopbarActions({
                 Nessuna nuova notifica
               </div>
             )}
-          </div>
+          </motion.div>
         ) : null}
+        </AnimatePresence>
       </div>
 
       <button
@@ -215,8 +219,9 @@ export default function TopbarActions({
           <ChevronDown size={13} strokeWidth={2} />
         </button>
 
+        <AnimatePresence>
         {menu.open ? (
-          <div className="tb-pop tb-pop-right tb-profile-pop" role="menu">
+          <motion.div className="tb-pop tb-pop-right tb-profile-pop" role="menu" {...dropdown}>
             <div className="tb-profile-head">
               <Avatar src={avatar} name={profile.nome} size={40} />
               <div>
@@ -263,19 +268,22 @@ export default function TopbarActions({
               <LogOut size={15} strokeWidth={1.9} />
               Esci
             </button>
-          </div>
+          </motion.div>
         ) : null}
+        </AnimatePresence>
       </div>
 
       {/* portal: .main keeps a transform from its entrance animation, which
           would otherwise turn position:fixed into position:absolute */}
       {createPortal(
         <div className="toasts" aria-live="polite">
-          {toasts.map((t) => (
-            <div className="toast" key={t.id}>
-              <EventLine event={t} />
-            </div>
-          ))}
+          <AnimatePresence initial={false}>
+            {toasts.map((t) => (
+              <motion.div className="toast" key={t.id} layout {...toastSlide}>
+                <EventLine event={t} />
+              </motion.div>
+            ))}
+          </AnimatePresence>
         </div>,
         document.body
       )}
