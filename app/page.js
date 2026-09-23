@@ -1,12 +1,10 @@
-import Sidebar from "./components/Sidebar";
-import Dashboard from "./components/Dashboard";
+import AuthGate from "./components/AuthGate";
 
 export default function Page() {
   return (
     <div className="shell">
       <div className="shell-grid" aria-hidden="true" />
-      <Sidebar />
-      <Dashboard />
+      <AuthGate />
     </div>
   );
 }

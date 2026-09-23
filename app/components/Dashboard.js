@@ -1,11 +1,11 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Bell, RefreshCw, LogOut } from "lucide-react";
-import { agent, stats, categories, services } from "../data";
+import { RefreshCw } from "lucide-react";
+import { categories, services } from "../data";
 import ServiceCard from "./ServiceCard";
 
-export default function Dashboard() {
+export default function Dashboard({ profile }) {
   const [active, setActive] = useState("tutto");
 
   const counts = useMemo(() => {
@@ -25,33 +25,22 @@ export default function Dashboard() {
         <div>
           <p className="topbar-kicker">IPRP — Fascicolo Agente</p>
           <h1 className="topbar-title">
-            Benvenuto, <span>{agent.name}</span>
+            Benvenuto, <span>{profile.nome}</span>
           </h1>
           <p className="topbar-sub">
-            Sei autenticato come <strong>{agent.grado}</strong>. Le funzioni
-            disponibili dipendono dal tuo grado.
+            Sei autenticato come <strong>{profile.qualifica}</strong>. Le
+            funzioni disponibili dipendono dal tuo grado.
           </p>
         </div>
         <div className="topbar-actions">
-          <button className="icon-btn" aria-label="Aggiorna">
+          <button
+            className="icon-btn"
+            aria-label="Aggiorna"
+            onClick={() => window.location.reload()}
+          >
             <RefreshCw size={16} strokeWidth={1.8} />
           </button>
-          <button className="icon-btn" aria-label="Notifiche">
-            <Bell size={16} strokeWidth={1.8} />
-          </button>
-          <button className="icon-btn" aria-label="Esci">
-            <LogOut size={16} strokeWidth={1.8} />
-          </button>
         </div>
-      </div>
-
-      <div className="stat-grid">
-        {stats.map((s) => (
-          <div className="stat-tile" key={s.label}>
-            <div className="stat-tile-value">{s.value}</div>
-            <div className="stat-tile-label">{s.label}</div>
-          </div>
-        ))}
       </div>
 
       <div className="section-head">

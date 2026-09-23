@@ -1,25 +1,3 @@
-export const agent = {
-  name: "Mario Rossi",
-  grado: "Agente Scelto",
-  matricola: "0452",
-  livello: 3,
-  discordId: "184629817364982374",
-  ruoli: [
-    "Agente Scelto",
-    "Truppa",
-    "Divisione Investigativa",
-    "Polizia di Stato",
-    "In Servizio",
-  ],
-};
-
-export const stats = [
-  { label: "I miei arresti", value: 0 },
-  { label: "Arresti totali (reparto)", value: 214 },
-  { label: "Denunce totali (reparto)", value: 37 },
-  { label: "Matricola", value: agent.matricola },
-];
-
 export const categories = [
   { key: "operativa", label: "Attività operativa" },
   { key: "armeria", label: "Armeria e licenze" },

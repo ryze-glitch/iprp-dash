@@ -1,16 +1,18 @@
-import { Star } from "lucide-react";
-import { agent } from "../data";
+"use client";
+
+import { LogOut, Shield } from "lucide-react";
 
 function initials(name) {
   return name
     .split(" ")
     .map((p) => p[0])
+    .filter(Boolean)
     .join("")
     .slice(0, 2)
     .toUpperCase();
 }
 
-export default function Sidebar() {
+export default function Sidebar({ profile }) {
   return (
     <aside className="sidebar">
       <div className="sidebar-brand">
@@ -22,44 +24,41 @@ export default function Sidebar() {
       </div>
 
       <div className="sidebar-clearance">
-        <Star size={13} strokeWidth={2.2} />
-        Livello autorizzazione: {agent.livello}
+        <Shield size={13} strokeWidth={2.2} />
+        {profile.qualifica}
       </div>
 
       <div className="sidebar-profile">
-        <div className="sidebar-avatar" aria-hidden="true">
-          {initials(agent.name)}
-        </div>
-        <div className="sidebar-name">{agent.name}</div>
-        <div className="sidebar-grado">{agent.grado}</div>
+        {profile.avatar ? (
+          <img className="sidebar-avatar-img" src={profile.avatar} alt="" width={54} height={54} />
+        ) : (
+          <div className="sidebar-avatar" aria-hidden="true">
+            {initials(profile.nome)}
+          </div>
+        )}
+        <div className="sidebar-name">{profile.nome}</div>
+        <div className="sidebar-grado">@{profile.username}</div>
 
         <dl className="sidebar-meta">
           <div>
             <dt>Matricola</dt>
-            <dd>{agent.matricola}</dd>
+            <dd>{profile.matricola}</dd>
           </div>
           <div>
-            <dt>Livello</dt>
-            <dd>{agent.livello}</dd>
+            <dt>Qualifica</dt>
+            <dd>{profile.qualifica}</dd>
           </div>
           <div>
             <dt>ID Discord</dt>
-            <dd className="mono">{agent.discordId}</dd>
+            <dd className="mono">{profile.discordId}</dd>
           </div>
         </dl>
       </div>
 
-      <div className="sidebar-roles">
-        <div className="sidebar-roles-label">
-          Ruoli Discord
-          <span>{agent.ruoli.length}</span>
-        </div>
-        <ul>
-          {agent.ruoli.map((ruolo) => (
-            <li key={ruolo}>{ruolo}</li>
-          ))}
-        </ul>
-      </div>
+      <a className="sidebar-logout" href="/api/auth/logout">
+        <LogOut size={14} strokeWidth={2} />
+        Esci
+      </a>
     </aside>
   );
 }
