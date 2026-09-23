@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { doc, getDoc } from "firebase/firestore";
 import { db } from "@/lib/firebaseClient";
+import { GUILD_ID, ROLE_NAMES } from "@/lib/discordRoles";
 import Sidebar from "./Sidebar";
 import Dashboard from "./Dashboard";
 
@@ -22,7 +23,7 @@ function authorizeUrl() {
     client_id: DISCORD_CLIENT_ID,
     redirect_uri: redirectUri,
     response_type: "token",
-    scope: "identify",
+    scope: "identify guilds.members.read",
     prompt: "consent",
   });
   return `https://discord.com/api/oauth2/authorize?${params.toString()}`;
@@ -43,12 +44,29 @@ function loadStoredProfile() {
   }
 }
 
+async function fetchRuoli(accessToken) {
+  try {
+    const res = await fetch(
+      `https://discord.com/api/users/@me/guilds/${GUILD_ID}/member`,
+      { headers: { Authorization: `Bearer ${accessToken}` } }
+    );
+    if (!res.ok) return [];
+    const member = await res.json();
+    return (member.roles || [])
+      .map((id) => ROLE_NAMES[id])
+      .filter(Boolean);
+  } catch {
+    return [];
+  }
+}
+
 async function completeLogin(accessToken) {
   const userRes = await fetch("https://discord.com/api/users/@me", {
     headers: { Authorization: `Bearer ${accessToken}` },
   });
   if (!userRes.ok) throw new Error("discord user fetch failed");
   const discordUser = await userRes.json();
+  const ruoli = await fetchRuoli(accessToken);
 
   const rosterSnap = await getDoc(doc(db, "roster", discordUser.id));
   if (!rosterSnap.exists()) return { reason: "not_found" };
@@ -65,6 +83,8 @@ async function completeLogin(accessToken) {
     nome: data.nome,
     matricola: data.matricola,
     qualifica: data.qualifica,
+    ruoli,
+    loginAt: Date.now(),
     expires: Date.now() + SESSION_TTL,
   };
   sessionStorage.setItem(STORAGE_KEY, JSON.stringify(profile));
@@ -120,7 +140,7 @@ export default function AuthGate() {
     return (
       <>
         <Sidebar profile={state.profile} onLogout={handleLogout} />
-        <Dashboard profile={state.profile} />
+        <Dashboard profile={state.profile} onLogout={handleLogout} />
       </>
     );
   }

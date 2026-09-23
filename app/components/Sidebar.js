@@ -55,6 +55,20 @@ export default function Sidebar({ profile, onLogout }) {
         </dl>
       </div>
 
+      {profile.ruoli && profile.ruoli.length > 0 ? (
+        <div className="sidebar-roles">
+          <div className="sidebar-roles-label">
+            Ruoli Discord
+            <span>{profile.ruoli.length}</span>
+          </div>
+          <ul>
+            {profile.ruoli.map((ruolo) => (
+              <li key={ruolo}>{ruolo}</li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+
       <button className="sidebar-logout" onClick={onLogout}>
         <LogOut size={14} strokeWidth={2} />
         Esci

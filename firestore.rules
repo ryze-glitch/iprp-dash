@@ -9,5 +9,14 @@ service cloud.firestore {
       allow read: if true;
       allow write: if false;
     }
+
+    // Heartbeat "sto usando la dashboard ora", scritto dal client dopo il
+    // login Discord. Nessun Firebase Auth reale dietro (login gestito lato
+    // client), quindi la scrittura resta aperta come il resto dell'app:
+    // solo un timestamp di presenza, nessun dato sensibile.
+    match /presence/{discordId} {
+      allow read: if true;
+      allow write: if request.resource.data.keys().hasAll(["nome", "qualifica", "lastSeen"]);
+    }
   }
 }
