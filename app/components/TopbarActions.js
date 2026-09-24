@@ -22,6 +22,7 @@ import {
   Mail,
   Megaphone,
   RefreshCw,
+  Search,
   TrendingUp,
 } from "lucide-react";
 import { canManagePhotos, rankLabel } from "@/lib/ranks";
@@ -35,6 +36,7 @@ import { useUnreadMail } from "./sections/mail/useMail";
 import { useNotifications } from "./notify/useNotifications";
 import { tsMillis } from "@/lib/dates";
 import { HR_OWNER_ID } from "@/lib/hr";
+import { OPEN_SEARCH } from "./search/CommandPalette";
 
 function useDropdown() {
   const [open, setOpen] = useState(false);
@@ -217,6 +219,15 @@ export default function TopbarActions({
       </div>
 
       <span className="tb-sep" aria-hidden="true" />
+
+      <button
+        className="tb-btn"
+        aria-label="Cerca (Ctrl+K)"
+        title="Cerca (Ctrl+K)"
+        onClick={() => window.dispatchEvent(new Event(OPEN_SEARCH))}
+      >
+        <Search size={15} strokeWidth={1.9} />
+      </button>
 
       <button
         className={`tb-btn${view === "posta" ? " is-open" : ""}`}

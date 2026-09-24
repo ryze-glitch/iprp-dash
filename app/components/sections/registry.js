@@ -11,6 +11,7 @@ import InvestigationsView from "./investigations/InvestigationsView";
 import RulesView from "./rules/RulesView";
 import PromotionsView from "./promotions/PromotionsView";
 import AuditView from "./audit/AuditView";
+import StatsView from "./stats/StatsView";
 
 // Intestazione e contenuto di ogni sezione aperta dalla dashboard.
 // title: [parte normale, parte in accento]
@@ -80,5 +81,10 @@ export const SECTIONS = {
     title: ["Registro", "Attività"],
     sub: "Chi ha fatto cosa nella dashboard: approvazioni, accessi, modifiche.",
     Component: AuditView,
+  },
+  statistiche: {
+    title: ["", "Statistiche"],
+    sub: "Andamento di rapporti, turni e attività del personale.",
+    Component: StatsView,
   },
 };

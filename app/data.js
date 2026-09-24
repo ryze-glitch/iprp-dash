@@ -63,6 +63,13 @@ export const services = [
   },
   {
     category: "personale",
+    icon: "BarChart3",
+    title: "Statistiche",
+    desc: "Andamento del reparto per la dirigenza",
+    view: "statistiche",
+  },
+  {
+    category: "personale",
     icon: "TrendingUp",
     title: "Promozioni",
     desc: "Proposte di avanzamento di grado",

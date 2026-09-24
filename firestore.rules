@@ -448,6 +448,20 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // Emblema dell'intestazione dei regolamenti (vuoto = quello predefinito).
+    match /regConfig/main {
+      allow read: if true;
+      allow create, update: if request.resource.data.keys().hasOnly(["emblem", "updatedBy", "updatedNome", "updatedAt"])
+        && request.resource.data.emblem is string
+        && (request.resource.data.emblem == ""
+            || (request.resource.data.emblem.size() < 300000
+                && request.resource.data.emblem.matches('^data:image/png;base64,[A-Za-z0-9+/=]+$')))
+        && isManager(request.resource.data.updatedBy)
+        && request.resource.data.updatedNome is string
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if false;
+    }
+
     match /regolamento/{id} {
       allow read: if true;
       allow create, update: if request.resource.data.keys().hasOnly(["book", "section", "num", "title", "body", "deleted", "updatedBy", "updatedNome", "updatedAt"])

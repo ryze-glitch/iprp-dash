@@ -19,6 +19,7 @@ export const VIEW_HASH = {
   regolamento: "regolamento",
   promozioni: "promozioni",
   registro: "registro-attivita",
+  statistiche: "statistiche",
 };
 const EVENT = "iprp:view";
 

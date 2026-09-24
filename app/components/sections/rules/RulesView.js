@@ -2,8 +2,23 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { addDoc, collection, doc, runTransaction, serverTimestamp, updateDoc, where } from "firebase/firestore";
-import { ArrowDown, ArrowUp, BookOpen, BookOpenCheck, BookPlus, FolderPlus, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { addDoc, collection, doc, onSnapshot, runTransaction, serverTimestamp, setDoc, updateDoc, where } from "firebase/firestore";
+import {
+  ArrowDown,
+  ArrowUp,
+  BookOpen,
+  BookOpenCheck,
+  BookPlus,
+  ChevronRight,
+  ChevronsDownUp,
+  ChevronsUpDown,
+  FolderPlus,
+  ImageUp,
+  Pencil,
+  Plus,
+  Search,
+  Trash2,
+} from "lucide-react";
 import { db } from "@/lib/firebaseClient";
 import { logAction } from "@/lib/audit";
 import { fmtTimestamp } from "@/lib/dates";
@@ -14,6 +29,7 @@ import { Dialog, EmptyState, Field, Status } from "../../ui/Kit";
 import Markdown from "../../ui/Markdown";
 import RichText from "../../ui/RichText";
 import { useCollection } from "../../ui/useCollection";
+import Emblem from "../../ui/Emblem";
 
 // I tre regolamenti di base: creati (una volta sola, con queste sezioni
 // iniziali) la prima volta che la dirigenza apre la pagina. Poi si
@@ -46,6 +62,66 @@ const DEFAULT_BOOKS = [
   },
 ];
 
+const CLOSED_KEY = "iprp_reg_closed";
+
+// apertura/chiusura di una sezione
+const collapse = {
+  initial: { opacity: 0, height: 0 },
+  animate: { opacity: 1, height: "auto" },
+  exit: { opacity: 0, height: 0 },
+  transition: { duration: 0.2, ease: [0.2, 0, 0, 1] },
+};
+
+// L'emblema dell'intestazione si può sostituire con un'immagine caricata
+// dalla dirigenza (PNG/JPEG, ridimensionata nel browser).
+function EmblemPicker({ profile, config }) {
+  const [busy, setBusy] = useState(false);
+  const inputRef = useRef(null);
+
+  async function onFile(file) {
+    if (!file) return;
+    setBusy(true);
+    try {
+      const url = await new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => {
+          const scale = Math.min(1, 320 / Math.max(img.width, img.height));
+          const c = document.createElement("canvas");
+          c.width = Math.round(img.width * scale);
+          c.height = Math.round(img.height * scale);
+          c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+          resolve(c.toDataURL("image/png"));
+        };
+        img.onerror = reject;
+        img.src = URL.createObjectURL(file);
+      });
+      await setDoc(doc(db, "regConfig", "main"), { emblem: url.length < 300000 ? url : "", ...stamp(profile) });
+    } catch {
+      /* immagine non valida: resta l'emblema attuale */
+    }
+    setBusy(false);
+  }
+
+  return (
+    <div className="rules-emblem-tools">
+      <input ref={inputRef} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(e) => onFile(e.target.files?.[0])} />
+      <button type="button" className="link-btn" disabled={busy} onClick={() => inputRef.current?.click()}>
+        <ImageUp size={12} strokeWidth={2} />
+        {busy ? "Caricamento…" : "Cambia emblema"}
+      </button>
+      {config?.emblem ? (
+        <button
+          type="button"
+          className="link-btn"
+          onClick={() => setDoc(doc(db, "regConfig", "main"), { emblem: "", ...stamp(profile) }).catch(() => {})}
+        >
+          Ripristina
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
 const newId = () => `s-${Math.random().toString(36).slice(2, 8)}`;
 const byNumber = (a, b) => a.num - b.num;
 const stamp = (profile) => ({ updatedBy: profile.discordId, updatedNome: profile.nome, updatedAt: serverTimestamp() });
@@ -61,7 +137,11 @@ function BookForm({ profile, book, nextOrder, onClose }) {
     setStatus({ kind: "busy", text: "Salvataggio…" });
     try {
       if (editing) {
-        await updateDoc(doc(db, "regulations", book.id), { title: title.trim().slice(0, 80), desc: desc.trim().slice(0, 300), ...stamp(profile) });
+        await updateDoc(doc(db, "regulations", book.id), {
+          title: title.trim().slice(0, 80),
+          desc: desc.trim().slice(0, 300),
+          ...stamp(profile),
+        });
         onClose(book.id);
       } else {
         logAction(profile, "regolamento", `Creato il regolamento ${title.trim()}`, { view: "regolamento" });
@@ -107,14 +187,15 @@ function BookForm({ profile, book, nextOrder, onClose }) {
 function SectionForm({ profile, book, section, onClose }) {
   const editing = Boolean(section);
   const [title, setTitle] = useState(section?.title || "");
+  const [subtitle, setSubtitle] = useState(section?.subtitle || "");
   const [status, setStatus] = useState(null);
 
   async function save() {
     if (!title.trim()) return setStatus({ kind: "error", text: "Dai un titolo alla sezione." });
-    const clean = title.trim().slice(0, 80);
+    const clean = { title: title.trim().slice(0, 80), subtitle: subtitle.trim().slice(0, 200) };
     const sections = editing
-      ? book.sections.map((s) => (s.id === section.id ? { ...s, title: clean } : s))
-      : [...book.sections, { id: newId(), title: clean }];
+      ? book.sections.map((s) => (s.id === section.id ? { ...s, ...clean } : s))
+      : [...book.sections, { id: newId(), ...clean }];
     try {
       await updateDoc(doc(db, "regulations", book.id), { sections, ...stamp(profile) });
       onClose();
@@ -124,10 +205,18 @@ function SectionForm({ profile, book, section, onClose }) {
   }
 
   return (
-    <Dialog title={editing ? "Rinomina sezione" : "Nuova sezione"} kicker={book.title} onClose={onClose}>
+    <Dialog title={editing ? "Modifica sezione" : "Nuova sezione"} kicker={book.title} onClose={onClose}>
       <div className="hr-card is-plain">
         <Field label="Titolo della sezione">
           <input maxLength={80} placeholder="es. Condotta in servizio" value={title} onChange={(e) => setTitle(e.target.value)} autoFocus />
+        </Field>
+        <Field label="Sottotitolo (facoltativo)">
+          <input
+            maxLength={200}
+            placeholder="es. Norme di comportamento durante il turno"
+            value={subtitle}
+            onChange={(e) => setSubtitle(e.target.value)}
+          />
         </Field>
         <Status status={status} />
         <div className="hr-actions">
@@ -247,6 +336,17 @@ export default function RulesView({ profile, param }) {
   const [q, setQ] = useState("");
   const [form, setForm] = useState(null);
   const [confirm, setConfirm] = useState(null);
+  const [config, setConfig] = useState(null);
+
+  useEffect(
+    () =>
+      onSnapshot(
+        doc(db, "regConfig", "main"),
+        (snap) => setConfig(snap.exists() ? snap.data() : {}),
+        () => setConfig({}),
+      ),
+    [],
+  );
 
   // Prima apertura da parte della dirigenza: crea i regolamenti di base
   // che non esistono ancora (quelli eliminati restano eliminati).
@@ -308,7 +408,39 @@ export default function RulesView({ profile, param }) {
   }, [book, filtered, q]);
   const nextNum = articles.length ? Math.max(...articles.map((a) => a.num)) + 1 : 1;
 
-  const jump = (n) => document.getElementById(`art-${n}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  // Sezioni chiuse: preferenza di chi legge, salvata nel browser.
+  const [closedMap, setClosedMap] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem(CLOSED_KEY) || "{}");
+    } catch {
+      return {};
+    }
+  });
+  const closedList = (book && closedMap[book.id]) || [];
+  const isClosed = (id) => !q.trim() && closedList.includes(id);
+  const setClosed = (list) => {
+    const next = { ...closedMap, [book.id]: list };
+    setClosedMap(next);
+    try {
+      localStorage.setItem(CLOSED_KEY, JSON.stringify(next));
+    } catch {
+      /* archiviazione non disponibile: vale solo per questa visita */
+    }
+  };
+  const toggle = (id) => setClosed(closedList.includes(id) ? closedList.filter((x) => x !== id) : [...closedList, id]);
+  const allCollapsed = grouped.length > 0 && grouped.every((g) => closedList.includes(g.id));
+  const setAllCollapsed = (v) => setClosed(v ? grouped.map((g) => g.id) : []);
+
+  const jump = (n, sectionId) => {
+    const art = articles.find((a) => String(a.num) === String(n));
+    const sid = sectionId || art?.section;
+    if (sid && closedList.includes(sid)) {
+      setClosed(closedList.filter((x) => x !== sid));
+      setTimeout(() => document.getElementById(`art-${n}`)?.scrollIntoView({ behavior: "smooth", block: "start" }), 260);
+      return;
+    }
+    document.getElementById(`art-${n}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
 
   // #regolamento/<libro>/<n> porta all'articolo
   const ready = allArticles !== null && books !== null;
@@ -331,7 +463,13 @@ export default function RulesView({ profile, param }) {
   async function removeArticle(a) {
     setConfirm(null);
     await updateDoc(doc(db, "regolamento", a.id), { deleted: true, ...stamp(profile) })
-      .then(() => logAction(profile, "regolamento", `Eliminato l'art. ${a.num} (${a.title})`, { detail: book.title, view: "regolamento", param: book.id }))
+      .then(() =>
+        logAction(profile, "regolamento", `Eliminato l'art. ${a.num} (${a.title})`, {
+          detail: book.title,
+          view: "regolamento",
+          param: book.id,
+        }),
+      )
       .catch(() => {});
   }
 
@@ -397,9 +535,18 @@ export default function RulesView({ profile, param }) {
             <AnimatePresence mode="wait" initial={false}>
               <motion.div key={book.id} className="section" {...stepSwap}>
                 <div className="rules-head">
-                  <div>
+                  <div className="rules-letterhead">
+                    {config?.emblem ? (
+                      <img className="rules-emblem" src={config.emblem} alt="Emblema della Repubblica Italiana" />
+                    ) : (
+                      <Emblem size={110} className="rules-emblem" />
+                    )}
+                    <p className="rules-ministry">Ministero dell&apos;Interno</p>
+                    <p className="rules-dept">Dipartimento della Pubblica Sicurezza</p>
+                    <p className="rules-law">(ai sensi del D.P.R. 28 ottobre 1985, n. 782 e successive modificazioni)</p>
                     <h2>{book.title}</h2>
-                    {book.desc ? <p>{book.desc}</p> : null}
+                    {book.desc ? <p className="rules-desc">{book.desc}</p> : null}
+                    {manager ? <EmblemPicker profile={profile} config={config} /> : null}
                   </div>
                   {manager ? (
                     <div className="hearing-actions">
@@ -438,40 +585,80 @@ export default function RulesView({ profile, param }) {
 
                 <div className="rules">
                   <nav className="rules-toc" aria-label="Indice">
-                    {grouped.map((g, gi) => (
-                      <div key={g.id}>
-                        <p>
-                          {g.id === "_orphans" ? "" : `Sezione ${gi + 1} · `}
-                          {g.title}
-                        </p>
-                        {g.list.map((a) => (
-                          <button key={a.id} type="button" onClick={() => jump(a.num)}>
-                            <span>Art. {a.num}</span> {a.title}
+                    {grouped.length > 1 && !q.trim() ? (
+                      <button type="button" className="rules-toggle-all" onClick={() => setAllCollapsed(!allCollapsed)}>
+                        {allCollapsed ? <ChevronsUpDown size={13} strokeWidth={2} /> : <ChevronsDownUp size={13} strokeWidth={2} />}
+                        {allCollapsed ? "Apri tutte le sezioni" : "Chiudi tutte le sezioni"}
+                      </button>
+                    ) : null}
+                    {grouped.map((g) => {
+                      const closed = isClosed(g.id);
+                      return (
+                        <div key={g.id} className={closed ? "is-closed" : undefined}>
+                          <button type="button" className="rules-toc-head" aria-expanded={!closed} onClick={() => toggle(g.id)}>
+                            <ChevronRight size={13} strokeWidth={2.2} />
+                            <span>{g.title}</span>
                           </button>
-                        ))}
-                      </div>
-                    ))}
+                          <AnimatePresence initial={false}>
+                            {closed ? null : (
+                              <motion.div className="rules-toc-list" {...collapse}>
+                                {g.list.map((a) => (
+                                  <button key={a.id} type="button" onClick={() => jump(a.num, g.id)}>
+                                    <span>Art. {a.num}</span> {a.title}
+                                  </button>
+                                ))}
+                              </motion.div>
+                            )}
+                          </AnimatePresence>
+                        </div>
+                      );
+                    })}
                   </nav>
                   <div className="rules-body">
                     {q.trim() && !filtered.length ? <EmptyState icon={Search} title="Nessun articolo trovato" /> : null}
-                    {grouped.map((g, gi) => {
+                    {grouped.map((g) => {
                       const realIndex = book.sections.findIndex((s) => s.id === g.id);
+                      const closed = isClosed(g.id);
                       return (
-                        <section key={g.id} className="rules-chapter">
+                        <section key={g.id} className={`rules-chapter${closed ? " is-closed" : ""}`}>
                           <div className="rules-section-head">
-                            <h2>
-                              {g.id === "_orphans" ? null : <span>Sezione {gi + 1}</span>}
-                              {g.title}
-                            </h2>
+                            <button type="button" className="rules-section-toggle" aria-expanded={!closed} onClick={() => toggle(g.id)}>
+                              <ChevronRight size={16} strokeWidth={2.2} />
+                              <h2>
+                                {g.title}
+                                {g.subtitle ? <small>{g.subtitle}</small> : null}
+                              </h2>
+                              {closed ? (
+                                <em>
+                                  {g.list.length} {g.list.length === 1 ? "articolo" : "articoli"}
+                                </em>
+                              ) : null}
+                            </button>
                             {manager && g.id !== "_orphans" && !q.trim() ? (
                               <span className="shift-tools">
-                                <button type="button" title="Aggiungi articolo" aria-label="Aggiungi articolo" onClick={() => setForm({ type: "article", sectionId: g.id })}>
+                                <button
+                                  type="button"
+                                  title="Aggiungi articolo"
+                                  aria-label="Aggiungi articolo"
+                                  onClick={() => setForm({ type: "article", sectionId: g.id })}
+                                >
                                   <Plus size={13} strokeWidth={2} />
                                 </button>
-                                <button type="button" title="Rinomina" aria-label="Rinomina sezione" onClick={() => setForm({ type: "section", section: g })}>
+                                <button
+                                  type="button"
+                                  title="Modifica sezione"
+                                  aria-label="Modifica sezione"
+                                  onClick={() => setForm({ type: "section", section: g })}
+                                >
                                   <Pencil size={13} strokeWidth={2} />
                                 </button>
-                                <button type="button" title="Sposta su" aria-label="Sposta su" disabled={realIndex === 0} onClick={() => moveSection(realIndex, -1)}>
+                                <button
+                                  type="button"
+                                  title="Sposta su"
+                                  aria-label="Sposta su"
+                                  disabled={realIndex === 0}
+                                  onClick={() => moveSection(realIndex, -1)}
+                                >
                                   <ArrowUp size={13} strokeWidth={2} />
                                 </button>
                                 <button
@@ -495,35 +682,55 @@ export default function RulesView({ profile, param }) {
                               </span>
                             ) : null}
                           </div>
-                          {g.list.length === 0 ? <p className="rules-empty">Nessun articolo in questa sezione.</p> : null}
-                          {g.list.map((a) => (
-                            <article key={a.id} id={`art-${a.num}`} className="rules-article">
-                              <header>
-                                <h3>
-                                  <span>Art. {a.num}</span> {a.title}
-                                </h3>
-                                {manager ? (
-                                  <span className="shift-tools">
-                                    <button type="button" title="Modifica" aria-label="Modifica articolo" onClick={() => setForm({ type: "article", article: a })}>
-                                      <Pencil size={13} strokeWidth={2} />
-                                    </button>
-                                    <button type="button" title="Elimina" aria-label="Elimina articolo" onClick={() => setConfirm({ type: "article", id: a.id })}>
-                                      <Trash2 size={13} strokeWidth={2} />
-                                    </button>
-                                  </span>
-                                ) : null}
-                              </header>
-                              <Markdown text={a.body} />
-                              <AnimatePresence>
-                                {confirm?.type === "article" && confirm.id === a.id ? (
-                                  <Confirm text={`Eliminare l'art. ${a.num}?`} onCancel={() => setConfirm(null)} onConfirm={() => removeArticle(a)} />
-                                ) : null}
-                              </AnimatePresence>
-                              <small className="rules-updated">
-                                Aggiornato da {a.updatedNome} il {fmtTimestamp(a.updatedAt)}
-                              </small>
-                            </article>
-                          ))}
+                          <AnimatePresence initial={false}>
+                            {closed ? null : (
+                              <motion.div className="rules-section-body" {...collapse}>
+                                {g.list.length === 0 ? <p className="rules-empty">Nessun articolo in questa sezione.</p> : null}
+                                {g.list.map((a) => (
+                                  <article key={a.id} id={`art-${a.num}`} className="rules-article">
+                                    <header>
+                                      <h3>
+                                        <span>Art. {a.num}</span> {a.title}
+                                      </h3>
+                                      {manager ? (
+                                        <span className="shift-tools">
+                                          <button
+                                            type="button"
+                                            title="Modifica"
+                                            aria-label="Modifica articolo"
+                                            onClick={() => setForm({ type: "article", article: a })}
+                                          >
+                                            <Pencil size={13} strokeWidth={2} />
+                                          </button>
+                                          <button
+                                            type="button"
+                                            title="Elimina"
+                                            aria-label="Elimina articolo"
+                                            onClick={() => setConfirm({ type: "article", id: a.id })}
+                                          >
+                                            <Trash2 size={13} strokeWidth={2} />
+                                          </button>
+                                        </span>
+                                      ) : null}
+                                    </header>
+                                    <Markdown text={a.body} />
+                                    <AnimatePresence>
+                                      {confirm?.type === "article" && confirm.id === a.id ? (
+                                        <Confirm
+                                          text={`Eliminare l'art. ${a.num}?`}
+                                          onCancel={() => setConfirm(null)}
+                                          onConfirm={() => removeArticle(a)}
+                                        />
+                                      ) : null}
+                                    </AnimatePresence>
+                                    <small className="rules-updated">
+                                      Aggiornato da {a.updatedNome} il {fmtTimestamp(a.updatedAt)}
+                                    </small>
+                                  </article>
+                                ))}
+                              </motion.div>
+                            )}
+                          </AnimatePresence>
                         </section>
                       );
                     })}

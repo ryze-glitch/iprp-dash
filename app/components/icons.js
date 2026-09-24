@@ -1,4 +1,5 @@
 import {
+  BarChart3,
   BookOpenCheck,
   Briefcase,
   CalendarClock,
@@ -14,6 +15,7 @@ import {
 
 // Icone usate dalle card dei servizi (app/data.js), per nome.
 export const ICONS = {
+  BarChart3,
   BookOpenCheck,
   Briefcase,
   CalendarClock,
