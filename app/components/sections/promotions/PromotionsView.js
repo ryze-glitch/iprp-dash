@@ -33,7 +33,11 @@ function Connect({ profile, current }) {
 
   async function save() {
     const clean = url.trim();
-    if (!WEBAPP_RE.test(clean)) return setStatus({ kind: "error", text: "Incolla l'URL dell'app web: inizia con https://script.google.com/macros/s/ e finisce con /exec." });
+    if (!WEBAPP_RE.test(clean))
+      return setStatus({
+        kind: "error",
+        text: "Incolla l'URL dell'app web: inizia con https://script.google.com/macros/s/ e finisce con /exec.",
+      });
     setStatus({ kind: "busy", text: "Verifica del collegamento…" });
     const res = await callSheet(clean, profile.accessToken, { action: "list" });
     if (!res.ok) return setStatus({ kind: "error", text: SHEET_ERRORS[res.error] || `Il foglio ha risposto: ${res.error}` });
@@ -72,8 +76,8 @@ function Connect({ profile, current }) {
           Scegli la funzione <b>prova</b>, premi <b>Esegui</b> e autorizza.
         </li>
         <li>
-          <b>Esegui il deployment › Nuovo deployment › App web</b>: esegui come <b>Me</b>, accesso <b>Chiunque</b>. Copia l&apos;URL che finisce con{" "}
-          <code>/exec</code>.
+          <b>Esegui il deployment › Nuovo deployment › App web</b>: esegui come <b>Me</b>, accesso <b>Chiunque</b>. Copia l&apos;URL che
+          finisce con <code>/exec</code>.
         </li>
       </ol>
       <Field label="URL dell'app web">
@@ -114,7 +118,7 @@ export default function PromotionsView({ profile }) {
   const [q, setQ] = useState("");
   const [stato, setStato] = useState("tutti");
   const [onlyVaglio, setOnlyVaglio] = useState(false);
-  const [sort, setSort] = useState("foglio");
+  const [sort, setSort] = useState("grado");
   const [busy, setBusy] = useState({});
   const [error, setError] = useState(null);
   const [showConnect, setShowConnect] = useState(false);
@@ -131,7 +135,14 @@ export default function PromotionsView({ profile }) {
       .filter((r) => !t || `${r.nome} ${r.grado} ${r.matricola}`.toLowerCase().includes(t));
     if (sort === "giorni") list = list.slice().sort((a, b) => b.giorni - a.giorni);
     if (sort === "nome") list = list.slice().sort((a, b) => a.nome.localeCompare(b.nome));
-    if (sort === "grado") list = list.slice().sort((a, b) => (rankInfo(a.grado)?.pos ?? 99) - (rankInfo(b.grado)?.pos ?? 99));
+    // gerarchia dal Dirigente Generale all'Allievo Agente; a parità di grado
+    // prima chi aspetta da più giorni, poi per nome
+    if (sort === "grado")
+      list = list
+        .slice()
+        .sort(
+          (a, b) => (rankInfo(a.grado)?.pos ?? 99) - (rankInfo(b.grado)?.pos ?? 99) || b.giorni - a.giorni || a.nome.localeCompare(b.nome),
+        );
     return list;
   }, [data, q, stato, onlyVaglio, sort]);
 
@@ -181,7 +192,11 @@ export default function PromotionsView({ profile }) {
     return owner ? (
       <Connect profile={profile} />
     ) : (
-      <EmptyState icon={Sheet} title="Foglio non ancora collegato" text="Il responsabile deve collegare il foglio PDS - Gestione Personale." />
+      <EmptyState
+        icon={Sheet}
+        title="Foglio non ancora collegato"
+        text="Il responsabile deve collegare il foglio PDS - Gestione Personale."
+      />
     );
   }
 
@@ -191,7 +206,7 @@ export default function PromotionsView({ profile }) {
       if (r.vaglio || Object.values(r.ticks).some(Boolean)) m.vaglio += 1;
       return m;
     },
-    { op: 0, in: 0, vaglio: 0 }
+    { op: 0, in: 0, vaglio: 0 },
   );
 
   return (
@@ -257,9 +272,9 @@ export default function PromotionsView({ profile }) {
           <option value="INATTIVO">Inattivi</option>
         </select>
         <select className="select-box" value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Ordina">
-          <option value="foglio">Ordine del foglio</option>
+          <option value="grado">Ordine di grado</option>
           <option value="giorni">Più giorni dall&apos;ultima promozione</option>
-          <option value="grado">Grado</option>
+          <option value="foglio">Ordine del foglio</option>
           <option value="nome">Nome</option>
         </select>
         <label className="check-row promo-only">
@@ -272,7 +287,9 @@ export default function PromotionsView({ profile }) {
       {error ? <p className="hr-status is-error">{error}</p> : null}
 
       {!data ? (
-        board.loading || !board.error ? <p className="tb-empty">Lettura del foglio…</p> : null
+        board.loading || !board.error ? (
+          <p className="tb-empty">Lettura del foglio…</p>
+        ) : null
       ) : rows.length === 0 ? (
         <EmptyState icon={TrendingUp} title="Nessun agente" text="Prova a cambiare i filtri." />
       ) : (
@@ -293,46 +310,61 @@ export default function PromotionsView({ profile }) {
               </tr>
             </thead>
             <tbody>
-              {rows.map((r) => (
-                <tr key={r.row}>
-                  <td data-label="Agente">
-                    {r.discordId ? (
-                      <button type="button" className="promo-name" onClick={() => openView("fascicolo", r.discordId)}>
-                        {r.nome}
-                      </button>
-                    ) : (
-                      <span className="promo-name">{r.nome}</span>
-                    )}
-                    <RankLine qualifica={r.grado} />
-                  </td>
-                  <td data-label="Ultima promozione">{r.ultima || "—"}</td>
-                  <td data-label="Stato">
-                    <Badge tone={r.stato.toUpperCase() === "OPERATIVO" ? "ok" : "warn"}>{r.stato || "—"}</Badge>
-                  </td>
-                  <td data-label="Giorni passati">
-                    <span className="promo-days">
-                      <span className="promo-days-track">
-                        <i style={{ width: `${Math.max(3, (r.giorni / maxDays) * 100)}%` }} />
-                      </span>
-                      <b>{r.giorni}</b>
-                    </span>
-                  </td>
-                  {ticks.map((t) => (
-                    <td key={t} className="is-tick" data-label={t}>
-                      <TickBox
-                        checked={Boolean(r.ticks[t])}
-                        busy={busy[`${r.row}-${t}`]}
-                        disabled={data.funzione === false}
-                        label={data.funzione === false ? `${t} · attiva la funzione per modificare` : `${t} · ${r.nome}`}
-                        onChange={(v) => toggle(r, t, v)}
-                      />
+              {rows.map((r, i) => {
+                const tier = rankInfo(r.grado);
+                const prev = i > 0 ? rankInfo(rows[i - 1].grado) : null;
+                const groupHead =
+                  sort === "grado" && (i === 0 || tier?.tier !== prev?.tier) ? (
+                    <tr key={`g-${r.row}`} className={`promo-group tier-${tier?.tier || "none"}`}>
+                      <td colSpan={5 + ticks.length}>
+                        <span className="promo-group-dot" aria-hidden="true" />
+                        {tier?.tierName || "Altri gradi"}
+                        <small>{rows.filter((x) => rankInfo(x.grado)?.tier === tier?.tier).length}</small>
+                      </td>
+                    </tr>
+                  ) : null;
+                return [
+                  groupHead,
+                  <tr key={r.row}>
+                    <td data-label="Agente">
+                      {r.discordId ? (
+                        <button type="button" className="promo-name" onClick={() => openView("fascicolo", r.discordId)}>
+                          {r.nome}
+                        </button>
+                      ) : (
+                        <span className="promo-name">{r.nome}</span>
+                      )}
+                      <RankLine qualifica={r.grado} />
                     </td>
-                  ))}
-                  <td data-label="Al vaglio" className="promo-vaglio">
-                    {r.vaglio || <span className="hr-hint">—</span>}
-                  </td>
-                </tr>
-              ))}
+                    <td data-label="Ultima promozione">{r.ultima || "—"}</td>
+                    <td data-label="Stato">
+                      <Badge tone={r.stato.toUpperCase() === "OPERATIVO" ? "ok" : "warn"}>{r.stato || "—"}</Badge>
+                    </td>
+                    <td data-label="Giorni passati">
+                      <span className="promo-days">
+                        <span className="promo-days-track">
+                          <i style={{ width: `${Math.max(3, (r.giorni / maxDays) * 100)}%` }} />
+                        </span>
+                        <b>{r.giorni}</b>
+                      </span>
+                    </td>
+                    {ticks.map((t) => (
+                      <td key={t} className="is-tick" data-label={t}>
+                        <TickBox
+                          checked={Boolean(r.ticks[t])}
+                          busy={busy[`${r.row}-${t}`]}
+                          disabled={data.funzione === false}
+                          label={data.funzione === false ? `${t} · attiva la funzione per modificare` : `${t} · ${r.nome}`}
+                          onChange={(v) => toggle(r, t, v)}
+                        />
+                      </td>
+                    ))}
+                    <td data-label="Al vaglio" className="promo-vaglio">
+                      {r.vaglio || <span className="hr-hint">—</span>}
+                    </td>
+                  </tr>,
+                ];
+              })}
             </tbody>
           </table>
         </div>

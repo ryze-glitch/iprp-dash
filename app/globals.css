@@ -6253,3 +6253,45 @@ button.promo-name:hover {
 .tick:disabled:not(.is-busy) {
   opacity: 0.55;
 }
+
+.promo-table tr.promo-group td {
+  padding: 14px 12px 6px;
+  border-bottom: 1px solid var(--line);
+  background: color-mix(in srgb, var(--bg) 92%, white 3%);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink);
+}
+
+.promo-table tr.promo-group:hover td {
+  background: color-mix(in srgb, var(--bg) 92%, white 3%);
+}
+
+.promo-table tr.promo-group small {
+  margin-left: 8px;
+  font-weight: 400;
+  color: var(--ink-dim);
+}
+
+.promo-group-dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: linear-gradient(145deg, var(--m1, var(--ink-dim)), var(--m2, var(--ink-dim)));
+  vertical-align: 0;
+}
+
+@media (max-width: 760px) {
+  .promo-table tr.promo-group {
+    display: block;
+    padding: 0;
+  }
+
+  .promo-table tr.promo-group td {
+    display: block;
+  }
+}
