@@ -5926,3 +5926,20 @@ img {
   justify-content: flex-end;
   order: -1;
 }
+
+.file-head {
+  position: relative;
+}
+
+.file-print {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+}
+
+@media (max-width: 560px) {
+  .file-print {
+    position: static;
+    align-self: flex-end;
+  }
+}

@@ -3,12 +3,13 @@
 import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { addDoc, collection, doc, serverTimestamp, updateDoc, where } from "firebase/firestore";
-import { Check, FilePen, FileText, Inbox, Library, MapPin, Plus, RotateCcw, Search, Users, X } from "lucide-react";
+import { Check, FilePen, Printer, FileText, Inbox, Library, MapPin, Plus, RotateCcw, Search, Users, X } from "lucide-react";
 import { db } from "@/lib/firebaseClient";
 import { logAction } from "@/lib/audit";
 import { fmtDay, fmtTimestamp, isoDay } from "@/lib/dates";
 import { isManager } from "@/lib/perm";
 import { publish } from "@/lib/notify";
+import { esc, md, printHtml } from "@/lib/print";
 import { rankLabel } from "@/lib/ranks";
 import { stepSwap } from "@/lib/motion";
 import { AgentMultiPicker } from "../../ui/AgentSearch";
@@ -215,6 +216,27 @@ function Detail({ report: r, profile, manager, nameOf, onClose, onEdit }) {
             </button>
           </div>
         ) : null}
+        <div className="hr-actions">
+          <button
+            type="button"
+            className="btn-ghost is-small"
+            onClick={() =>
+              printHtml(
+                `${reportCode(r)} ${r.title}`,
+                `<p class="meta"><span>Polizia di Stato · IPRP</span><span>${esc(reportCode(r))}</span><span>${esc(r.type)}</span></p><h1>${esc(r.title)}</h1><p class="meta"><span>Redatto da ${esc(
+                  r.nome
+                )} (${esc(r.matricola)}, ${esc(rankLabel(r.qualifica))})</span><span>Fatti del ${esc(fmtDay(r.date))}</span>${r.place ? `<span>${esc(r.place)}</span>` : ""}<span>Stato: ${esc(
+                  st.label
+                )}</span></p>${r.involved?.length ? `<p><b>Agenti coinvolti:</b> ${esc(r.involved.map(nameOf).join(", "))}</p>` : ""}<div class="box">${md(r.body)}</div>${
+                  r.reviewedNome ? `<p class="meta"><span>Revisionato da ${esc(r.reviewedNome)} il ${esc(fmtTimestamp(r.reviewedAt))}</span></p>${r.reviewNote ? `<p><i>${esc(r.reviewNote)}</i></p>` : ""}` : ""
+                }`
+              )
+            }
+          >
+            <Printer size={13} strokeWidth={2} />
+            Stampa / PDF
+          </button>
+        </div>
         {r.by === me && r.status === "revise" ? (
           <div className="hr-actions">
             <button type="button" className="btn-accent" onClick={() => onEdit(r)}>

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { addDoc, collection, doc, serverTimestamp, updateDoc, where } from "firebase/firestore";
-import { Award, CalendarDays, TrendingUp, ClipboardList, FileText, Gavel, Medal, Package, ShieldAlert, StickyNote, Undo2 } from "lucide-react";
+import { Award, CalendarDays, Printer, TrendingUp, ClipboardList, FileText, Gavel, Medal, Package, ShieldAlert, StickyNote, Undo2 } from "lucide-react";
 import { db } from "@/lib/firebaseClient";
 import { logAction } from "@/lib/audit";
 import { daysBetween, fmtDay, fmtTimestamp, isoDay } from "@/lib/dates";
@@ -17,6 +17,7 @@ import { useAgentPhoto } from "../../useLiveDoc";
 import { RankLine } from "../../Rank";
 import { openView } from "../../useView";
 import { sendMail } from "../mail/useMail";
+import { esc, printHtml } from "@/lib/print";
 import { REPORT_STATUS, reportCode } from "../reports/ReportsView";
 import { LEAVE_STATUS } from "../leave/LeaveView";
 
@@ -115,6 +116,59 @@ export default function OperatorFile({ profile, roster, param }) {
   const encomi = activeNotes.filter((n) => n.kind === "Encomio").length;
   const richiami = activeNotes.filter((n) => n.kind === "Richiamo").length;
 
+  const kpis = [
+    [doneShifts, "Turni svolti"],
+    [`${approvedReports}/${(reports || []).length}`, "Rapporti approvati"],
+    [(hearings || []).length, "Convocazioni in udienza"],
+    [(certs || []).length, "Certificazioni"],
+    [leaveDays, `Giorni di permesso ${year}`],
+    [`${encomi} / ${richiami}`, "Encomi / Richiami"],
+  ];
+
+  function printFile() {
+    const rows = (list, cols) =>
+      list.length
+        ? `<table><tr>${cols.map(([h]) => `<th>${esc(h)}</th>`).join("")}</tr>${list
+            .map((x) => `<tr>${cols.map(([, f]) => `<td>${esc(f(x))}</td>`).join("")}</tr>`)
+            .join("")}</table>`
+        : `<p class="meta">Nessun dato.</p>`;
+    printHtml(
+      `Fascicolo ${agent.nome}`,
+      `<p class="meta"><span>Polizia di Stato · IPRP</span><span>Fascicolo Operatore</span></p><h1>${esc(agent.nome)}</h1>
+      <p class="meta"><span>Matricola ${esc(agent.matricola || "—")}</span><span>${esc(rankLabel(agent.qualifica))}</span><span>ID Discord ${esc(agent.id)}</span></p>
+      <table><tr>${kpis.map(([, l]) => `<th>${esc(l)}</th>`).join("")}</tr><tr>${kpis.map(([v]) => `<td>${esc(v)}</td>`).join("")}</tr></table>
+      <h2>Note di servizio</h2>${rows(notes || [], [
+        ["Tipo", (n) => n.kind + (n.revoked ? " (revocato)" : "")],
+        ["Motivazione", (n) => n.text],
+        ["Da", (n) => `${n.byNome}, ${fmtTimestamp(n.createdAt)}`],
+      ])}
+      <h2>Carriera</h2>${rows(promotions, [
+        ["Promozione", (p) => `${p.fromRank} → ${p.toRank}`],
+        ["Data", (p) => fmtTimestamp(p.decidedAt)],
+      ])}
+      <h2>Certificazioni</h2>${rows(certs || [], [
+        ["Corso", (c) => c.title],
+        ["Categoria", (c) => c.category],
+        ["Data", (c) => fmtDay(c.date)],
+      ])}
+      <h2>Rapporti</h2>${rows(reports || [], [
+        ["Codice", (r) => reportCode(r)],
+        ["Titolo", (r) => r.title],
+        ["Data", (r) => fmtDay(r.date)],
+        ["Stato", (r) => (REPORT_STATUS[r.status] || REPORT_STATUS.submitted).label],
+      ])}
+      <h2>Udienze</h2>${rows(hearings || [], [
+        ["Udienza", (h) => `${h.type} · ${h.defendant}`],
+        ["Data", (h) => fmtDay(h.date)],
+      ])}
+      <h2>Permessi</h2>${rows(leave || [], [
+        ["Tipo", (r) => r.type],
+        ["Periodo", (r) => `${fmtDay(r.from)} → ${fmtDay(r.to)}`],
+        ["Stato", (r) => (LEAVE_STATUS[r.status] || LEAVE_STATUS.pending).label],
+      ])}`
+    );
+  }
+
   const revoke = (n) =>
     updateDoc(doc(db, "personnelNotes", n.id), { revoked: true, revokedBy: me, revokedAt: serverTimestamp() })
       .then(() => logAction(profile, "fascicolo", `Revocato ${n.kind.toLowerCase()} a ${agent?.nome || "agente"}`, { detail: n.text.slice(0, 200), view: "fascicolo", param: id }))
@@ -138,6 +192,10 @@ export default function OperatorFile({ profile, roster, param }) {
       ) : null}
 
       <div className="file-head">
+        <button type="button" className="btn-ghost is-small file-print" onClick={printFile}>
+          <Printer size={13} strokeWidth={2} />
+          Stampa / PDF
+        </button>
         <div className="file-portrait">{photo ? <img src={photo} alt="" /> : <span>{initials(agent.nome)}</span>}</div>
         <div className="file-id">
           <span className="rec-code">Fascicolo Operatore</span>
@@ -161,14 +219,7 @@ export default function OperatorFile({ profile, roster, param }) {
       </div>
 
       <div className="stat-grid file-stats">
-        {[
-          [doneShifts, "Turni svolti"],
-          [`${approvedReports}/${(reports || []).length}`, "Rapporti approvati"],
-          [(hearings || []).length, "Convocazioni in udienza"],
-          [(certs || []).length, "Certificazioni"],
-          [leaveDays, `Giorni di permesso ${year}`],
-          [`${encomi} / ${richiami}`, "Encomi / Richiami"],
-        ].map(([value, label]) => (
+        {kpis.map(([value, label]) => (
           <div className="stat-tile" key={label}>
             <div className="stat-tile-value">{value}</div>
             <div className="stat-tile-label">{label}</div>

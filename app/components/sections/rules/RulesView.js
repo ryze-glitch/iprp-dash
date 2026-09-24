@@ -16,6 +16,7 @@ import {
   ImageUp,
   Pencil,
   Plus,
+  Printer,
   Search,
   Trash2,
 } from "lucide-react";
@@ -24,6 +25,7 @@ import { logAction } from "@/lib/audit";
 import { fmtTimestamp } from "@/lib/dates";
 import { isManager } from "@/lib/perm";
 import { publish } from "@/lib/notify";
+import { esc, md, printHtml } from "@/lib/print";
 import { fade, stepSwap } from "@/lib/motion";
 import { Dialog, EmptyState, Field, Status } from "../../ui/Kit";
 import Markdown from "../../ui/Markdown";
@@ -473,6 +475,29 @@ export default function RulesView({ profile, param }) {
       .catch(() => {});
   }
 
+  // Tutto il regolamento, sezioni chiuse comprese, con l'intestazione.
+  function printBook() {
+    const emblem = config?.emblem
+      ? `<img src="${esc(config.emblem)}" alt="">`
+      : document.querySelector(".rules-letterhead svg.rules-emblem")?.outerHTML || "";
+    const sections = book.sections
+      .map((sec) => {
+        const list = articles.filter((a) => a.section === sec.id);
+        return `<h2>${esc(sec.title)}${sec.subtitle ? `<small>${esc(sec.subtitle)}</small>` : ""}</h2>${
+          list.length
+            ? list.map((a) => `<div class="article"><h3><span>Art. ${a.num}</span>${esc(a.title)}</h3>${md(a.body)}</div>`).join("")
+            : "<p class=\"meta\">Nessun articolo.</p>"
+        }`;
+      })
+      .join("");
+    printHtml(
+      book.title,
+      `<div class="letterhead">${emblem}<p class="min">Ministero dell'Interno</p><p class="dip">Dipartimento della Pubblica Sicurezza</p><p class="law">(ai sensi del D.P.R. 28 ottobre 1985, n. 782 e successive modificazioni)</p><h1>${esc(book.title)}</h1>${
+        book.desc ? `<p class="meta">${esc(book.desc)}</p>` : ""
+      }</div>${sections}`
+    );
+  }
+
   async function removeBook() {
     setConfirm(null);
     await updateDoc(doc(db, "regulations", book.id), { deleted: true, ...stamp(profile) })
@@ -548,8 +573,13 @@ export default function RulesView({ profile, param }) {
                     {book.desc ? <p className="rules-desc">{book.desc}</p> : null}
                     {manager ? <EmblemPicker profile={profile} config={config} /> : null}
                   </div>
+                  <div className="hearing-actions">
+                    <button type="button" className="btn-ghost is-small" onClick={printBook}>
+                      <Printer size={13} strokeWidth={2} />
+                      Stampa / PDF
+                    </button>
                   {manager ? (
-                    <div className="hearing-actions">
+                    <>
                       <button type="button" className="btn-ghost is-small" onClick={() => setForm({ type: "book", book })}>
                         <Pencil size={13} strokeWidth={2} />
                         Modifica
@@ -565,8 +595,9 @@ export default function RulesView({ profile, param }) {
                       <button type="button" className="btn-ghost is-small is-danger" onClick={() => setConfirm({ type: "book" })}>
                         <Trash2 size={13} strokeWidth={2} />
                       </button>
-                    </div>
+                    </>
                   ) : null}
+                  </div>
                 </div>
                 <AnimatePresence>
                   {confirm?.type === "book" ? (
