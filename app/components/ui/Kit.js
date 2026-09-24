@@ -3,6 +3,7 @@
 import { motion } from "framer-motion";
 import { X } from "lucide-react";
 import { useEffect } from "react";
+import { createPortal } from "react-dom";
 import { fade, popUp } from "@/lib/motion";
 
 export function Badge({ tone = "info", children }) {
@@ -27,10 +28,15 @@ export function Dialog({ title, kicker, onClose, children, wide = false }) {
       if (e.key === "Escape") onClose();
     };
     document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
+    document.body.classList.add("has-modal");
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.body.classList.remove("has-modal");
+    };
   }, [onClose]);
 
-  return (
+  // portale su <body>: nessun contenitore animato può spostare la finestra
+  return createPortal(
     <motion.div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()} {...fade}>
       <motion.div className={`modal${wide ? " is-wide" : ""}`} role="dialog" aria-modal="true" aria-label={title} {...popUp}>
         <div className="modal-head">
@@ -44,7 +50,8 @@ export function Dialog({ title, kicker, onClose, children, wide = false }) {
         </div>
         {children}
       </motion.div>
-    </motion.div>
+    </motion.div>,
+    document.body
   );
 }
 

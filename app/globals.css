@@ -518,7 +518,8 @@ button {
   z-index: 1;
   padding: 36px 40px 64px;
   min-width: 0;
-  animation: fade-up 0.5s cubic-bezier(0.2, 0, 0, 1) 0.05s both;
+  /* solo opacità: una transform residua sposterebbe tutto ciò che è fixed */
+  animation: fade-in 0.4s ease 0.05s both;
 }
 
 .topbar {
@@ -6293,5 +6294,415 @@ button.promo-name:hover {
 
   .promo-table tr.promo-group td {
     display: block;
+  }
+}
+
+/* =====================================================================
+   TELEFONO — impaginazione dedicata (≤ 860px)
+   - barra in alto sottile con stemma (il profilo è nel menu dell'avatar)
+   - barra delle azioni fissa in basso, menu che salgono dal fondo
+   - finestre a tutta larghezza che salgono dal basso
+===================================================================== */
+body.has-modal {
+  overflow: hidden;
+}
+
+.modal {
+  max-height: calc(100dvh - 32px);
+}
+
+@media (max-width: 860px) {
+  .sidebar {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 16px;
+    padding-top: calc(10px + env(safe-area-inset-top));
+    border-bottom: 1px solid var(--line);
+    animation: fade-in 0.3s ease both;
+  }
+
+  .sidebar-profile,
+  .sidebar-meta,
+  .sidebar-roles,
+  .sidebar-logout {
+    display: none !important;
+  }
+
+  .sidebar-crest {
+    width: 24px;
+  }
+
+  .sidebar-brand-name {
+    font-size: 13px;
+  }
+
+  .sidebar-brand-sub {
+    font-size: 9px;
+  }
+
+  .main {
+    padding: 20px 16px calc(96px + env(safe-area-inset-bottom));
+  }
+
+  .topbar {
+    margin-bottom: 22px;
+  }
+
+  .topbar-title {
+    font-size: 25px;
+    line-height: 1.2;
+  }
+
+  .topbar-sub {
+    font-size: 13.5px;
+  }
+
+  /* barra delle azioni: fissa in basso */
+  .tb-bar {
+    position: fixed;
+    left: 10px;
+    right: 10px;
+    bottom: calc(10px + env(safe-area-inset-bottom));
+    z-index: 70;
+    justify-content: space-between;
+    padding: 6px 8px;
+    border-radius: 14px;
+    background: color-mix(in srgb, var(--bg-side) 96%, white 4%);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+    animation: fade-in 0.3s ease both;
+  }
+
+  .tb-bar .tb-btn,
+  .tb-bar .tb-avatar {
+    min-width: 40px;
+    min-height: 40px;
+  }
+
+  .tb-sep {
+    display: none;
+  }
+
+  .tb-timer {
+    font-size: 11.5px;
+  }
+
+  .tb-menu {
+    position: static;
+  }
+
+  /* menu e tendine: fogli che salgono dal fondo, sopra la barra */
+  .tb-pop,
+  .tb-pop.tb-pop-right,
+  .tb-notif-pop,
+  .tb-profile-pop,
+  .tb-online-pop {
+    position: fixed;
+    left: 10px;
+    right: 10px;
+    top: auto;
+    bottom: calc(72px + env(safe-area-inset-bottom));
+    width: auto;
+    min-width: 0;
+    max-height: min(70dvh, 520px);
+    overflow-y: auto;
+    border-radius: 14px;
+    transform-origin: bottom center;
+  }
+
+  .tb-online-pop::before {
+    display: none;
+  }
+
+  .tb-notif-pop .tb-event-list {
+    max-height: none;
+  }
+
+  .toasts {
+    top: calc(64px + env(safe-area-inset-top));
+    bottom: auto;
+    right: 10px;
+    left: 10px;
+    width: auto;
+  }
+
+  /* numeri e card */
+  .stat-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin-bottom: 28px;
+  }
+
+  .stat-tile {
+    padding: 14px 14px;
+  }
+
+  .stat-tile-value {
+    font-size: 20px;
+    overflow-wrap: anywhere;
+  }
+
+  .stat-tile-label {
+    font-size: 10px;
+  }
+
+  /* schede: una riga che scorre di lato, niente righe spezzate */
+  .tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    margin: 0 -16px;
+    padding: 2px 16px;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .tab {
+    flex: none;
+    white-space: nowrap;
+  }
+
+  .section-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .section-toolbar > .btn-accent {
+    justify-content: center;
+  }
+
+  .search-box.is-wide,
+  .audit-filters .search-box,
+  .rules-find {
+    max-width: none;
+  }
+
+  .audit-filters {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .audit-filters .select-box,
+  .audit-filters .check-row {
+    width: 100%;
+  }
+
+  /* finestre: a tutta larghezza, salgono dal basso */
+  .modal-backdrop {
+    align-items: end;
+    padding: 0;
+  }
+
+  .modal,
+  .modal.is-wide {
+    width: 100%;
+    max-height: 92dvh;
+    padding: 18px 16px calc(20px + env(safe-area-inset-bottom));
+    border-radius: 18px 18px 0 0;
+  }
+
+  .modal-head h2 {
+    font-size: 18px;
+  }
+
+  .grid-2,
+  .grid-3,
+  .hr-grid-3 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .hr-actions {
+    flex-wrap: wrap;
+  }
+
+  .hr-actions > button {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+
+  .rec-review input {
+    flex-basis: 100%;
+  }
+
+  /* ricerca globale */
+  .palette-backdrop {
+    align-items: start;
+    padding: calc(12px + env(safe-area-inset-top)) 10px 0;
+  }
+
+  .palette {
+    max-height: calc(100dvh - 120px);
+  }
+
+  /* sezioni */
+  .week-nav {
+    justify-content: space-between;
+  }
+
+  .week-nav strong {
+    min-width: 0;
+    flex: 1;
+  }
+
+  .rules-toc {
+    display: none;
+  }
+
+  .rules-head .hearing-actions {
+    justify-content: flex-start;
+  }
+
+  .inv-head {
+    flex-direction: column;
+  }
+
+  .file-head {
+    padding: 16px;
+    gap: 14px;
+  }
+
+  .file-portrait {
+    width: 84px;
+    height: 105px;
+  }
+
+  .file-id h2 {
+    font-size: 19px;
+  }
+
+  .promo-bar {
+    align-items: stretch;
+  }
+
+  .promo-source {
+    flex-basis: 100%;
+  }
+
+  .mail-side .tabs {
+    margin: 0;
+    padding: 0;
+  }
+}
+
+@media (max-width: 380px) {
+  .tb-timer {
+    display: none;
+  }
+}
+
+/* una riga di schede lunga non deve allargare la pagina: scorre dentro */
+.section,
+.section > *,
+.section-toolbar > *,
+.section-head,
+.section-head > * {
+  min-width: 0;
+}
+
+@media (max-width: 860px) {
+  .tabs {
+    max-width: calc(100% + 32px);
+  }
+
+  .section-toolbar > .tabs,
+  .section-head > .tabs {
+    width: calc(100% + 32px);
+  }
+}
+
+@media (max-width: 860px) {
+  /* la barra in alto resta sottile anche nelle pagine corte */
+  .shell {
+    grid-template-rows: auto 1fr;
+    align-content: start;
+  }
+
+  .sidebar {
+    align-self: start;
+  }
+}
+
+@media (max-width: 860px) {
+  /* in colonna una "flex-basis" diventa altezza: niente spazi vuoti */
+  .file-search > *,
+  .audit-filters > *,
+  .section-toolbar > * {
+    flex: none;
+  }
+
+  .file-search .hr-picker,
+  .audit-filters .search-box,
+  .rules-search {
+    flex: none;
+    max-width: none;
+  }
+
+  /* regolamenti: fila che scorre di lato */
+  .rules-shelf {
+    display: flex;
+    gap: 10px;
+    overflow-x: auto;
+    margin: 0 -16px;
+    padding: 2px 16px 6px;
+    scrollbar-width: none;
+    scroll-snap-type: x mandatory;
+  }
+
+  .rules-shelf::-webkit-scrollbar {
+    display: none;
+  }
+
+  .rules-book {
+    flex: 0 0 min(260px, 72%);
+    scroll-snap-align: start;
+  }
+
+  /* turni: giorni vuoti compatti, riepilogo su una riga */
+  .shift-summary {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .shift-summary .stat-tile {
+    padding: 12px 10px;
+  }
+
+  .shift-summary .stat-tile-value,
+  .shift-summary .stat-tile-value.is-small {
+    font-size: 15px;
+  }
+
+  .shift-summary .stat-tile-label {
+    font-size: 9.5px;
+  }
+
+  .week {
+    gap: 4px;
+  }
+
+  .week-day:has(.week-empty) header {
+    padding: 6px 4px;
+    border-bottom-width: 1px;
+  }
+
+  .week-day:has(.week-empty) header strong {
+    font-size: 14px;
+  }
+
+  .week-day:has(.week-empty) .week-empty {
+    display: none;
+  }
+
+  .week-day:has(.week-empty) {
+    opacity: 0.7;
+  }
+
+  .week-day header button {
+    opacity: 1;
   }
 }

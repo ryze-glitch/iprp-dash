@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { where } from "firebase/firestore";
 import { BookOpenCheck, CornerDownLeft, FileText, LayoutGrid, Mail, Search, User } from "lucide-react";
@@ -154,7 +155,8 @@ export default function CommandPalette({ profile, roster, access }) {
   }
 
   let index = -1;
-  return (
+  if (typeof document === "undefined") return null;
+  return createPortal(
     <AnimatePresence>
       {open ? (
         <motion.div className="modal-backdrop palette-backdrop" onMouseDown={(e) => e.target === e.currentTarget && setOpen(false)} {...fade}>
@@ -221,6 +223,7 @@ export default function CommandPalette({ profile, roster, access }) {
           </motion.div>
         </motion.div>
       ) : null}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body
   );
 }
