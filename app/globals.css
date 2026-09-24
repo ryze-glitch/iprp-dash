@@ -6244,3 +6244,12 @@ button.promo-name:hover {
     color: var(--ink-dim);
   }
 }
+
+.promo-funzione small {
+  font-size: 11px;
+  opacity: 0.8;
+}
+
+.tick:disabled:not(.is-busy) {
+  opacity: 0.55;
+}

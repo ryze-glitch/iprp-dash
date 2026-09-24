@@ -15,9 +15,14 @@
  *
  * SICUREZZA: ogni richiesta porta il token del login Discord di chi usa la
  * dashboard. Lo script lo verifica con Discord, cerca quell'ID Discord nella
- * scheda "Gestione Personale PDS" e risponde solo al personale: l'elenco completo e
- * le spunte solo alla dirigenza (da Vice Questore Aggiunto in su) e al
- * responsabile. Il foglio non va reso pubblico.
+ * scheda "Gestione Personale PDS" e risponde solo al personale: l'elenco completo,
+ * le spunte e "Attiva Funzione" solo alla dirigenza (da Vice Questore
+ * Aggiunto in su) e al responsabile. Il foglio non va reso pubblico.
+ *
+ * "ATTIVA FUNZIONE" (M16): come nel foglio, le spunte si possono cambiare
+ * solo con la funzione attiva. Ogni azione dalla dashboard conta come
+ * attività per lo script già presente (controllaInattivita), che la spegne
+ * dopo 5 minuti senza movimenti.
  *
  * Se aggiorni questo file: Esegui il deployment > Gestisci deployment >
  * (matita) > Versione: Nuova versione > Esegui il deployment (l'URL resta).
@@ -212,6 +217,8 @@ function tick(req, user) {
   lock.waitLock(10000);
   try {
     const sh = vaglioSheet();
+    const f = findFunzione(sh.getDataRange().getDisplayValues());
+    if (f && sh.getRange(f.row, f.col).getValue() !== true) return { ok: false, error: "funzione_off" };
     const head = sh.getRange(1, 1, 1, sh.getLastColumn()).getDisplayValues()[0];
     const c = vaglioColumns(head);
     const row = Number(req.row);
@@ -224,6 +231,7 @@ function tick(req, user) {
     const value = req.value === true;
     cell.setValue(value);
     fireEditHandlers(cell, value, oldValue);
+    touchActivity();
     logRow(user, "Spunta " + req.col + (value ? " attivata" : " tolta"), nome);
     return { ok: true };
   } finally {
@@ -232,7 +240,7 @@ function tick(req, user) {
 }
 
 function toggleFunzione(req, user) {
-  if (!user.owner) return { ok: false, error: "forbidden" };
+  if (!user.manager) return { ok: false, error: "forbidden" };
   const sh = vaglioSheet();
   const f = findFunzione(sh.getDataRange().getDisplayValues());
   if (!f) return { ok: false, error: "not_found" };
@@ -240,6 +248,7 @@ function toggleFunzione(req, user) {
   const oldValue = cell.getValue();
   cell.setValue(req.value === true);
   fireEditHandlers(cell, req.value === true, oldValue);
+  if (req.value === true) touchActivity();
   logRow(user, "Attiva Funzione: " + (req.value === true ? "sì" : "no"), "");
   return { ok: true };
 }
@@ -269,6 +278,16 @@ function fireEditHandlers(range, value, oldValue) {
       console.error("Errore in " + name + ": " + err);
     }
   });
+}
+
+// Stesso segnale di onSelectionChange nello script del foglio: l'uso della
+// dashboard tiene accesa "Attiva Funzione" come l'uso del foglio.
+function touchActivity() {
+  try {
+    PropertiesService.getUserProperties().setProperty("ultimoUso", Date.now().toString());
+  } catch (err) {
+    console.error("ultimoUso: " + err);
+  }
 }
 
 function logRow(user, azione, agente) {

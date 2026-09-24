@@ -149,6 +149,7 @@ export default function PromotionsView({ profile }) {
       set(!value);
       setError(SHEET_ERRORS[res.error] || `Il foglio ha risposto: ${res.error}`);
       if (res.error === "row_moved") board.reload();
+      if (res.error === "funzione_off") board.patch((d) => ({ ...d, funzione: false }));
     }
     setBusy((b) => ({ ...b, [key]: false }));
   }
@@ -203,13 +204,9 @@ export default function PromotionsView({ profile }) {
         </span>
         {data && data.funzione !== null ? (
           <span className={`promo-funzione${data.funzione ? " is-on" : ""}`}>
-            <TickBox
-              checked={data.funzione}
-              disabled={!owner}
-              label="Attiva Funzione"
-              onChange={toggleFunzione}
-            />
+            <TickBox checked={data.funzione} label="Attiva Funzione" onChange={toggleFunzione} />
             Attiva Funzione
+            <small>{data.funzione ? "modifiche abilitate · si spegne dopo 5 min senza attività" : "attivala per spuntare"}</small>
           </span>
         ) : null}
         <button type="button" className="btn-ghost is-small" onClick={board.reload} disabled={board.loading}>
@@ -325,7 +322,8 @@ export default function PromotionsView({ profile }) {
                       <TickBox
                         checked={Boolean(r.ticks[t])}
                         busy={busy[`${r.row}-${t}`]}
-                        label={`${t} · ${r.nome}`}
+                        disabled={data.funzione === false}
+                        label={data.funzione === false ? `${t} · attiva la funzione per modificare` : `${t} · ${r.nome}`}
                         onChange={(v) => toggle(r, t, v)}
                       />
                     </td>

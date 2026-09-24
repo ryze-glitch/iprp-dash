@@ -13,6 +13,7 @@ export const SHEET_ERRORS = {
   unauthorized: "Il foglio non ti riconosce: rifai l'accesso con Discord o verifica di essere in Gestione Personale PDS.",
   forbidden: "Operazione riservata alla dirigenza.",
   row_moved: "Il foglio è stato riordinato nel frattempo: ricarico i dati, riprova.",
+  funzione_off: "“Attiva Funzione” è spenta (si spegne da sola dopo 5 minuti senza attività): riattivala per modificare.",
   network: "Foglio non raggiungibile. Riprova tra poco.",
 };
 
