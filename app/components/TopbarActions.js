@@ -32,7 +32,6 @@ import { RankLine } from "./Rank";
 import { openView, useView } from "./useView";
 import { useUnreadMail } from "./sections/mail/useMail";
 import { useNotifications } from "./notify/useNotifications";
-import DutyButton from "./duty/DutyButton";
 import { tsMillis } from "@/lib/dates";
 
 function useDropdown() {
@@ -161,7 +160,6 @@ export default function TopbarActions({
   profile,
   onlineCount,
   onlinePeople,
-  dutyEntry,
   onSync,
   syncing,
   onLogout,
@@ -274,8 +272,6 @@ export default function TopbarActions({
         ) : null}
         </AnimatePresence>
       </div>
-
-      <DutyButton profile={profile} entry={dutyEntry} compact />
 
       <button
         className={`tb-btn${syncing ? " is-syncing" : ""}`}

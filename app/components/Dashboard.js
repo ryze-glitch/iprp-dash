@@ -9,8 +9,6 @@ import { fade, pageSwap } from "@/lib/motion";
 import ServiceCard from "./ServiceCard";
 import TopbarActions from "./TopbarActions";
 import { usePresence } from "./usePresence";
-import TodayPanel from "./today/TodayPanel";
-import { useOnDuty } from "./duty/useDuty";
 import { SECTIONS } from "./sections/registry";
 import { useAccess, useRoster } from "./hr/useHr";
 import { openView, useRoute } from "./useView";
@@ -26,8 +24,6 @@ export default function Dashboard({ profile, onLogout, onSync, syncing, onManage
   const roster = useRoster();
   const rank = rankInfo(profile.qualifica);
   const { count: onlineCount, people: onlinePeople } = usePresence(profile);
-  const onDuty = useOnDuty();
-  const dutyEntry = (onDuty || []).find((d) => d.id === profile.discordId);
   const onlineIds = useMemo(() => new Set(onlinePeople.map((p) => p.id)), [onlinePeople]);
 
   const counts = useMemo(() => {
@@ -76,7 +72,6 @@ export default function Dashboard({ profile, onLogout, onSync, syncing, onManage
           profile={profile}
           onlineCount={onlineCount}
           onlinePeople={onlinePeople}
-          dutyEntry={dutyEntry}
           onSync={onSync}
           syncing={syncing}
           onLogout={onLogout}
@@ -95,10 +90,7 @@ export default function Dashboard({ profile, onLogout, onSync, syncing, onManage
             <div className="stat-tile-value">{roster ? roster.length : "…"}</div>
             <div className="stat-tile-label">Agenti in organico</div>
           </div>
-          <div className="stat-tile">
-            <div className="stat-tile-value is-duty">{onDuty ? onDuty.length : "…"}</div>
-            <div className="stat-tile-label">In servizio ora</div>
-          </div>
+
           <div className="stat-tile">
             <div className="stat-tile-value is-online">{onlineCount}</div>
             <div className="stat-tile-label">Online ora</div>
@@ -107,9 +99,11 @@ export default function Dashboard({ profile, onLogout, onSync, syncing, onManage
             <div className="stat-tile-value">{rank ? `${rank.pos}°` : "—"}</div>
             <div className="stat-tile-label">{rank ? `Grado su ${rank.total}` : "Grado"}</div>
           </div>
+          <div className="stat-tile">
+            <div className="stat-tile-value">{profile.matricola}</div>
+            <div className="stat-tile-label">Matricola</div>
+          </div>
         </div>
-
-        <TodayPanel profile={profile} onDuty={onDuty} />
 
         <div className="section-head">
           <h2>Servizi disponibili</h2>

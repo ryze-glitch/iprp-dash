@@ -493,31 +493,5 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(["seenAt"])
         && request.resource.data.seenAt == request.time;
     }
-
-    // Timbratura: onDuty/{id} esiste mentre l'agente è in servizio; alla
-    // chiusura diventa una sessione (id = agente_inizio) nello stesso batch.
-    match /onDuty/{discordId} {
-      allow read: if true;
-      allow create: if inRoster(discordId)
-        && request.resource.data.keys().hasOnly(["nome", "qualifica", "since"])
-        && request.resource.data.nome is string
-        && request.resource.data.qualifica is string
-        && request.resource.data.since == request.time;
-      allow update: if false;
-      allow delete: if existsAfter(/databases/$(database)/documents/dutySessions/$(discordId + "_" + string(resource.data.since.toMillis())));
-    }
-
-    match /dutySessions/{id} {
-      allow read: if true;
-      allow create: if request.resource.data.keys().hasOnly(["agentId", "nome", "start", "end", "endedBy"])
-        && id == request.resource.data.agentId + "_" + string(request.resource.data.start.toMillis())
-        && exists(/databases/$(database)/documents/onDuty/$(request.resource.data.agentId))
-        && get(/databases/$(database)/documents/onDuty/$(request.resource.data.agentId)).data.since == request.resource.data.start
-        && !existsAfter(/databases/$(database)/documents/onDuty/$(request.resource.data.agentId))
-        && request.resource.data.end == request.time
-        && request.resource.data.nome is string
-        && (request.resource.data.endedBy == request.resource.data.agentId || isManager(request.resource.data.endedBy));
-      allow update, delete: if false;
-    }
   }
 }
