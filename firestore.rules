@@ -429,14 +429,34 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
-    // Regolamento: articoli scritti dalla dirigenza, eliminazione logica.
+    // Regolamenti (Generale, Corpo Addetti, Corpo Funzionari, ...) con le
+    // loro sezioni; articoli in /regolamento. Scrive la dirigenza,
+    // eliminazione logica.
+    match /regulations/{id} {
+      allow read: if true;
+      allow create, update: if id.matches('^[A-Za-z0-9-]{1,40}$')
+        && request.resource.data.keys().hasOnly(["title", "desc", "order", "sections", "deleted", "updatedBy", "updatedNome", "updatedAt"])
+        && textOk(request.resource.data.title, 1, 80)
+        && textOk(request.resource.data.desc, 0, 300)
+        && request.resource.data.order is int
+        && request.resource.data.sections is list
+        && request.resource.data.sections.size() <= 60
+        && request.resource.data.deleted is bool
+        && isManager(request.resource.data.updatedBy)
+        && request.resource.data.updatedNome is string
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if false;
+    }
+
     match /regolamento/{id} {
       allow read: if true;
-      allow create, update: if request.resource.data.keys().hasOnly(["num", "chapter", "title", "body", "deleted", "updatedBy", "updatedNome", "updatedAt"])
+      allow create, update: if request.resource.data.keys().hasOnly(["book", "section", "num", "title", "body", "deleted", "updatedBy", "updatedNome", "updatedAt"])
+        && request.resource.data.book is string
+        && exists(/databases/$(database)/documents/regulations/$(request.resource.data.book))
+        && textOk(request.resource.data.section, 1, 40)
         && request.resource.data.num is int
         && request.resource.data.num >= 1
         && request.resource.data.num <= 999
-        && textOk(request.resource.data.chapter, 1, 80)
         && textOk(request.resource.data.title, 1, 120)
         && textOk(request.resource.data.body, 1, 10000)
         && request.resource.data.deleted is bool
@@ -445,7 +465,6 @@ service cloud.firestore {
         && request.resource.data.updatedAt == request.time;
       allow delete: if false;
     }
-  
 
     // Centro notifiche: avvisi rivolti a persone o gruppi ("*", "managers",
     // "owner"). Solo creazione; i gruppi riservati li usa chi ne ha titolo.

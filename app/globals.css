@@ -5248,3 +5248,123 @@ button {
 .tb-notif-pop .tb-event-list {
   max-height: 420px;
 }
+
+/* Regolamenti: scaffale e sezioni */
+.rules-shelf {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 10px;
+}
+
+.rules-book {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--bg) 94%, white 3%);
+  color: var(--ink-dim);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease, transform 0.15s ease;
+}
+
+.rules-book:hover {
+  transform: translateY(-1px);
+  border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+}
+
+.rules-book strong {
+  color: var(--ink);
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.rules-book small {
+  font-size: 11.5px;
+}
+
+.rules-book svg {
+  color: var(--accent);
+}
+
+.rules-book.is-active {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, var(--bg));
+}
+
+.rules-book.is-new {
+  border-style: dashed;
+  background: none;
+}
+
+.rules-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+.rules-head h2 {
+  margin: 0;
+  font-size: 21px;
+  font-weight: 700;
+}
+
+.rules-head p {
+  margin: 6px 0 0;
+  font-size: 13px;
+  color: var(--ink-dim);
+}
+
+.rules-section-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+  padding-bottom: 8px;
+  border-bottom: 2px solid color-mix(in srgb, var(--accent) 50%, transparent);
+}
+
+.rules-section-head h2 {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.rules-section-head h2 span {
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.rules-section-head .shift-tools button:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.rules-empty {
+  margin: 0;
+  padding: 8px 0 14px;
+  font-size: 12.5px;
+  color: var(--ink-dim);
+}
+
+.search-box.rules-find {
+  margin-bottom: 0;
+}

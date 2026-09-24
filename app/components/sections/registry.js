@@ -66,7 +66,7 @@ export const SECTIONS = {
   },
   regolamento: {
     title: ["", "Regolamento"],
-    sub: "Il regolamento interno della Polizia di Stato, articolo per articolo.",
+    sub: "I regolamenti della Polizia di Stato, sezione per sezione e articolo per articolo.",
     Component: RulesView,
   },
 };

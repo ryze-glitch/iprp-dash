@@ -21,16 +21,17 @@ export const VIEW_HASH = {
 const EVENT = "iprp:view";
 
 function parseHash(hash) {
-  const [key, param = null] = hash.replace(/^#/, "").split("/");
+  const [key, ...rest] = hash.replace(/^#/, "").split("/");
+  const param = rest.length ? rest.map(decodeURIComponent).join("/") : null;
   const view = Object.keys(VIEW_HASH).find((v) => VIEW_HASH[v] === key);
-  return view ? { view, param: param && decodeURIComponent(param) } : { view: "home", param: null };
+  return view ? { view, param } : { view: "home", param: null };
 }
 
 export function openView(next, param) {
   const url =
     next === "home"
       ? window.location.pathname
-      : `#${VIEW_HASH[next]}${param ? `/${encodeURIComponent(param)}` : ""}`;
+      : `#${VIEW_HASH[next]}${param ? `/${String(param).split("/").map(encodeURIComponent).join("/")}` : ""}`;
   window.history.pushState(null, "", url);
   window.dispatchEvent(new Event(EVENT));
 }
