@@ -5302,3 +5302,9 @@ button.audit-action:hover {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* le foto non si trascinano fuori dalla pagina */
+img {
+  -webkit-user-drag: none;
+  user-select: none;
+}

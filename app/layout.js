@@ -1,8 +1,10 @@
 import "./globals.css";
+import Guard from "./components/Guard";
 
 export const metadata = {
   title: "IPRP — Dashboard Operativa",
   description: "Portale interno della Polizia di Stato — IPRP.",
+  robots: { index: false, follow: false, nocache: true, googleBot: { index: false, follow: false } },
   icons: {
     icon: [
       { url: "/favicon-32.png", sizes: "32x32", type: "image/png" },
@@ -32,7 +34,10 @@ export default function RootLayout({ children }) {
           href="https://fonts.googleapis.com/css2?family=Lexend:wght@300..800&display=swap"
         />
       </head>
-      <body>{children}</body>
+      <body>
+        <Guard />
+        {children}
+      </body>
     </html>
   );
 }
