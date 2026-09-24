@@ -72,7 +72,7 @@ export const services = [
     category: "personale",
     icon: "TrendingUp",
     title: "Promozioni",
-    desc: "Proposte di avanzamento di grado",
+    desc: "Vaglio promozioni dal foglio del personale",
     view: "promozioni",
   },
   {

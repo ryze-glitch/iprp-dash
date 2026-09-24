@@ -74,7 +74,7 @@ export const SECTIONS = {
   },
   promozioni: {
     title: ["", "Promozioni"],
-    sub: "Proposte di avanzamento di grado: la dirigenza propone, il responsabile decide.",
+    sub: "Vaglio Promozioni dal foglio PDS - Gestione Personale, con le valutazioni da spuntare.",
     Component: PromotionsView,
   },
   registro: {

@@ -3,7 +3,7 @@
   "private": true,
   "version": "1.0.0",
   "scripts": {
-    "prebuild": "node scripts/write-build-id.js",
+    "prebuild": "node scripts/write-build-id.js && node -e \"require('fs').copyFileSync('apps-script/Dashboard.gs', 'public/apps-script-dashboard.txt')\"",
     "build": "next build",
     "sync-roster": "node scripts/sync-roster.js",
     "sync-discord-roles": "node scripts/sync-discord-roles.js"

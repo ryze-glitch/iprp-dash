@@ -1,273 +1,344 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
-import { addDoc, collection, doc, serverTimestamp, updateDoc } from "firebase/firestore";
-import { Check, History, Inbox, Lock, Send, TrendingUp, X } from "lucide-react";
+import { doc, serverTimestamp, setDoc } from "firebase/firestore";
+import { Check, Copy, ExternalLink, Link2, Lock, RefreshCw, Search, Sheet, TrendingUp } from "lucide-react";
 import { db } from "@/lib/firebaseClient";
 import { logAction } from "@/lib/audit";
-import { fmtTimestamp } from "@/lib/dates";
 import { HR_OWNER_ID } from "@/lib/hr";
-import { publish } from "@/lib/notify";
 import { isManager } from "@/lib/perm";
-import { TIERS, rankInfo, rankLabel } from "@/lib/ranks";
-import { stepSwap } from "@/lib/motion";
-import { AgentSearch } from "../../ui/AgentSearch";
+import { rankInfo } from "@/lib/ranks";
 import { Badge, EmptyState, Field, Status } from "../../ui/Kit";
-import { useCollection } from "../../ui/useCollection";
 import { RankLine } from "../../Rank";
-import { sendMail } from "../mail/useMail";
+import { openView } from "../../useView";
+import { SHEET_ERRORS, WEBAPP_RE, callSheet, useSheetBoard } from "./useSheet";
 
-export const PROMO_STATUS = {
-  pending: { label: "In attesa", tone: "warn" },
-  approved: { label: "Approvata", tone: "ok" },
-  rejected: { label: "Respinta", tone: "danger" },
-};
+const SHEET_URL = "https://docs.google.com/spreadsheets/d/1h8b2jJyiu2hNlXdrKhtvbv_CQmvHh8nFxC7aqX_2Rps/edit";
 
-// Gradi dal più alto al più basso, come nella gerarchia.
-const ALL_RANKS = TIERS.flatMap((t) => t.ranks);
-
-function ProposeForm({ profile, roster, pending }) {
-  const [agent, setAgent] = useState(null);
-  const [toRank, setToRank] = useState("");
-  const [reason, setReason] = useState("");
+function Connect({ profile, current }) {
+  const [url, setUrl] = useState(current || "");
   const [status, setStatus] = useState(null);
-  const current = agent ? rankInfo(agent.qualifica) : null;
-  // solo gradi superiori all'attuale (pos più basso = grado più alto)
-  const options = current ? ALL_RANKS.filter((_, i) => i + 1 < current.pos) : ALL_RANKS;
-  const already = agent && pending.some((p) => p.agentId === agent.id);
+  const [copied, setCopied] = useState(false);
 
-  async function submit() {
-    if (!agent) return setStatus({ kind: "error", text: "Scegli l'agente." });
-    if (!toRank) return setStatus({ kind: "error", text: "Scegli il grado proposto." });
-    if (!reason.trim()) return setStatus({ kind: "error", text: "Scrivi la motivazione." });
-    setStatus({ kind: "busy", text: "Invio…" });
+  async function copyScript() {
     try {
-      await addDoc(collection(db, "promotions"), {
-        agentId: agent.id,
-        nome: agent.nome,
-        matricola: agent.matricola || "",
-        fromRank: rankLabel(agent.qualifica),
-        toRank,
-        reason: reason.trim().slice(0, 1000),
-        status: "pending",
-        by: profile.discordId,
-        byNome: profile.nome,
-        createdAt: serverTimestamp(),
-      });
-      publish(profile, {
-        kind: "proposta",
-        to: ["owner"],
-        title: `Proposta di promozione: ${agent.nome}`,
-        text: `${rankLabel(agent.qualifica)} → ${toRank} · proposta da ${profile.nome}`,
-        view: "promozioni",
-        discord: false,
-      });
-      logAction(profile, "promozioni", `Proposto ${agent.nome} per ${toRank}`, { detail: reason.trim().slice(0, 200), view: "promozioni" });
-      setAgent(null);
-      setToRank("");
-      setReason("");
-      setStatus({ kind: "ok", text: "Proposta inviata al responsabile." });
+      const text = await (await fetch("/apps-script-dashboard.txt", { cache: "no-store" })).text();
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2500);
     } catch {
-      setStatus({ kind: "error", text: "Invio non riuscito." });
+      setStatus({ kind: "error", text: "Copia non riuscita: il codice è nel file apps-script/Dashboard.gs del progetto." });
+    }
+  }
+
+  async function save() {
+    const clean = url.trim();
+    if (!WEBAPP_RE.test(clean)) return setStatus({ kind: "error", text: "Incolla l'URL dell'app web: inizia con https://script.google.com/macros/s/ e finisce con /exec." });
+    setStatus({ kind: "busy", text: "Verifica del collegamento…" });
+    const res = await callSheet(clean, profile.accessToken, { action: "list" });
+    if (!res.ok) return setStatus({ kind: "error", text: SHEET_ERRORS[res.error] || `Il foglio ha risposto: ${res.error}` });
+    try {
+      await setDoc(doc(db, "promoConfig", "main"), { webAppUrl: clean, updatedBy: profile.discordId, updatedAt: serverTimestamp() });
+      logAction(profile, "impostazioni", "Collegato il foglio PDS - Gestione Personale");
+      setStatus({ kind: "ok", text: `Collegato: ${res.rows.length} agenti nel Vaglio Promozioni.` });
+    } catch {
+      setStatus({ kind: "error", text: "Salvataggio non riuscito." });
     }
   }
 
   return (
-    <div className="hr-card promo-form">
+    <section className="hr-card promo-connect">
       <h3>
-        <TrendingUp size={16} strokeWidth={1.9} />
-        Proponi una promozione
+        <Link2 size={16} strokeWidth={1.9} />
+        Collegamento al foglio
       </h3>
-      <Field label="Agente">
-        <AgentSearch
-          roster={(roster || []).filter((a) => a.id !== profile.discordId)}
-          onPick={(a) => {
-            setAgent(a);
-            setToRank("");
-            setStatus(null);
-          }}
-        />
-      </Field>
-      {agent ? (
-        <div className="promo-agent">
-          <strong>{agent.nome}</strong>
-          <small>{agent.matricola}</small>
-          <RankLine qualifica={agent.qualifica} />
-          {already ? <p className="hr-status is-busy">C&apos;è già una proposta in attesa per questo agente.</p> : null}
-        </div>
-      ) : null}
-      <Field label="Grado proposto">
-        <select value={toRank} onChange={(e) => setToRank(e.target.value)} className={toRank ? "" : "is-placeholder"} disabled={!agent}>
-          <option value="">{agent ? "Scegli il grado" : "Prima scegli l'agente"}</option>
-          {options
-            .slice()
-            .reverse()
-            .map((r) => (
-              <option key={r}>{r}</option>
-            ))}
-        </select>
-      </Field>
-      <Field label="Motivazione">
-        <textarea rows={4} maxLength={1000} placeholder="Meriti, anzianità, corsi, comportamento in servizio…" value={reason} onChange={(e) => setReason(e.target.value)} />
+      <ol className="promo-steps">
+        <li>
+          Apri il foglio{" "}
+          <a href={SHEET_URL} target="_blank" rel="noreferrer">
+            PDS - GESTIONE PERSONALE <ExternalLink size={11} />
+          </a>{" "}
+          → <b>Estensioni › Apps Script</b>.
+        </li>
+        <li>
+          Aggiungi un file (<b>+ › Script</b>) chiamato “Dashboard” e incolla il codice{" "}
+          <button type="button" className="link-btn promo-copy" onClick={copyScript}>
+            <Copy size={12} strokeWidth={2} />
+            {copied ? "copiato!" : "copia il codice"}
+          </button>
+          , senza toccare quello già presente. Salva.
+        </li>
+        <li>
+          Scegli la funzione <b>prova</b>, premi <b>Esegui</b> e autorizza.
+        </li>
+        <li>
+          <b>Esegui il deployment › Nuovo deployment › App web</b>: esegui come <b>Me</b>, accesso <b>Chiunque</b>. Copia l&apos;URL che finisce con{" "}
+          <code>/exec</code>.
+        </li>
+      </ol>
+      <Field label="URL dell'app web">
+        <input placeholder="https://script.google.com/macros/s/…/exec" value={url} onChange={(e) => setUrl(e.target.value)} />
       </Field>
       <Status status={status} />
       <div className="hr-actions">
-        <button type="button" className="btn-accent" onClick={submit} disabled={status?.kind === "busy" || already}>
-          <Send size={14} strokeWidth={2} />
-          Invia proposta
+        <button type="button" className="btn-accent" onClick={save} disabled={status?.kind === "busy"}>
+          <Check size={14} strokeWidth={2.2} />
+          Verifica e collega
         </button>
       </div>
-    </div>
+    </section>
   );
 }
 
-function Decide({ p, profile }) {
-  const [note, setNote] = useState("");
-  const [busy, setBusy] = useState(false);
-
-  async function decide(status) {
-    setBusy(true);
-    try {
-      await updateDoc(doc(db, "promotions", p.id), {
-        status,
-        decidedBy: profile.discordId,
-        decidedNome: profile.nome,
-        decisionNote: note.trim().slice(0, 500),
-        decidedAt: serverTimestamp(),
-      });
-      const ok = status === "approved";
-      logAction(profile, "promozioni", `${ok ? "Approvata" : "Respinta"} la promozione di ${p.nome} a ${p.toRank}`, { detail: note.trim(), view: "promozioni" });
-      sendMail(
-        profile,
-        [p.by],
-        `Proposta di promozione ${ok ? "approvata" : "respinta"}: ${p.nome}`,
-        `La tua proposta di promuovere **${p.nome}** a **${p.toRank}** è stata **${ok ? "approvata" : "respinta"}**.${note.trim() ? `\n\n> ${note.trim()}` : ""}`
-      );
-      if (ok) {
-        sendMail(
-          profile,
-          [p.agentId],
-          `Promozione a ${p.toRank}`,
-          `Congratulazioni per la promozione a **${p.toRank}**!${note.trim() ? `\n\n> ${note.trim()}` : ""}\n\nIl nuovo grado comparirà in dashboard appena aggiornato sul foglio del personale.`
-        );
-        publish(profile, {
-          kind: "promozione",
-          title: `Congratulazioni a ${p.nome} per la promozione a ${p.toRank}`,
-          text: `Da ${p.fromRank} a ${p.toRank}.`,
-          view: "gerarchia",
-          hash: "gerarchia",
-        });
-      }
-    } catch {
-      setBusy(false);
-    }
-  }
-
+function TickBox({ checked, disabled, busy, label, onChange }) {
   return (
-    <div className="rec-review">
-      <input placeholder="Nota (facoltativa)" maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
-      <button type="button" className="btn-ghost is-danger" disabled={busy} onClick={() => decide("rejected")}>
-        <X size={14} strokeWidth={2.2} />
-        Respingi
-      </button>
-      <button type="button" className="btn-accent" disabled={busy} onClick={() => decide("approved")}>
-        <Check size={14} strokeWidth={2.2} />
-        Approva
-      </button>
-    </div>
+    <button
+      type="button"
+      role="checkbox"
+      aria-checked={checked}
+      aria-label={label}
+      title={label}
+      className={`tick${checked ? " is-on" : ""}${busy ? " is-busy" : ""}`}
+      disabled={disabled || busy}
+      onClick={() => onChange(!checked)}
+    >
+      {checked ? <Check size={13} strokeWidth={3} /> : null}
+    </button>
   );
 }
 
-function PromoCard({ p, profile, owner }) {
-  const st = PROMO_STATUS[p.status] || PROMO_STATUS.pending;
-  return (
-    <li className="rec-card">
-      <div className="rec-card-head">
-        <div>
-          <strong>
-            {p.nome} <small>{p.matricola}</small>
-          </strong>
-          <span className="promo-ranks">
-            {p.fromRank} <TrendingUp size={13} strokeWidth={2} /> <b>{p.toRank}</b>
-          </span>
-        </div>
-        <Badge tone={st.tone}>{st.label}</Badge>
-      </div>
-      <p className="rec-card-text">{p.reason}</p>
-      <div className="rec-card-meta">
-        <span>Proposta da {p.byNome}</span>
-        <span>{fmtTimestamp(p.createdAt)}</span>
-        {p.decidedNome ? (
-          <span>
-            {p.status === "approved" ? "Approvata" : "Respinta"} da {p.decidedNome}
-          </span>
-        ) : null}
-      </div>
-      {p.decisionNote ? <p className="rec-card-note">“{p.decisionNote}”</p> : null}
-      {p.status === "approved" ? <p className="hr-hint">Ricorda di aggiornare il grado sul foglio del personale.</p> : null}
-      {owner && p.status === "pending" ? <Decide p={p} profile={profile} /> : null}
-    </li>
-  );
-}
-
-export default function PromotionsView({ profile, roster }) {
+export default function PromotionsView({ profile }) {
   const manager = isManager(profile);
   const owner = profile.discordId === HR_OWNER_ID;
-  const [tab, setTab] = useState("pending");
-  const all = useCollection("promotions", [], [], { enabled: manager });
-  const pending = useMemo(() => (all || []).filter((p) => p.status === "pending"), [all]);
-  const history = useMemo(() => (all || []).filter((p) => p.status !== "pending"), [all]);
+  const board = useSheetBoard(profile, { enabled: manager });
+  const [q, setQ] = useState("");
+  const [stato, setStato] = useState("tutti");
+  const [onlyVaglio, setOnlyVaglio] = useState(false);
+  const [sort, setSort] = useState("foglio");
+  const [busy, setBusy] = useState({});
+  const [error, setError] = useState(null);
+  const [showConnect, setShowConnect] = useState(false);
+
+  const data = board.data;
+  const ticks = data?.ticks || ["Prima", "Seconda", "Terza", "Quarta"];
+  const maxDays = Math.max(1, ...(data?.rows || []).map((r) => r.giorni));
+
+  const rows = useMemo(() => {
+    const t = q.trim().toLowerCase();
+    let list = (data?.rows || [])
+      .filter((r) => stato === "tutti" || r.stato.toUpperCase() === stato)
+      .filter((r) => !onlyVaglio || r.vaglio || Object.values(r.ticks).some(Boolean))
+      .filter((r) => !t || `${r.nome} ${r.grado} ${r.matricola}`.toLowerCase().includes(t));
+    if (sort === "giorni") list = list.slice().sort((a, b) => b.giorni - a.giorni);
+    if (sort === "nome") list = list.slice().sort((a, b) => a.nome.localeCompare(b.nome));
+    if (sort === "grado") list = list.slice().sort((a, b) => (rankInfo(a.grado)?.pos ?? 99) - (rankInfo(b.grado)?.pos ?? 99));
+    return list;
+  }, [data, q, stato, onlyVaglio, sort]);
+
+  async function toggle(r, col, value) {
+    const key = `${r.row}-${col}`;
+    setBusy((b) => ({ ...b, [key]: true }));
+    setError(null);
+    const set = (v) =>
+      board.patch((d) => ({ ...d, rows: d.rows.map((x) => (x.row === r.row ? { ...x, ticks: { ...x.ticks, [col]: v } } : x)) }));
+    set(value);
+    const res = await callSheet(board.url, profile.accessToken, { action: "tick", row: r.row, nome: r.nome, col, value });
+    if (res.ok) {
+      logAction(profile, "promozioni", `${value ? "Spuntata" : "Tolta"} “${col}” per ${r.nome}`, { detail: r.grado, view: "promozioni" });
+    } else {
+      set(!value);
+      setError(SHEET_ERRORS[res.error] || `Il foglio ha risposto: ${res.error}`);
+      if (res.error === "row_moved") board.reload();
+    }
+    setBusy((b) => ({ ...b, [key]: false }));
+  }
+
+  async function toggleFunzione(value) {
+    setError(null);
+    board.patch((d) => ({ ...d, funzione: value }));
+    const res = await callSheet(board.url, profile.accessToken, { action: "funzione", value });
+    if (res.ok) logAction(profile, "promozioni", `Attiva Funzione: ${value ? "sì" : "no"}`, { view: "promozioni" });
+    else {
+      board.patch((d) => ({ ...d, funzione: !value }));
+      setError(SHEET_ERRORS[res.error] || `Il foglio ha risposto: ${res.error}`);
+    }
+  }
 
   if (!manager) {
     return (
       <div className="hr-denied">
         <Lock size={22} strokeWidth={1.8} />
         <h3>Accesso riservato</h3>
-        <p>Le proposte di promozione sono gestite dalla dirigenza.</p>
+        <p>Il vaglio delle promozioni è gestito dalla dirigenza.</p>
       </div>
     );
   }
 
-  const list = tab === "pending" ? pending : history;
+  if (board.configLoading) return <p className="tb-empty">Caricamento…</p>;
+
+  if (!board.configured) {
+    return owner ? (
+      <Connect profile={profile} />
+    ) : (
+      <EmptyState icon={Sheet} title="Foglio non ancora collegato" text="Il responsabile deve collegare il foglio PDS - Gestione Personale." />
+    );
+  }
+
+  const counts = (data?.rows || []).reduce(
+    (m, r) => {
+      m[r.stato.toUpperCase() === "OPERATIVO" ? "op" : "in"] += 1;
+      if (r.vaglio || Object.values(r.ticks).some(Boolean)) m.vaglio += 1;
+      return m;
+    },
+    { op: 0, in: 0, vaglio: 0 }
+  );
 
   return (
-    <div className="split">
-      <div className="split-side">
-        <ProposeForm profile={profile} roster={roster} pending={pending} />
-        <p className="hr-hint">
-          {owner
-            ? "Sei il responsabile: approvi o respingi le proposte. Chi viene promosso riceve un messaggio."
-            : "La decisione spetta al responsabile. Riceverai l'esito nella Posta Interna."}
-        </p>
+    <div className="section">
+      <div className="promo-bar">
+        <span className="promo-source">
+          <Sheet size={14} strokeWidth={1.9} />
+          Dal foglio <b>Vaglio Promozioni</b>
+          {data ? ` · aggiornato alle ${new Date(data.updatedAt).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" })}` : ""}
+        </span>
+        {data && data.funzione !== null ? (
+          <span className={`promo-funzione${data.funzione ? " is-on" : ""}`}>
+            <TickBox
+              checked={data.funzione}
+              disabled={!owner}
+              label="Attiva Funzione"
+              onChange={toggleFunzione}
+            />
+            Attiva Funzione
+          </span>
+        ) : null}
+        <button type="button" className="btn-ghost is-small" onClick={board.reload} disabled={board.loading}>
+          <RefreshCw size={13} strokeWidth={2} className={board.loading ? "spin" : undefined} />
+          Aggiorna
+        </button>
+        {owner ? (
+          <button type="button" className="btn-ghost is-small" onClick={() => setShowConnect((v) => !v)}>
+            <Link2 size={13} strokeWidth={2} />
+            Collegamento
+          </button>
+        ) : null}
+        <a className="btn-ghost is-small" href={SHEET_URL} target="_blank" rel="noreferrer">
+          <ExternalLink size={13} strokeWidth={2} />
+          Apri il foglio
+        </a>
       </div>
-      <div className="split-main">
-        <div className="tabs" role="tablist">
-          <button className={`tab${tab === "pending" ? " is-active" : ""}`} role="tab" aria-selected={tab === "pending"} onClick={() => setTab("pending")}>
-            <Inbox size={13} strokeWidth={2} />
-            In attesa {pending.length ? <span>{pending.length}</span> : null}
-          </button>
-          <button className={`tab${tab === "history" ? " is-active" : ""}`} role="tab" aria-selected={tab === "history"} onClick={() => setTab("history")}>
-            <History size={13} strokeWidth={2} />
-            Storico
-          </button>
+
+      {showConnect && owner ? <Connect profile={profile} current={board.url} /> : null}
+
+      <div className="stat-grid promo-kpi">
+        <div className="stat-tile">
+          <div className="stat-tile-value">{data ? data.rows.length : "…"}</div>
+          <div className="stat-tile-label">Agenti nel vaglio</div>
         </div>
-        <AnimatePresence mode="wait" initial={false}>
-          <motion.div key={tab} className="promo-list" {...stepSwap}>
-            {all === null ? (
-              <p className="tb-empty">Caricamento…</p>
-            ) : list.length === 0 ? (
-              <EmptyState icon={TrendingUp} title={tab === "pending" ? "Nessuna proposta in attesa" : "Storico vuoto"} />
-            ) : (
-              <ul className="rec-list">
-                {list.map((p) => (
-                  <PromoCard key={p.id} p={p} profile={profile} owner={owner} />
-                ))}
-              </ul>
-            )}
-          </motion.div>
-        </AnimatePresence>
+        <div className="stat-tile">
+          <div className="stat-tile-value is-online">{data ? counts.op : "…"}</div>
+          <div className="stat-tile-label">Operativi</div>
+        </div>
+        <div className="stat-tile">
+          <div className="stat-tile-value">{data ? counts.in : "…"}</div>
+          <div className="stat-tile-label">Inattivi</div>
+        </div>
+        <div className="stat-tile">
+          <div className="stat-tile-value">{data ? counts.vaglio : "…"}</div>
+          <div className="stat-tile-label">Con valutazioni in corso</div>
+        </div>
       </div>
+
+      <div className="audit-filters">
+        <label className="search-box">
+          <Search size={14} strokeWidth={1.9} />
+          <input type="search" placeholder="Cerca per nome, grado o matricola" value={q} onChange={(e) => setQ(e.target.value)} />
+        </label>
+        <select className="select-box" value={stato} onChange={(e) => setStato(e.target.value)} aria-label="Stato">
+          <option value="tutti">Tutti gli stati</option>
+          <option value="OPERATIVO">Operativi</option>
+          <option value="INATTIVO">Inattivi</option>
+        </select>
+        <select className="select-box" value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Ordina">
+          <option value="foglio">Ordine del foglio</option>
+          <option value="giorni">Più giorni dall&apos;ultima promozione</option>
+          <option value="grado">Grado</option>
+          <option value="nome">Nome</option>
+        </select>
+        <label className="check-row promo-only">
+          <input type="checkbox" checked={onlyVaglio} onChange={(e) => setOnlyVaglio(e.target.checked)} />
+          <span>Solo valutazioni in corso</span>
+        </label>
+      </div>
+
+      {board.error ? <p className="hr-status is-error">{SHEET_ERRORS[board.error] || `Il foglio ha risposto: ${board.error}`}</p> : null}
+      {error ? <p className="hr-status is-error">{error}</p> : null}
+
+      {!data ? (
+        board.loading || !board.error ? <p className="tb-empty">Lettura del foglio…</p> : null
+      ) : rows.length === 0 ? (
+        <EmptyState icon={TrendingUp} title="Nessun agente" text="Prova a cambiare i filtri." />
+      ) : (
+        <div className="promo-table-wrap">
+          <table className="promo-table">
+            <thead>
+              <tr>
+                <th>Agente</th>
+                <th>Ultima promozione</th>
+                <th>Stato</th>
+                <th>Giorni passati</th>
+                {ticks.map((t) => (
+                  <th key={t} className="is-tick">
+                    {t}
+                  </th>
+                ))}
+                <th>Promozioni al vaglio</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.row}>
+                  <td data-label="Agente">
+                    {r.discordId ? (
+                      <button type="button" className="promo-name" onClick={() => openView("fascicolo", r.discordId)}>
+                        {r.nome}
+                      </button>
+                    ) : (
+                      <span className="promo-name">{r.nome}</span>
+                    )}
+                    <RankLine qualifica={r.grado} />
+                  </td>
+                  <td data-label="Ultima promozione">{r.ultima || "—"}</td>
+                  <td data-label="Stato">
+                    <Badge tone={r.stato.toUpperCase() === "OPERATIVO" ? "ok" : "warn"}>{r.stato || "—"}</Badge>
+                  </td>
+                  <td data-label="Giorni passati">
+                    <span className="promo-days">
+                      <span className="promo-days-track">
+                        <i style={{ width: `${Math.max(3, (r.giorni / maxDays) * 100)}%` }} />
+                      </span>
+                      <b>{r.giorni}</b>
+                    </span>
+                  </td>
+                  {ticks.map((t) => (
+                    <td key={t} className="is-tick" data-label={t}>
+                      <TickBox
+                        checked={Boolean(r.ticks[t])}
+                        busy={busy[`${r.row}-${t}`]}
+                        label={`${t} · ${r.nome}`}
+                        onChange={(v) => toggle(r, t, v)}
+                      />
+                    </td>
+                  ))}
+                  <td data-label="Al vaglio" className="promo-vaglio">
+                    {r.vaglio || <span className="hr-hint">—</span>}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   );
 }

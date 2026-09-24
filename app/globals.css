@@ -5943,3 +5943,304 @@ img {
     align-self: flex-end;
   }
 }
+
+/* ---------------------------------------------------------------------
+   Promozioni (foglio Vaglio Promozioni)
+--------------------------------------------------------------------- */
+.promo-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.promo-source {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: auto;
+  font-size: 12.5px;
+  color: var(--ink-dim);
+}
+
+.promo-source svg {
+  color: #4cc38a;
+}
+
+.promo-source b {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.promo-funzione {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 10px 5px 6px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 12.5px;
+  color: var(--ink-dim);
+}
+
+.promo-funzione.is-on {
+  border-color: rgba(76, 195, 138, 0.45);
+  color: #7fdcae;
+}
+
+a.btn-ghost {
+  text-decoration: none;
+}
+
+.promo-kpi {
+  margin-bottom: 0;
+}
+
+.promo-only {
+  width: auto;
+}
+
+.tick {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1.5px solid rgba(238, 244, 250, 0.3);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--bg);
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+}
+
+.tick:hover:not(:disabled) {
+  border-color: var(--accent);
+  transform: scale(1.06);
+}
+
+.tick.is-on {
+  border-color: #4cc38a;
+  background: #4cc38a;
+}
+
+.tick:disabled {
+  cursor: default;
+}
+
+.tick.is-busy {
+  opacity: 0.5;
+  cursor: progress;
+}
+
+.promo-table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.promo-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.promo-table th {
+  position: sticky;
+  top: 0;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line);
+  background: var(--bg-side);
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-align: left;
+  text-transform: uppercase;
+  color: var(--ink-dim);
+  white-space: nowrap;
+}
+
+.promo-table td {
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: middle;
+}
+
+.promo-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.promo-table tbody tr:hover td {
+  background: rgba(238, 244, 250, 0.03);
+}
+
+.promo-table .is-tick {
+  width: 64px;
+  text-align: center;
+}
+
+.promo-name {
+  display: block;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+button.promo-name:hover {
+  color: var(--accent);
+}
+
+.promo-table .rank-line,
+.promo-table td > span:not(.promo-name):not(.promo-days) {
+  font-size: 12px;
+}
+
+.promo-days {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 130px;
+}
+
+.promo-days-track {
+  flex: 1;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(238, 244, 250, 0.08);
+}
+
+.promo-days-track i {
+  display: block;
+  height: 100%;
+  border-radius: 0 4px 4px 0;
+  background: var(--accent);
+}
+
+.promo-days b {
+  min-width: 28px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.promo-vaglio {
+  max-width: 260px;
+  color: var(--ink-dim);
+}
+
+.promo-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding-left: 18px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ink-dim);
+}
+
+.promo-steps b {
+  color: var(--ink);
+}
+
+.promo-steps a {
+  color: var(--accent);
+}
+
+.promo-steps code {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(238, 244, 250, 0.08);
+}
+
+.promo-copy {
+  display: inline-flex;
+  font-size: 13px;
+}
+
+.file-promo {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.file-promo dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  margin: 0;
+}
+
+.file-promo dt {
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-dim);
+}
+
+.file-promo dd {
+  margin: 2px 0 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.file-promo-ticks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.spin {
+  animation: spin 0.9s linear infinite;
+}
+
+@media (max-width: 760px) {
+  .promo-table thead {
+    display: none;
+  }
+
+  .promo-table,
+  .promo-table tbody,
+  .promo-table tr,
+  .promo-table td {
+    display: block;
+  }
+
+  .promo-table tr {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px 10px;
+    padding: 12px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .promo-table td {
+    padding: 0;
+    border: none;
+  }
+
+  .promo-table td:nth-child(-n + 4),
+  .promo-table td.promo-vaglio {
+    grid-column: 1 / -1;
+  }
+
+  .promo-table td.is-tick {
+    width: auto;
+    text-align: left;
+  }
+
+  .promo-table td.is-tick::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 4px;
+    font-size: 10px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--ink-dim);
+  }
+}

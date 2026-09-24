@@ -524,28 +524,15 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
-    // Promozioni: la dirigenza propone, decide il responsabile.
-    match /promotions/{id} {
+    // Promozioni: collegamento al foglio PDS - GESTIONE PERSONALE (URL
+    // dell'app web Apps Script). Lo imposta il responsabile.
+    match /promoConfig/main {
       allow read: if true;
-      allow create: if request.resource.data.keys().hasOnly(["agentId", "nome", "matricola", "fromRank", "toRank", "reason", "status", "by", "byNome", "createdAt"])
-        && inRoster(request.resource.data.agentId)
-        && isManager(request.resource.data.by)
-        && request.resource.data.by != request.resource.data.agentId
-        && request.resource.data.byNome is string
-        && textOk(request.resource.data.nome, 1, 80)
-        && request.resource.data.matricola is string
-        && textOk(request.resource.data.fromRank, 0, 60)
-        && textOk(request.resource.data.toRank, 1, 60)
-        && textOk(request.resource.data.reason, 1, 1000)
-        && request.resource.data.status == "pending"
-        && request.resource.data.createdAt == request.time;
-      allow update: if resource.data.status == "pending"
-        && onlyChanged(["status", "decidedBy", "decidedNome", "decisionNote", "decidedAt"])
-        && request.resource.data.status in ["approved", "rejected"]
-        && isHrOwner(request.resource.data.decidedBy)
-        && request.resource.data.decidedNome is string
-        && textOk(request.resource.data.decisionNote, 0, 500)
-        && request.resource.data.decidedAt == request.time;
+      allow create, update: if isHrOwner(request.resource.data.updatedBy)
+        && request.resource.data.keys().hasOnly(["webAppUrl", "updatedBy", "updatedAt"])
+        && request.resource.data.webAppUrl is string
+        && request.resource.data.webAppUrl.matches('^https://script[.]google[.]com/macros/s/[A-Za-z0-9_-]+/exec$')
+        && request.resource.data.updatedAt == request.time;
       allow delete: if false;
     }
 

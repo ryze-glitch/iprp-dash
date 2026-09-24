@@ -1,0 +1,292 @@
+/**
+ * Collegamento Dashboard IPRP  <->  foglio "PDS - GESTIONE PERSONALE".
+ *
+ * INSTALLAZIONE (una volta sola, da chi gestisce il foglio):
+ *  1. Nel foglio: Estensioni > Apps Script.
+ *  2. A sinistra, accanto a "File", premi "+" > Script e chiamalo "Dashboard".
+ *     NON cancellare il codice che c'è già: questo file si aggiunge.
+ *  3. Incolla tutto questo testo nel nuovo file e premi Salva.
+ *  4. In alto scegli la funzione "prova" e premi Esegui: Google chiede di
+ *     autorizzare lo script (Avanzate > Vai al progetto > Consenti).
+ *  5. Esegui il deployment > Nuovo deployment > (ingranaggio) App web:
+ *       Esegui come: Me    Chi ha accesso: Chiunque
+ *     Premi Esegui il deployment e copia l'URL che finisce con /exec.
+ *  6. Nella dashboard: Promozioni > Collegamento al foglio > incolla l'URL.
+ *
+ * SICUREZZA: ogni richiesta porta il token del login Discord di chi usa la
+ * dashboard. Lo script lo verifica con Discord, cerca quell'ID Discord nella
+ * scheda "Gestione Personale PDS" e risponde solo al personale: l'elenco completo e
+ * le spunte solo alla dirigenza (da Vice Questore Aggiunto in su) e al
+ * responsabile. Il foglio non va reso pubblico.
+ *
+ * Se aggiorni questo file: Esegui il deployment > Gestisci deployment >
+ * (matita) > Versione: Nuova versione > Esegui il deployment (l'URL resta).
+ */
+
+const SHEET_PERSONALE = "Gestione Personale PDS";
+const SHEET_VAGLIO = "Vaglio Promozioni";
+const SHEET_LOG = "Registro Dashboard";
+const OWNER_ID = "1387684968536477756";
+const HIGH_RANK = /questore|dirigente|prefetto|capo della polizia/i;
+const TICKS = ["Prima", "Seconda", "Terza", "Quarta"];
+
+function doGet() {
+  return out({ ok: true, service: "IPRP Dashboard" });
+}
+
+function doPost(e) {
+  let req;
+  try {
+    req = JSON.parse((e && e.postData && e.postData.contents) || "{}");
+  } catch (err) {
+    return out({ ok: false, error: "bad_request" });
+  }
+  try {
+    const user = whoAmI(req.token);
+    if (!user) return out({ ok: false, error: "unauthorized" });
+    if (req.action === "list") {
+      if (!user.manager) return out({ ok: false, error: "forbidden" });
+      return out(Object.assign({ ok: true, me: user }, board()));
+    }
+    if (req.action === "mine") {
+      const b = board();
+      return out({ ok: true, me: user, updatedAt: b.updatedAt, rows: b.rows.filter((r) => r.discordId === user.id) });
+    }
+    if (req.action === "tick") return out(tick(req, user));
+    if (req.action === "funzione") return out(toggleFunzione(req, user));
+    return out({ ok: false, error: "unknown_action" });
+  } catch (err) {
+    return out({ ok: false, error: String((err && err.message) || err) });
+  }
+}
+
+function out(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
+}
+
+const norm = (s) => String(s || "").replace(/\s+/g, " ").trim().toUpperCase();
+
+// --- chi sta chiedendo -------------------------------------------------
+
+function whoAmI(token) {
+  if (!token || typeof token !== "string" || token.length > 200) return null;
+  const cache = CacheService.getScriptCache();
+  const key = "tok_" + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, token));
+  let id = cache.get(key);
+  if (!id) {
+    const res = UrlFetchApp.fetch("https://discord.com/api/v10/users/@me", {
+      headers: { Authorization: "Bearer " + token },
+      muteHttpExceptions: true,
+    });
+    if (res.getResponseCode() !== 200) return null;
+    id = String(JSON.parse(res.getContentText()).id || "");
+    if (!id) return null;
+    cache.put(key, id, 600);
+  }
+  const p = personale().byId[id];
+  if (!p) return null;
+  const owner = id === OWNER_ID;
+  return { id: id, nome: p.nome, qualifica: p.qualifica, owner: owner, manager: owner || HIGH_RANK.test(p.qualifica) };
+}
+
+// --- scheda "Gestione Personale PDS" -----------------------------------
+
+let personaleCache = null;
+function personale() {
+  if (personaleCache) return personaleCache;
+  const sh = SpreadsheetApp.getActive().getSheetByName(SHEET_PERSONALE);
+  const values = sh.getDataRange().getDisplayValues();
+  let h = -1;
+  for (let i = 0; i < Math.min(values.length, 15); i++) {
+    if (values[i].some((c) => norm(c) === "ID DISCORD")) {
+      h = i;
+      break;
+    }
+  }
+  if (h < 0) throw new Error("Intestazione 'ID DISCORD' non trovata in " + SHEET_PERSONALE);
+  const head = values[h].map(norm);
+  const col = (name) => head.indexOf(name);
+  const c = {
+    nome: col("NOME E COGNOME"),
+    id: col("ID DISCORD"),
+    matricola: col("MATRICOLA"),
+    stato: col("STATO"),
+    assunzione: col("DATA DI ASSUNZIONE"),
+    qualifica: col("QUALIFICA"),
+    ultima: col("ULTIMA PROMOZIONE"),
+  };
+  const byId = {};
+  const byName = {};
+  for (let i = h + 1; i < values.length; i++) {
+    const r = values[i];
+    const id = String(r[c.id] || "").replace(/\D/g, "");
+    const nome = String(r[c.nome] || "").trim();
+    if (!id || !nome) continue;
+    const p = {
+      id: id,
+      nome: nome,
+      matricola: c.matricola >= 0 ? r[c.matricola] : "",
+      stato: c.stato >= 0 ? r[c.stato] : "",
+      assunzione: c.assunzione >= 0 ? r[c.assunzione] : "",
+      qualifica: c.qualifica >= 0 ? r[c.qualifica] : "",
+      ultima: c.ultima >= 0 ? r[c.ultima] : "",
+    };
+    byId[id] = p;
+    byName[norm(nome)] = p;
+  }
+  personaleCache = { byId: byId, byName: byName };
+  return personaleCache;
+}
+
+// --- scheda "Vaglio Promozioni" ----------------------------------------
+
+function vaglioSheet() {
+  const sh = SpreadsheetApp.getActive().getSheetByName(SHEET_VAGLIO);
+  if (!sh) throw new Error("Scheda '" + SHEET_VAGLIO + "' non trovata");
+  return sh;
+}
+
+function vaglioColumns(head) {
+  const h = head.map(norm);
+  const col = (name) => h.indexOf(norm(name));
+  const c = {
+    nome: col("Nome"),
+    grado: col("Grado"),
+    ultima: col("Ultima Promozione"),
+    stato: col("Stato"),
+    giorni: col("Giorni passati"),
+    vaglio: col("Promozioni al Vaglio"),
+    ticks: {},
+  };
+  TICKS.forEach((t) => (c.ticks[t] = col(t)));
+  return c;
+}
+
+function findFunzione(values) {
+  for (let r = 0; r < values.length; r++) {
+    for (let k = 0; k < values[r].length; k++) {
+      if (norm(values[r][k]).indexOf("ATTIVA FUNZ") === 0) return { row: r + 2, col: k + 1 };
+    }
+  }
+  return null;
+}
+
+function board() {
+  const sh = vaglioSheet();
+  const range = sh.getDataRange();
+  const shown = range.getDisplayValues();
+  const raw = range.getValues();
+  const c = vaglioColumns(shown[0]);
+  const people = personale();
+  const rows = [];
+  for (let i = 1; i < shown.length; i++) {
+    const nome = String(shown[i][c.nome] || "").trim();
+    if (!nome) continue;
+    const p = people.byName[norm(nome)];
+    const ticks = {};
+    TICKS.forEach((t) => (ticks[t] = c.ticks[t] >= 0 ? raw[i][c.ticks[t]] === true : false));
+    rows.push({
+      row: i + 1,
+      nome: nome,
+      discordId: p ? p.id : "",
+      matricola: p ? p.matricola : "",
+      grado: shown[i][c.grado] || "",
+      ultima: shown[i][c.ultima] || "",
+      stato: shown[i][c.stato] || "",
+      giorni: Number(String(shown[i][c.giorni] || "").replace(",", ".")) || 0,
+      ticks: ticks,
+      vaglio: c.vaglio >= 0 ? shown[i][c.vaglio] || "" : "",
+    });
+  }
+  const f = findFunzione(shown);
+  const funzione = f ? sh.getRange(f.row, f.col).getValue() === true : null;
+  return { rows: rows, funzione: funzione, ticks: TICKS, updatedAt: new Date().toISOString() };
+}
+
+// --- scritture -----------------------------------------------------------
+
+function tick(req, user) {
+  if (!user.manager) return { ok: false, error: "forbidden" };
+  if (TICKS.indexOf(req.col) < 0) return { ok: false, error: "bad_column" };
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const sh = vaglioSheet();
+    const head = sh.getRange(1, 1, 1, sh.getLastColumn()).getDisplayValues()[0];
+    const c = vaglioColumns(head);
+    const row = Number(req.row);
+    if (!(row >= 2 && row <= sh.getLastRow())) return { ok: false, error: "bad_row" };
+    // la riga deve essere ancora quella dell'agente (il foglio può essere riordinato)
+    const nome = String(sh.getRange(row, c.nome + 1).getDisplayValue()).trim();
+    if (norm(nome) !== norm(req.nome)) return { ok: false, error: "row_moved" };
+    const cell = sh.getRange(row, c.ticks[req.col] + 1);
+    const oldValue = cell.getValue();
+    const value = req.value === true;
+    cell.setValue(value);
+    fireEditHandlers(cell, value, oldValue);
+    logRow(user, "Spunta " + req.col + (value ? " attivata" : " tolta"), nome);
+    return { ok: true };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function toggleFunzione(req, user) {
+  if (!user.owner) return { ok: false, error: "forbidden" };
+  const sh = vaglioSheet();
+  const f = findFunzione(sh.getDataRange().getDisplayValues());
+  if (!f) return { ok: false, error: "not_found" };
+  const cell = sh.getRange(f.row, f.col);
+  const oldValue = cell.getValue();
+  cell.setValue(req.value === true);
+  fireEditHandlers(cell, req.value === true, oldValue);
+  logRow(user, "Attiva Funzione: " + (req.value === true ? "sì" : "no"), "");
+  return { ok: true };
+}
+
+// Le modifiche fatte da uno script non fanno scattare onEdit: le funzioni
+// già presenti nel foglio (onEdit e trigger "Alla modifica") vengono
+// chiamate qui come se la casella fosse stata spuntata a mano.
+function fireEditHandlers(range, value, oldValue) {
+  const e = {
+    source: SpreadsheetApp.getActive(),
+    range: range,
+    value: value ? "TRUE" : "FALSE",
+    oldValue: oldValue === true ? "TRUE" : oldValue === false ? "FALSE" : oldValue,
+    authMode: ScriptApp.AuthMode.FULL,
+    user: Session.getEffectiveUser(),
+  };
+  const names = {};
+  if (typeof onEdit === "function") names.onEdit = true;
+  ScriptApp.getProjectTriggers().forEach((t) => {
+    if (t.getEventType() === ScriptApp.EventType.ON_EDIT) names[t.getHandlerFunction()] = true;
+  });
+  Object.keys(names).forEach((name) => {
+    try {
+      const fn = globalThis[name];
+      if (typeof fn === "function") fn(e);
+    } catch (err) {
+      console.error("Errore in " + name + ": " + err);
+    }
+  });
+}
+
+function logRow(user, azione, agente) {
+  const ss = SpreadsheetApp.getActive();
+  let sh = ss.getSheetByName(SHEET_LOG);
+  if (!sh) {
+    sh = ss.insertSheet(SHEET_LOG);
+    sh.appendRow(["Data", "Chi", "Azione", "Agente"]);
+    sh.hideSheet();
+  }
+  sh.appendRow([new Date(), user.nome, azione, agente]);
+}
+
+// Da eseguire una volta dall'editor per autorizzare lo script.
+function prova() {
+  const b = board();
+  console.log("Righe nel Vaglio Promozioni: " + b.rows.length);
+  console.log("Personale letto: " + Object.keys(personale().byId).length);
+  console.log("Attiva Funzione: " + b.funzione);
+  UrlFetchApp.fetch("https://discord.com/api/v10/gateway", { muteHttpExceptions: true });
+}

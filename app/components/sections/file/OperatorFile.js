@@ -20,6 +20,7 @@ import { sendMail } from "../mail/useMail";
 import { esc, printHtml } from "@/lib/print";
 import { REPORT_STATUS, reportCode } from "../reports/ReportsView";
 import { LEAVE_STATUS } from "../leave/LeaveView";
+import { SHEET_ERRORS, useSheetBoard } from "../promotions/useSheet";
 
 export const NOTE_KINDS = {
   Encomio: { tone: "ok", Icon: Medal },
@@ -104,8 +105,9 @@ export default function OperatorFile({ profile, roster, param }) {
   const leave = useCollection("leaveRequests", [where("by", "==", id)], [id]);
   const notes = useCollection("personnelNotes", [where("agentId", "==", id)], [id]);
   const equipment = useCollection("hrEquipment", [where("destinatario.discordId", "==", id)], [id]);
-  const career = useCollection("promotions", [where("agentId", "==", id)], [id], { sort: "decidedAt" });
-  const promotions = (career || []).filter((p) => p.status === "approved");
+  // Vaglio promozioni dal foglio: la dirigenza vede tutti, l'agente sé stesso.
+  const sheet = useSheetBoard(profile, { action: manager ? "list" : "mine" });
+  const promo = (sheet.data?.rows || []).find((r) => r.discordId === id) || null;
 
   const doneShifts = (shifts || []).filter((s) => !s.cancelled && s.date < today).length;
   const approvedReports = (reports || []).filter((r) => r.status === "approved").length;
@@ -142,10 +144,13 @@ export default function OperatorFile({ profile, roster, param }) {
         ["Motivazione", (n) => n.text],
         ["Da", (n) => `${n.byNome}, ${fmtTimestamp(n.createdAt)}`],
       ])}
-      <h2>Carriera</h2>${rows(promotions, [
-        ["Promozione", (p) => `${p.fromRank} → ${p.toRank}`],
-        ["Data", (p) => fmtTimestamp(p.decidedAt)],
-      ])}
+      <h2>Promozioni</h2>${
+        promo
+          ? `<p>Ultima promozione: <b>${esc(promo.ultima || "—")}</b> · giorni passati: <b>${esc(promo.giorni)}</b> · stato: ${esc(promo.stato)}</p><p class="meta">${Object.entries(promo.ticks)
+              .map(([k, v]) => `${esc(k)}: ${v ? "sì" : "no"}`)
+              .join(" · ")}</p>${promo.vaglio ? `<p><i>${esc(promo.vaglio)}</i></p>` : ""}`
+          : `<p class="meta">Nessun dato dal foglio.</p>`
+      }
       <h2>Certificazioni</h2>${rows(certs || [], [
         ["Corso", (c) => c.title],
         ["Categoria", (c) => c.category],
@@ -262,22 +267,41 @@ export default function OperatorFile({ profile, roster, param }) {
           )}
         </Card>
 
-        <Card Icon={TrendingUp} title="Carriera" count={promotions.length}>
-          {promotions.length ? (
-            <ul className="file-list">
-              {promotions.map((p) => (
-                <li key={p.id}>
-                  <strong>
-                    {p.fromRank} → {p.toRank}
-                  </strong>
-                  <small>
-                    {fmtTimestamp(p.decidedAt)} · proposta da {p.byNome}
-                  </small>
-                </li>
-              ))}
-            </ul>
+        <Card Icon={TrendingUp} title="Promozioni">
+          {!sheet.configured ? (
+            <p className="hr-hint">Foglio del personale non ancora collegato.</p>
+          ) : promo ? (
+            <div className="file-promo">
+              <dl>
+                <div>
+                  <dt>Ultima promozione</dt>
+                  <dd>{promo.ultima || "—"}</dd>
+                </div>
+                <div>
+                  <dt>Giorni passati</dt>
+                  <dd>{promo.giorni}</dd>
+                </div>
+                <div>
+                  <dt>Stato</dt>
+                  <dd>{promo.stato || "—"}</dd>
+                </div>
+              </dl>
+              <div className="file-promo-ticks">
+                {Object.entries(promo.ticks).map(([k, v]) => (
+                  <Badge key={k} tone={v ? "ok" : "muted"}>
+                    {v ? "✓ " : ""}
+                    {k}
+                  </Badge>
+                ))}
+              </div>
+              {promo.vaglio ? <p className="rec-card-note">{promo.vaglio}</p> : null}
+            </div>
+          ) : sheet.error ? (
+            <p className="hr-hint">{SHEET_ERRORS[sheet.error] || "Foglio non raggiungibile."}</p>
+          ) : sheet.data ? (
+            <p className="hr-hint">Non presente nel Vaglio Promozioni.</p>
           ) : (
-            <p className="hr-hint">Nessuna promozione registrata in dashboard.</p>
+            <p className="hr-hint">Lettura del foglio…</p>
           )}
         </Card>
 
