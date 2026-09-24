@@ -4,7 +4,25 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { dropdown, toastSlide } from "@/lib/motion";
-import { Bell, BellOff, Camera, ChevronDown, Clock, LogIn, LogOut, Mail, RefreshCw } from "lucide-react";
+import {
+  Award,
+  Bell,
+  BellOff,
+  BookOpenCheck,
+  Camera,
+  CalendarDays,
+  ChevronDown,
+  ClipboardList,
+  Clock,
+  FileText,
+  Gavel,
+  GraduationCap,
+  LogOut,
+  Mail,
+  Megaphone,
+  RefreshCw,
+  TrendingUp,
+} from "lucide-react";
 import { canManagePhotos, rankLabel } from "@/lib/ranks";
 import { DiscordIcon } from "./icons";
 import SessionTimer from "./SessionTimer";
@@ -13,6 +31,8 @@ import { useAgentPhoto } from "./useLiveDoc";
 import { RankLine } from "./Rank";
 import { openView, useView } from "./useView";
 import { useUnreadMail } from "./sections/mail/useMail";
+import { useNotifications } from "./notify/useNotifications";
+import DutyButton from "./duty/DutyButton";
 import { tsMillis } from "@/lib/dates";
 
 function useDropdown() {
@@ -43,77 +63,86 @@ function timeAgo(at, now) {
   if (s < 45) return "ora";
   const m = Math.round(s / 60);
   if (m < 60) return `${m} min fa`;
-  return `${Math.round(m / 60)} h fa`;
+  const h = Math.round(m / 60);
+  if (h < 24) return `${h} h fa`;
+  const d = Math.round(h / 24);
+  return d === 1 ? "ieri" : `${d} giorni fa`;
 }
 
+const KIND_ICON = {
+  mail: Mail,
+  turno: CalendarDays,
+  corso: GraduationCap,
+  udienza: Gavel,
+  regolamento: BookOpenCheck,
+  circolare: Megaphone,
+  promozione: Award,
+  permesso: ClipboardList,
+  rapporto: FileText,
+  proposta: TrendingUp,
+};
+
 function EventLine({ event }) {
-  if (event.type === "mail") {
-    return (
-      <>
-        <span className="tb-event-icon is-mail" aria-hidden="true">
-          <Mail size={13} strokeWidth={2} />
-        </span>
-        <span className="tb-event-text">
-          <strong>{event.nome}</strong> ti ha scritto
-          <small>{event.subject}</small>
-        </span>
-      </>
-    );
-  }
-  const join = event.type === "join";
+  const Icon = KIND_ICON[event.kind] || Bell;
   return (
     <>
-      <span className={`tb-event-icon ${join ? "is-join" : "is-leave"}`} aria-hidden="true">
-        {join ? <LogIn size={13} strokeWidth={2} /> : <LogOut size={13} strokeWidth={2} />}
+      <span className={`tb-event-icon is-${event.kind}`} aria-hidden="true">
+        <Icon size={13} strokeWidth={2} />
       </span>
       <span className="tb-event-text">
-        <strong>{event.nome}</strong> {join ? "è entrato nella dashboard" : "è uscito dalla dashboard"}
-        <small>{rankLabel(event.qualifica)}</small>
+        <strong>{event.title}</strong>
+        {event.text ? <small>{event.text}</small> : null}
       </span>
     </>
   );
 }
 
-const TOAST_MS = 4500;
-
-// Messaggi arrivati durante la sessione (non quelli già in casella al
-// login). Il primo snapshot può arrivare tardi, insieme al messaggio nuovo:
-// per questo si confronta anche l'orario di invio con l'apertura della pagina.
-function useMailEvents(unread) {
-  const known = useRef(null);
-  const mountedAt = useRef(Date.now());
-  const [events, setEvents] = useState([]);
-
-  useEffect(() => {
-    if (!unread) return;
-    if (!known.current) {
-      known.current = new Set(unread.filter((m) => tsMillis(m.createdAt) < mountedAt.current).map((m) => m.id));
-    }
-    const fresh = unread.filter((m) => !known.current.has(m.id));
-    if (!fresh.length) return;
-    fresh.forEach((m) => known.current.add(m.id));
-    setEvents((ev) => [
-      ...fresh.map((m) => ({ id: `mail-${m.id}`, type: "mail", nome: m.fromNome, subject: m.subject, at: Date.now() })),
-      ...ev,
-    ]);
-  }, [unread]);
-
-  return events;
+// Posta non letta + avvisi, in un unico formato per campanella e toast.
+function toEvents(unreadMail, notifications) {
+  const mails = (unreadMail || []).map((m) => ({
+    id: `mail-${m.id}`,
+    kind: m.broadcast ? "circolare" : "mail",
+    title: `${m.fromNome} ti ha scritto`,
+    text: m.subject,
+    at: tsMillis(m.createdAt) || Date.now(),
+    view: "posta",
+    param: m.id,
+    unread: true,
+  }));
+  const notes = (notifications || []).map((n) => ({
+    id: `n-${n.id}`,
+    kind: n.kind,
+    title: n.title,
+    text: n.text,
+    at: tsMillis(n.createdAt) || Date.now(),
+    view: n.view,
+    param: n.param,
+  }));
+  return [...mails, ...notes].sort((x, y) => y.at - x.at);
 }
 
-function useToasts(events) {
+const TOAST_MS = 5000;
+
+// Toast solo per ciò che arriva durante la sessione: il primo elenco
+// (anche se arriva in ritardo) è la base, poi conta l'orario di apertura.
+function useToasts(events, ready) {
   const [toasts, setToasts] = useState([]);
-  const shownRef = useRef(new Set());
+  const known = useRef(null);
+  const mountedAt = useRef(Date.now());
 
   useEffect(() => {
-    const fresh = events.filter((e) => !shownRef.current.has(e.id));
+    if (!ready) return;
+    if (!known.current) {
+      known.current = new Set(events.filter((e) => e.at < mountedAt.current).map((e) => e.id));
+    }
+    const fresh = events.filter((e) => !known.current.has(e.id));
     if (!fresh.length) return;
-    fresh.forEach((e) => shownRef.current.add(e.id));
+    fresh.forEach((e) => known.current.add(e.id));
     setToasts((t) => [...fresh.slice(0, 3), ...t].slice(0, 4));
     for (const e of fresh) {
       setTimeout(() => setToasts((t) => t.filter((x) => x.id !== e.id)), TOAST_MS);
     }
-  }, [events]);
+  }, [events, ready]);
 
   return toasts;
 }
@@ -132,7 +161,7 @@ export default function TopbarActions({
   profile,
   onlineCount,
   onlinePeople,
-  events,
+  dutyEntry,
   onSync,
   syncing,
   onLogout,
@@ -143,18 +172,19 @@ export default function TopbarActions({
   const photo = useAgentPhoto(profile.discordId);
   const avatar = photo || profile.avatar;
   const canEdit = canManagePhotos(profile.qualifica);
-  const [seenAt, setSeenAt] = useState(() => Date.now());
-  const unread = events.filter((e) => e.at > seenAt).length;
   const view = useView();
   const { inbox, unread: unreadMail } = useUnreadMail(profile.discordId);
-  const mailEvents = useMailEvents(inbox ? unreadMail : null);
-  const toastEvents = useMemo(() => [...mailEvents, ...events], [mailEvents, events]);
-  const toasts = useToasts(toastEvents);
+  const { items: notifications, seenAt, markSeen } = useNotifications(profile);
+  const events = useMemo(() => toEvents(inbox ? unreadMail : [], notifications), [inbox, unreadMail, notifications]);
+  const ready = inbox !== null && notifications !== null && seenAt !== null;
+  const toasts = useToasts(events, ready);
+  const unread = ready ? events.filter((e) => e.unread || e.at > seenAt).length : 0;
   const now = Date.now();
 
-  useEffect(() => {
-    if (notif.open) setSeenAt(Date.now());
-  }, [events, notif.open]);
+  function go(e) {
+    notif.setOpen(false);
+    if (e.view) openView(e.view, e.param || undefined);
+  }
 
   return (
     <div className="tb-bar">
@@ -209,7 +239,7 @@ export default function TopbarActions({
           aria-expanded={notif.open}
           onClick={() => {
             notif.setOpen((o) => !o);
-            setSeenAt(Date.now());
+            markSeen();
           }}
         >
           <Bell size={15} strokeWidth={1.9} className={unread ? "tb-bell-ring" : undefined} />
@@ -222,13 +252,15 @@ export default function TopbarActions({
         <AnimatePresence>
         {notif.open ? (
           <motion.div className="tb-pop tb-pop-right tb-notif-pop" {...dropdown}>
-            <p className="tb-pop-title">Notifiche · questa sessione</p>
+            <p className="tb-pop-title">Notifiche · ultimi 30 giorni</p>
             {events.length ? (
               <ul className="tb-event-list">
-                {events.map((e) => (
+                {events.slice(0, 40).map((e) => (
                   <li key={e.id}>
-                    <EventLine event={e} />
-                    <time>{timeAgo(e.at, now)}</time>
+                    <button type="button" className={e.unread || e.at > seenAt ? "is-new" : undefined} onClick={() => go(e)}>
+                      <EventLine event={e} />
+                      <time>{timeAgo(e.at, now)}</time>
+                    </button>
                   </li>
                 ))}
               </ul>
@@ -242,6 +274,8 @@ export default function TopbarActions({
         ) : null}
         </AnimatePresence>
       </div>
+
+      <DutyButton profile={profile} entry={dutyEntry} compact />
 
       <button
         className={`tb-btn${syncing ? " is-syncing" : ""}`}
@@ -339,10 +373,10 @@ export default function TopbarActions({
           <AnimatePresence initial={false}>
             {toasts.map((t) => (
               <motion.div
-                className={`toast${t.type === "mail" ? " is-clickable" : ""}`}
+                className={`toast${t.view ? " is-clickable" : ""}`}
                 key={t.id}
                 layout
-                onClick={t.type === "mail" ? () => openView("posta") : undefined}
+                onClick={t.view ? () => openView(t.view, t.param || undefined) : undefined}
                 {...toastSlide}
               >
                 <EventLine event={t} />

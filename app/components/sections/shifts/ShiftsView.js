@@ -7,6 +7,7 @@ import { CalendarCheck, CalendarDays, ChevronLeft, ChevronRight, Clock, Pencil, 
 import { db } from "@/lib/firebaseClient";
 import { addDays, dayLabel, fmtDay, isoDay, weekStart } from "@/lib/dates";
 import { isManager } from "@/lib/perm";
+import { publish } from "@/lib/notify";
 import { fade } from "@/lib/motion";
 import { Badge, Dialog, EmptyState, Field, Status } from "../../ui/Kit";
 import { useCollection } from "../../ui/useCollection";
@@ -55,6 +56,13 @@ function ShiftForm({ profile, shift, defaultDate, onClose }) {
           createdBy: profile.discordId,
           createdNome: profile.nome,
           createdAt: serverTimestamp(),
+        });
+        publish(profile, {
+          kind: "turno",
+          title: `Nuovo turno: ${type} ${fmtDay(date, { weekday: true })}, ${start}–${end}`,
+          text: `${data.title ? `${data.title} · ` : ""}${n} posti disponibili. Prenota dalla dashboard.`,
+          view: "turni",
+          hash: "turni-di-servizio",
         });
       }
       onClose();

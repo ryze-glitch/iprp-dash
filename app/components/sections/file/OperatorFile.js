@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import { addDoc, collection, doc, serverTimestamp, updateDoc, where } from "firebase/firestore";
-import { Award, CalendarDays, ClipboardList, FileText, Gavel, Medal, Package, ShieldAlert, StickyNote, Undo2 } from "lucide-react";
+import { Award, CalendarDays, Power, ClipboardList, FileText, Gavel, Medal, Package, ShieldAlert, StickyNote, Undo2 } from "lucide-react";
 import { db } from "@/lib/firebaseClient";
-import { daysBetween, fmtDay, fmtTimestamp, isoDay } from "@/lib/dates";
+import { daysBetween, fmtDay, fmtTimestamp, isoDay, tsMillis } from "@/lib/dates";
 import { euro } from "@/lib/hr";
 import { initials } from "@/lib/initials";
 import { isManager } from "@/lib/perm";
@@ -16,6 +16,7 @@ import { useAgentPhoto } from "../../useLiveDoc";
 import { RankLine } from "../../Rank";
 import { openView } from "../../useView";
 import { sendMail } from "../mail/useMail";
+import { fmtHours, sessionMs, totals, useOnDuty, useSessionsOf } from "../../duty/useDuty";
 import { REPORT_STATUS, reportCode } from "../reports/ReportsView";
 import { LEAVE_STATUS } from "../leave/LeaveView";
 
@@ -85,6 +86,7 @@ function Card({ Icon, title, count, children }) {
 }
 
 export default function OperatorFile({ profile, roster, param }) {
+  const onDuty = useOnDuty();
   const me = profile.discordId;
   const manager = isManager(profile);
   const id = manager && param ? param : me;
@@ -101,6 +103,9 @@ export default function OperatorFile({ profile, roster, param }) {
   const leave = useCollection("leaveRequests", [where("by", "==", id)], [id]);
   const notes = useCollection("personnelNotes", [where("agentId", "==", id)], [id]);
   const equipment = useCollection("hrEquipment", [where("destinatario.discordId", "==", id)], [id]);
+  const sessions = useSessionsOf(id);
+  const live = (onDuty || []).find((d) => d.id === id);
+  const hours = totals(sessions, live ? tsMillis(live.since) : 0);
 
   const doneShifts = (shifts || []).filter((s) => !s.cancelled && s.date < today).length;
   const approvedReports = (reports || []).filter((r) => r.status === "approved").length;
@@ -156,6 +161,8 @@ export default function OperatorFile({ profile, roster, param }) {
 
       <div className="stat-grid file-stats">
         {[
+          [fmtHours(hours.week), "Ore di servizio (settimana)"],
+          [fmtHours(hours.month), "Ore di servizio (mese)"],
           [doneShifts, "Turni svolti"],
           [`${approvedReports}/${(reports || []).length}`, "Rapporti approvati"],
           [(hearings || []).length, "Convocazioni in udienza"],
@@ -309,6 +316,28 @@ export default function OperatorFile({ profile, roster, param }) {
             </ul>
           ) : (
             <p className="hr-hint">Nessuna consegna registrata.</p>
+          )}
+        </Card>
+
+        <Card Icon={Power} title="Servizio" count={hours.count}>
+          <p className="file-duty">
+            {live ? <Badge tone="ok">In servizio ora</Badge> : <Badge tone="muted">Fuori servizio</Badge>}
+            <span>Totale: {fmtHours(hours.all)}</span>
+          </p>
+          {sessions && sessions.length ? (
+            <ul className="file-list">
+              {sessions.slice(0, 6).map((s) => (
+                <li key={s.id}>
+                  <div className="file-list-head">
+                    <strong>{fmtTimestamp(s.start)}</strong>
+                    <small>{fmtHours(sessionMs(s))}</small>
+                  </div>
+                  {s.endedBy && s.endedBy !== s.agentId ? <small>Chiuso dalla dirigenza</small> : null}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="hr-hint">Nessuna sessione di servizio registrata.</p>
           )}
         </Card>
 

@@ -22,7 +22,7 @@ function quote(m) {
 
 const prefixed = (p, s) => (s.toLowerCase().startsWith(`${p.toLowerCase()} `) ? s : `${p} ${s}`);
 
-export default function MailView({ profile, roster }) {
+export default function MailView({ profile, roster, param }) {
   const me = profile.discordId;
   const manager = isManager(profile);
   const inbox = useInbox(me);
@@ -57,6 +57,16 @@ export default function MailView({ profile, roster }) {
       updateDoc(doc(db, "mail", current.id), { readBy: arrayUnion(me) }).catch(() => {});
     }
   }, [current, box, me]);
+
+  // #posta-interna/<id> apre un messaggio, #posta-interna/to:<id> ne scrive uno
+  useEffect(() => {
+    if (!param) return;
+    if (param.startsWith("to:")) setDraft({ to: [param.slice(3)] });
+    else {
+      setBox("in");
+      setOpenId(param);
+    }
+  }, [param]);
 
   useEffect(() => {
     if (!flash) return undefined;

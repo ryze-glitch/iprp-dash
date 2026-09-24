@@ -7,6 +7,7 @@ import { Award, BookOpen, CalendarDays, Clock, GraduationCap, Library, Lock, Map
 import { db } from "@/lib/firebaseClient";
 import { fmtDay, isoDay } from "@/lib/dates";
 import { isManager } from "@/lib/perm";
+import { publish } from "@/lib/notify";
 import { stepSwap } from "@/lib/motion";
 import { AgentSearch } from "../../ui/AgentSearch";
 import { Badge, Dialog, EmptyState, Field, Status } from "../../ui/Kit";
@@ -64,6 +65,13 @@ function CourseForm({ profile, roster, course, onClose }) {
           status: "open",
           createdBy: profile.discordId,
           createdAt: serverTimestamp(),
+        });
+        publish(profile, {
+          kind: "corso",
+          title: `Nuovo corso: ${data.title}`,
+          text: `${data.category} · ${fmtDay(data.date, { weekday: true })} alle ${data.time} · ${data.place}. ${seats} posti, iscrizioni aperte.`,
+          view: "formazione",
+          hash: "formazione",
         });
       }
       onClose();

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { addDoc, collection, serverTimestamp } from "firebase/firestore";
 import { Megaphone, Send } from "lucide-react";
 import { db } from "@/lib/firebaseClient";
+import { publish } from "@/lib/notify";
 import { AgentMultiPicker } from "../../ui/AgentSearch";
 import { Dialog, Field, Status } from "../../ui/Kit";
 import RichText from "../../ui/RichText";
@@ -38,6 +39,15 @@ export default function Compose({ profile, roster, draft, manager, onClose, onSe
         deletedBy: [],
         createdAt: serverTimestamp(),
       });
+      if (broadcast) {
+        publish(profile, {
+          kind: "circolare",
+          to: [],
+          title: `Circolare: ${subject.trim()}`,
+          text: `${body.trim()}\n\n— ${profile.nome}`,
+          hash: "posta-interna",
+        });
+      }
       onSent(broadcast ? "Circolare inviata a tutto il personale." : "Messaggio inviato.");
     } catch {
       setStatus({ kind: "error", text: "Invio non riuscito. Riprova tra poco." });

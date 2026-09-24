@@ -13,7 +13,6 @@ import { db, firebaseConfig } from "@/lib/firebaseClient";
 const HEARTBEAT_MS = 20000;
 const ONLINE_WINDOW_MS = 45000;
 const TICK_MS = 5000;
-const MAX_EVENTS = 30;
 
 // The SDK write started in "pagehide" dies with the tab; a keepalive request
 // is allowed to outlive the page, so others see us leave immediately.
@@ -43,9 +42,7 @@ function sendOffline(discordId, nome, qualifica) {
 
 export function usePresence(profile) {
   const [people, setPeople] = useState([]);
-  const [events, setEvents] = useState([]);
   const docsRef = useRef(new Map());
-  const knownRef = useRef(null);
   const { discordId, nome, qualifica } = profile;
 
   useEffect(() => {
@@ -68,24 +65,6 @@ export function usePresence(profile) {
       list.push({ id: discordId, nome, qualifica, self: true });
       list.sort((a, b) => a.nome.localeCompare(b.nome));
 
-      const known = knownRef.current;
-      if (known) {
-        const ids = new Set(list.map((p) => p.id));
-        const fresh = [];
-        for (const p of list) {
-          if (!known.has(p.id)) fresh.push({ type: "join", nome: p.nome, qualifica: p.qualifica });
-        }
-        for (const [id, p] of known) {
-          if (!ids.has(id)) fresh.push({ type: "leave", nome: p.nome, qualifica: p.qualifica });
-        }
-        if (fresh.length) {
-          const at = Date.now();
-          setEvents((prev) =>
-            [...fresh.map((e, i) => ({ ...e, id: `${at}-${i}`, at })), ...prev].slice(0, MAX_EVENTS)
-          );
-        }
-      }
-      knownRef.current = new Map(list.map((p) => [p.id, p]));
       setPeople(list);
     };
 
@@ -93,24 +72,12 @@ export function usePresence(profile) {
     const beat = setInterval(() => write(true), HEARTBEAT_MS);
     const tick = setInterval(recompute, TICK_MS);
 
-    // The first callbacks come from the local cache (often just our own
-    // pending write); only the first server-confirmed snapshot is the
-    // baseline, otherwise everyone already online looks like a new arrival.
-    let baselined = false;
-    const unsub = onSnapshot(
-      collection(db, "presence"),
-      { includeMetadataChanges: true },
-      (snap) => {
-        const map = new Map();
-        snap.forEach((d) => map.set(d.id, d.data()));
-        docsRef.current = map;
-        if (!baselined) {
-          knownRef.current = null;
-          if (!snap.metadata.fromCache) baselined = true;
-        }
-        recompute();
-      }
-    );
+    const unsub = onSnapshot(collection(db, "presence"), (snap) => {
+      const map = new Map();
+      snap.forEach((d) => map.set(d.id, d.data()));
+      docsRef.current = map;
+      recompute();
+    });
 
     const onHide = () => sendOffline(discordId, nome, qualifica);
     const onShow = (e) => {
@@ -129,5 +96,5 @@ export function usePresence(profile) {
     };
   }, [discordId, nome, qualifica]);
 
-  return { count: people.length || 1, people, events };
+  return { count: people.length || 1, people };
 }

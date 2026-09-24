@@ -1,12 +1,13 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { addDoc, collection, doc, serverTimestamp, updateDoc, where } from "firebase/firestore";
 import { BookOpenCheck, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { db } from "@/lib/firebaseClient";
 import { fmtTimestamp } from "@/lib/dates";
 import { isManager } from "@/lib/perm";
+import { publish } from "@/lib/notify";
 import { fade } from "@/lib/motion";
 import { Dialog, EmptyState, Field, Status } from "../../ui/Kit";
 import Markdown from "../../ui/Markdown";
@@ -41,6 +42,14 @@ function ArticleForm({ profile, article, chapters, nextNum, onClose }) {
     try {
       if (editing) await updateDoc(doc(db, "regolamento", article.id), data);
       else await addDoc(collection(db, "regolamento"), data);
+      publish(profile, {
+        kind: "regolamento",
+        title: `${editing ? "Modificato" : "Nuovo"} l'art. ${n} del regolamento: ${data.title}`,
+        text: data.chapter,
+        view: "regolamento",
+        param: String(n),
+        hash: `regolamento/${n}`,
+      });
       onClose(n);
     } catch {
       setStatus({ kind: "error", text: "Salvataggio non riuscito." });
@@ -81,7 +90,7 @@ function ArticleForm({ profile, article, chapters, nextNum, onClose }) {
   );
 }
 
-export default function RulesView({ profile }) {
+export default function RulesView({ profile, param }) {
   const manager = isManager(profile);
   const all = useCollection("regolamento", [where("deleted", "==", false)], [], { sort: null });
   const [q, setQ] = useState("");
@@ -102,6 +111,12 @@ export default function RulesView({ profile }) {
   const nextNum = articles.length ? articles[articles.length - 1].num + 1 : 1;
 
   const jump = (n) => document.getElementById(`art-${n}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+
+  // #regolamento/<n> porta all'articolo
+  const ready = all !== null;
+  useEffect(() => {
+    if (ready && param) setTimeout(() => jump(param), 250);
+  }, [ready, param]);
 
   async function remove(a) {
     setConfirmId(null);

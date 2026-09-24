@@ -1,12 +1,13 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { addDoc, collection, doc, serverTimestamp, updateDoc, where } from "firebase/firestore";
 import { Check, FilePen, FileText, Inbox, Library, MapPin, Plus, RotateCcw, Search, Users, X } from "lucide-react";
 import { db } from "@/lib/firebaseClient";
 import { fmtDay, fmtTimestamp, isoDay } from "@/lib/dates";
 import { isManager } from "@/lib/perm";
+import { publish } from "@/lib/notify";
 import { rankLabel } from "@/lib/ranks";
 import { stepSwap } from "@/lib/motion";
 import { AgentMultiPicker } from "../../ui/AgentSearch";
@@ -72,6 +73,14 @@ function Editor({ profile, roster, report, onClose }) {
           createdAt: serverTimestamp(),
         });
       }
+      publish(profile, {
+        kind: "rapporto",
+        to: ["managers"],
+        title: `${editing ? "Rapporto corretto" : "Nuovo rapporto"} da revisionare: ${data.title}`,
+        text: `${type} · ${profile.nome}`,
+        view: "rapporti",
+        discord: false,
+      });
       onClose(editing ? "Rapporto corretto e inviato di nuovo in revisione." : "Rapporto inviato in revisione.");
     } catch {
       setStatus({ kind: "error", text: "Invio non riuscito. Riprova tra poco." });
@@ -248,7 +257,7 @@ function ReportList({ list, nameOf, onOpen, showAuthor = true }) {
   );
 }
 
-export default function ReportsView({ profile, roster }) {
+export default function ReportsView({ profile, roster, param }) {
   const me = profile.discordId;
   const manager = isManager(profile);
   const [tab, setTab] = useState(manager ? "queue" : "mine");
@@ -256,6 +265,10 @@ export default function ReportsView({ profile, roster }) {
   const [openId, setOpenId] = useState(null);
   const [editor, setEditor] = useState(null);
   const [flash, setFlash] = useState(null);
+
+  useEffect(() => {
+    if (param) setOpenId(param);
+  }, [param]);
 
   const mine = useCollection("reports", [where("by", "==", me)], [me], { sort: "updatedAt" });
   const involved = useCollection("reports", [where("involved", "array-contains", me)], [me], { sort: "updatedAt" });

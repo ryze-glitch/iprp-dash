@@ -7,6 +7,7 @@ import { CalendarOff, Check, ClipboardList, History, Inbox, Search, Send, UserX,
 import { db } from "@/lib/firebaseClient";
 import { daysBetween, fmtDay, fmtTimestamp, isoDay } from "@/lib/dates";
 import { isManager } from "@/lib/perm";
+import { publish } from "@/lib/notify";
 import { rankLabel } from "@/lib/ranks";
 import { stepSwap } from "@/lib/motion";
 import { Badge, EmptyState, Field, Status } from "../../ui/Kit";
@@ -65,6 +66,14 @@ function RequestForm({ profile, onDone }) {
         reason: reason.trim().slice(0, 1000),
         status: "pending",
         createdAt: serverTimestamp(),
+      });
+      publish(profile, {
+        kind: "permesso",
+        to: ["managers"],
+        title: `${profile.nome} chiede: ${type.toLowerCase()}`,
+        text: from === to ? fmtDay(from) : `${fmtDay(from)} → ${fmtDay(to)}`,
+        view: "permessi",
+        discord: false,
       });
       setReason("");
       setStatus({ kind: "ok", text: "Richiesta inviata: riceverai l'esito nella Posta Interna." });

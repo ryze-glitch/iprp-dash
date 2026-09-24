@@ -445,5 +445,60 @@ service cloud.firestore {
         && request.resource.data.updatedAt == request.time;
       allow delete: if false;
     }
+  
+
+    // Centro notifiche: avvisi rivolti a persone o gruppi ("*", "managers",
+    // "owner"). Solo creazione; i gruppi riservati li usa chi ne ha titolo.
+    match /notifications/{id} {
+      allow read: if true;
+      allow create: if request.resource.data.keys().hasOnly(["to", "kind", "title", "text", "view", "param", "by", "byNome", "createdAt"])
+        && inRoster(request.resource.data.by)
+        && request.resource.data.byNome is string
+        && request.resource.data.to is list
+        && request.resource.data.to.size() > 0
+        && request.resource.data.to.size() <= 300
+        && request.resource.data.kind in ["turno", "corso", "udienza", "regolamento", "circolare", "promozione", "permesso", "rapporto", "proposta"]
+        && (!(request.resource.data.kind in ["turno", "corso", "regolamento", "promozione"]) || isManager(request.resource.data.by))
+        && textOk(request.resource.data.title, 1, 150)
+        && textOk(request.resource.data.text, 0, 500)
+        && textOk(request.resource.data.view, 0, 40)
+        && textOk(request.resource.data.param, 0, 120)
+        && request.resource.data.createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // Quando ho aperto la campanella l'ultima volta.
+    match /notifState/{discordId} {
+      allow read: if true;
+      allow write: if inRoster(discordId)
+        && request.resource.data.keys().hasOnly(["seenAt"])
+        && request.resource.data.seenAt == request.time;
+    }
+
+    // Timbratura: onDuty/{id} esiste mentre l'agente è in servizio; alla
+    // chiusura diventa una sessione (id = agente_inizio) nello stesso batch.
+    match /onDuty/{discordId} {
+      allow read: if true;
+      allow create: if inRoster(discordId)
+        && request.resource.data.keys().hasOnly(["nome", "qualifica", "since"])
+        && request.resource.data.nome is string
+        && request.resource.data.qualifica is string
+        && request.resource.data.since == request.time;
+      allow update: if false;
+      allow delete: if existsAfter(/databases/$(database)/documents/dutySessions/$(discordId + "_" + string(resource.data.since.toMillis())));
+    }
+
+    match /dutySessions/{id} {
+      allow read: if true;
+      allow create: if request.resource.data.keys().hasOnly(["agentId", "nome", "start", "end", "endedBy"])
+        && id == request.resource.data.agentId + "_" + string(request.resource.data.start.toMillis())
+        && exists(/databases/$(database)/documents/onDuty/$(request.resource.data.agentId))
+        && get(/databases/$(database)/documents/onDuty/$(request.resource.data.agentId)).data.since == request.resource.data.start
+        && !existsAfter(/databases/$(database)/documents/onDuty/$(request.resource.data.agentId))
+        && request.resource.data.end == request.time
+        && request.resource.data.nome is string
+        && (request.resource.data.endedBy == request.resource.data.agentId || isManager(request.resource.data.endedBy));
+      allow update, delete: if false;
+    }
   }
 }

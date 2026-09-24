@@ -7,6 +7,7 @@ import { Ban, CalendarClock, CheckCircle2, Clock, Gavel, MapPin, Pencil, Plus, S
 import { db } from "@/lib/firebaseClient";
 import { dayLabel, fmtDay, isoDay } from "@/lib/dates";
 import { isManager } from "@/lib/perm";
+import { publish } from "@/lib/notify";
 import { stepSwap } from "@/lib/motion";
 import { AgentMultiPicker } from "../../ui/AgentSearch";
 import { Badge, Dialog, EmptyState, Field, Status } from "../../ui/Kit";
@@ -75,6 +76,13 @@ function HearingForm({ profile, roster, hearing, onClose }) {
           createdBy: profile.discordId,
           createdNome: profile.nome,
           createdAt: serverTimestamp(),
+        });
+        publish(profile, {
+          kind: "udienza",
+          to: [],
+          title: `Udienza fissata: ${data.type} a carico di ${data.defendant}`,
+          text: `${fmtDay(data.date, { weekday: true })}, ore ${data.time} · ${data.place}${data.convocati.length ? ` · ${data.convocati.length} agenti convocati` : ""}`,
+          hash: "udienze",
         });
         sendMail(
           profile,
