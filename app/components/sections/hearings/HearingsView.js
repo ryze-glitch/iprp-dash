@@ -5,6 +5,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { addDoc, arrayRemove, arrayUnion, collection, doc, serverTimestamp, updateDoc } from "firebase/firestore";
 import { Ban, CalendarClock, CheckCircle2, Clock, Gavel, MapPin, Pencil, Plus, Scale, UserCheck } from "lucide-react";
 import { db } from "@/lib/firebaseClient";
+import { logAction } from "@/lib/audit";
 import { dayLabel, fmtDay, isoDay } from "@/lib/dates";
 import { isManager } from "@/lib/perm";
 import { publish } from "@/lib/notify";
@@ -91,6 +92,10 @@ function HearingForm({ profile, roster, hearing, onClose }) {
           `Sei convocato come teste.\n\n- **${data.type}** a carico di **${data.defendant}**${data.charges ? ` (${data.charges})` : ""}\n- ${fmtDay(data.date, { weekday: true })}, ore ${data.time}\n- ${data.place}\n\nConferma la presenza nella sezione *Udienze*.`
         );
       }
+      logAction(profile, "udienze", `${editing ? "Modificata" : "Fissata"} l'udienza di ${data.defendant}`, {
+        detail: `${data.type} · ${fmtDay(data.date)} ${data.time}`,
+        view: "udienze",
+      });
       onClose();
     } catch {
       setStatus({ kind: "error", text: "Salvataggio non riuscito." });
@@ -164,6 +169,7 @@ function OutcomeForm({ profile, hearing, onClose }) {
         updatedBy: profile.discordId,
         updatedAt: serverTimestamp(),
       });
+      logAction(profile, "udienze", `Registrato l'esito dell'udienza di ${hearing.defendant}`, { detail: outcome.trim().slice(0, 200), view: "udienze" });
       onClose();
     } catch {
       setStatus({ kind: "error", text: "Salvataggio non riuscito." });
@@ -199,7 +205,9 @@ function HearingCard({ h, me, manager, nameOf, onEdit, onOutcome, profile }) {
   const toggleConfirm = () =>
     updateDoc(doc(db, "hearings", h.id), { confirmed: confirmed ? arrayRemove(me) : arrayUnion(me) }).catch(() => {});
   const cancel = () =>
-    updateDoc(doc(db, "hearings", h.id), { status: "cancelled", updatedBy: profile.discordId, updatedAt: serverTimestamp() }).catch(() => {});
+    updateDoc(doc(db, "hearings", h.id), { status: "cancelled", updatedBy: profile.discordId, updatedAt: serverTimestamp() })
+      .then(() => logAction(profile, "udienze", `Annullata l'udienza di ${h.defendant}`, { detail: fmtDay(h.date), view: "udienze" }))
+      .catch(() => {});
 
   return (
     <li className={`hearing${convocato ? " is-mine" : ""}`}>

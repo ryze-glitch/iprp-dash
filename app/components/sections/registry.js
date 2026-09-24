@@ -9,6 +9,8 @@ import TrainingView from "./training/TrainingView";
 import OperatorFile from "./file/OperatorFile";
 import InvestigationsView from "./investigations/InvestigationsView";
 import RulesView from "./rules/RulesView";
+import PromotionsView from "./promotions/PromotionsView";
+import AuditView from "./audit/AuditView";
 
 // Intestazione e contenuto di ogni sezione aperta dalla dashboard.
 // title: [parte normale, parte in accento]
@@ -68,5 +70,15 @@ export const SECTIONS = {
     title: ["", "Regolamento"],
     sub: "I regolamenti della Polizia di Stato, sezione per sezione e articolo per articolo.",
     Component: RulesView,
+  },
+  promozioni: {
+    title: ["", "Promozioni"],
+    sub: "Proposte di avanzamento di grado: la dirigenza propone, il responsabile decide.",
+    Component: PromotionsView,
+  },
+  registro: {
+    title: ["Registro", "Attività"],
+    sub: "Chi ha fatto cosa nella dashboard: approvazioni, accessi, modifiche.",
+    Component: AuditView,
   },
 };

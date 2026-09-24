@@ -5,6 +5,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { addDoc, collection, doc, serverTimestamp, updateDoc, where } from "firebase/firestore";
 import { Check, FilePen, FileText, Inbox, Library, MapPin, Plus, RotateCcw, Search, Users, X } from "lucide-react";
 import { db } from "@/lib/firebaseClient";
+import { logAction } from "@/lib/audit";
 import { fmtDay, fmtTimestamp, isoDay } from "@/lib/dates";
 import { isManager } from "@/lib/perm";
 import { publish } from "@/lib/notify";
@@ -153,6 +154,7 @@ function Detail({ report: r, profile, manager, nameOf, onClose, onEdit }) {
         reviewedAt: serverTimestamp(),
       });
       const label = { approved: "approvato", revise: "da correggere", rejected: "respinto" }[next];
+      logAction(profile, "rapporti", `Rapporto ${reportCode(r)} di ${r.nome}: ${label}`, { detail: r.title, view: "rapporti", param: r.id });
       sendMail(
         profile,
         [r.by],

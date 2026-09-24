@@ -9,6 +9,7 @@ import {
   GraduationCap,
   Network,
   Search,
+  TrendingUp,
 } from "lucide-react";
 
 // Icone usate dalle card dei servizi (app/data.js), per nome.
@@ -23,6 +24,7 @@ export const ICONS = {
   GraduationCap,
   Network,
   Search,
+  TrendingUp,
 };
 
 export function DiscordIcon({ size = 16 }) {

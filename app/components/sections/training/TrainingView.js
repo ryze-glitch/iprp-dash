@@ -5,6 +5,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { addDoc, arrayRemove, arrayUnion, collection, doc, serverTimestamp, updateDoc } from "firebase/firestore";
 import { Award, BookOpen, CalendarDays, Clock, GraduationCap, Library, Lock, MapPin, Pencil, Plus, Unlock, Users } from "lucide-react";
 import { db } from "@/lib/firebaseClient";
+import { logAction } from "@/lib/audit";
 import { fmtDay, isoDay } from "@/lib/dates";
 import { isManager } from "@/lib/perm";
 import { publish } from "@/lib/notify";
@@ -74,6 +75,7 @@ function CourseForm({ profile, roster, course, onClose }) {
           hash: "formazione",
         });
       }
+      logAction(profile, "formazione", `${editing ? "Modificato" : "Pubblicato"} il corso ${data.title}`, { detail: fmtDay(data.date), view: "formazione" });
       onClose();
     } catch {
       setStatus({ kind: "error", text: "Salvataggio non riuscito." });
@@ -149,6 +151,10 @@ function ResultsForm({ profile, course, nameOf, onClose }) {
         updatedAt: serverTimestamp(),
       });
       const fresh = passed.filter((id) => !(course.certified || []).includes(id));
+      logAction(profile, "formazione", `Concluso il corso ${course.title}`, {
+        detail: passed.length ? `Certificati: ${passed.map(nameOf).join(", ")}` : "Nessun certificato",
+        view: "formazione",
+      });
       sendMail(
         profile,
         fresh,

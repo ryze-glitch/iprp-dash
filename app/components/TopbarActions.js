@@ -17,6 +17,7 @@ import {
   FileText,
   Gavel,
   GraduationCap,
+  History,
   LogOut,
   Mail,
   Megaphone,
@@ -33,6 +34,7 @@ import { openView, useView } from "./useView";
 import { useUnreadMail } from "./sections/mail/useMail";
 import { useNotifications } from "./notify/useNotifications";
 import { tsMillis } from "@/lib/dates";
+import { HR_OWNER_ID } from "@/lib/hr";
 
 function useDropdown() {
   const [open, setOpen] = useState(false);
@@ -340,6 +342,19 @@ export default function TopbarActions({
               >
                 <Camera size={15} strokeWidth={1.9} />
                 Foto agenti in-game
+              </button>
+            ) : null}
+            {profile.discordId === HR_OWNER_ID ? (
+              <button
+                className="tb-item"
+                role="menuitem"
+                onClick={() => {
+                  menu.setOpen(false);
+                  openView("registro");
+                }}
+              >
+                <History size={15} strokeWidth={1.9} />
+                Registro attività
               </button>
             ) : null}
             <button

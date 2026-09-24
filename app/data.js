@@ -63,6 +63,13 @@ export const services = [
   },
   {
     category: "personale",
+    icon: "TrendingUp",
+    title: "Promozioni",
+    desc: "Proposte di avanzamento di grado",
+    view: "promozioni",
+  },
+  {
+    category: "personale",
     icon: "GraduationCap",
     title: "Formazione",
     desc: "Corsi e certificazioni",

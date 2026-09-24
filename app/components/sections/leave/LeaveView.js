@@ -5,6 +5,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { addDoc, collection, doc, serverTimestamp, updateDoc, where } from "firebase/firestore";
 import { CalendarOff, Check, ClipboardList, History, Inbox, Search, Send, UserX, X } from "lucide-react";
 import { db } from "@/lib/firebaseClient";
+import { logAction } from "@/lib/audit";
 import { daysBetween, fmtDay, fmtTimestamp, isoDay } from "@/lib/dates";
 import { isManager } from "@/lib/perm";
 import { publish } from "@/lib/notify";
@@ -176,6 +177,10 @@ function ReviewActions({ r, profile }) {
         reviewedAt: serverTimestamp(),
       });
       const esito = status === "approved" ? "approvata" : "respinta";
+      logAction(profile, "permessi", `${status === "approved" ? "Approvata" : "Respinta"} la richiesta di ${r.nome}`, {
+        detail: `${r.type} · ${period(r)}`,
+        view: "permessi",
+      });
       await sendMail(
         profile,
         [r.by],

@@ -5,6 +5,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { addDoc, arrayRemove, arrayUnion, collection, doc, serverTimestamp, updateDoc, where } from "firebase/firestore";
 import { CalendarCheck, CalendarDays, ChevronLeft, ChevronRight, Clock, Pencil, Plus, Trash2, Users, X } from "lucide-react";
 import { db } from "@/lib/firebaseClient";
+import { logAction } from "@/lib/audit";
 import { addDays, dayLabel, fmtDay, isoDay, weekStart } from "@/lib/dates";
 import { isManager } from "@/lib/perm";
 import { publish } from "@/lib/notify";
@@ -65,6 +66,10 @@ function ShiftForm({ profile, shift, defaultDate, onClose }) {
           hash: "turni-di-servizio",
         });
       }
+      logAction(profile, "turni", `${editing ? "Modificato" : "Creato"} il turno ${type} del ${fmtDay(date)}`, {
+        detail: `${start}–${end} · ${n} posti`,
+        view: "turni",
+      });
       onClose();
     } catch {
       setStatus({ kind: "error", text: "Salvataggio non riuscito." });
@@ -117,7 +122,7 @@ function ShiftForm({ profile, shift, defaultDate, onClose }) {
   );
 }
 
-function ShiftCard({ s, me, manager, nameOf, absent, onEdit }) {
+function ShiftCard({ s, me, profile, manager, nameOf, absent, onEdit }) {
   const joined = s.members.includes(me);
   const full = s.members.length >= s.slots;
   const past = s.date < isoDay();
@@ -138,11 +143,15 @@ function ShiftCard({ s, me, manager, nameOf, absent, onEdit }) {
       members: arrayRemove(id),
       updatedBy: me,
       updatedAt: serverTimestamp(),
-    }).catch(() => {});
+    })
+      .then(() => logAction(profile, "turni", `Rimosso ${nameOf(id)} dal turno del ${fmtDay(s.date)}`, { view: "turni" }))
+      .catch(() => {});
   }
 
   async function cancelShift() {
-    await updateDoc(doc(db, "shifts", s.id), { cancelled: true, updatedBy: me, updatedAt: serverTimestamp() }).catch(() => {});
+    await updateDoc(doc(db, "shifts", s.id), { cancelled: true, updatedBy: me, updatedAt: serverTimestamp() })
+      .then(() => logAction(profile, "turni", `Annullato il turno ${s.type} del ${fmtDay(s.date)}`, { detail: `${s.start}–${s.end}`, view: "turni" }))
+      .catch(() => {});
   }
 
   return (
@@ -282,7 +291,7 @@ export default function ShiftsView({ profile, roster }) {
                   </header>
                   {list.length ? (
                     list.map((s) => (
-                      <ShiftCard key={s.id} s={s} me={me} manager={manager} nameOf={nameOf} absent={absent} onEdit={(x) => setForm({ shift: x })} />
+                      <ShiftCard key={s.id} s={s} me={me} profile={profile} manager={manager} nameOf={nameOf} absent={absent} onEdit={(x) => setForm({ shift: x })} />
                     ))
                   ) : (
                     <p className="week-empty">Nessun turno</p>

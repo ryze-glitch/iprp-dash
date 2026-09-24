@@ -5,6 +5,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { addDoc, collection, doc, runTransaction, serverTimestamp, updateDoc, where } from "firebase/firestore";
 import { ArrowDown, ArrowUp, BookOpen, BookOpenCheck, BookPlus, FolderPlus, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { db } from "@/lib/firebaseClient";
+import { logAction } from "@/lib/audit";
 import { fmtTimestamp } from "@/lib/dates";
 import { isManager } from "@/lib/perm";
 import { publish } from "@/lib/notify";
@@ -63,6 +64,7 @@ function BookForm({ profile, book, nextOrder, onClose }) {
         await updateDoc(doc(db, "regulations", book.id), { title: title.trim().slice(0, 80), desc: desc.trim().slice(0, 300), ...stamp(profile) });
         onClose(book.id);
       } else {
+        logAction(profile, "regolamento", `Creato il regolamento ${title.trim()}`, { view: "regolamento" });
         const ref = await addDoc(collection(db, "regulations"), {
           title: title.trim().slice(0, 80),
           desc: desc.trim().slice(0, 300),
@@ -174,6 +176,11 @@ function ArticleForm({ profile, book, article, sectionId, nextNum, onClose }) {
         view: "regolamento",
         param: `${book.id}/${n}`,
         hash: `regolamento/${book.id}/${n}`,
+      });
+      logAction(profile, "regolamento", `${editing ? "Modificato" : "Pubblicato"} l'art. ${n} (${data.title})`, {
+        detail: book.title,
+        view: "regolamento",
+        param: `${book.id}/${n}`,
       });
       onClose(n);
     } catch {
@@ -323,12 +330,16 @@ export default function RulesView({ profile, param }) {
 
   async function removeArticle(a) {
     setConfirm(null);
-    await updateDoc(doc(db, "regolamento", a.id), { deleted: true, ...stamp(profile) }).catch(() => {});
+    await updateDoc(doc(db, "regolamento", a.id), { deleted: true, ...stamp(profile) })
+      .then(() => logAction(profile, "regolamento", `Eliminato l'art. ${a.num} (${a.title})`, { detail: book.title, view: "regolamento", param: book.id }))
+      .catch(() => {});
   }
 
   async function removeBook() {
     setConfirm(null);
-    await updateDoc(doc(db, "regulations", book.id), { deleted: true, ...stamp(profile) }).catch(() => {});
+    await updateDoc(doc(db, "regulations", book.id), { deleted: true, ...stamp(profile) })
+      .then(() => logAction(profile, "regolamento", `Eliminato il regolamento ${book.title}`, { view: "regolamento" }))
+      .catch(() => {});
     setActive(null);
   }
 

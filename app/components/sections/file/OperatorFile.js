@@ -2,8 +2,9 @@
 
 import { useState } from "react";
 import { addDoc, collection, doc, serverTimestamp, updateDoc, where } from "firebase/firestore";
-import { Award, CalendarDays, ClipboardList, FileText, Gavel, Medal, Package, ShieldAlert, StickyNote, Undo2 } from "lucide-react";
+import { Award, CalendarDays, TrendingUp, ClipboardList, FileText, Gavel, Medal, Package, ShieldAlert, StickyNote, Undo2 } from "lucide-react";
 import { db } from "@/lib/firebaseClient";
+import { logAction } from "@/lib/audit";
 import { daysBetween, fmtDay, fmtTimestamp, isoDay } from "@/lib/dates";
 import { euro } from "@/lib/hr";
 import { initials } from "@/lib/initials";
@@ -44,6 +45,7 @@ function NoteForm({ profile, agent }) {
         createdAt: serverTimestamp(),
       });
       sendMail(profile, [agent.id], `${kind} nel tuo fascicolo`, `È stato registrato un **${kind.toLowerCase()}** nel tuo Fascicolo Operatore:\n\n> ${text.trim()}`);
+      logAction(profile, "fascicolo", `${kind} a ${agent.nome}`, { detail: text.trim().slice(0, 200), view: "fascicolo", param: agent.id });
       setText("");
       setStatus({ kind: "ok", text: `${kind} registrato.` });
     } catch {
@@ -101,6 +103,8 @@ export default function OperatorFile({ profile, roster, param }) {
   const leave = useCollection("leaveRequests", [where("by", "==", id)], [id]);
   const notes = useCollection("personnelNotes", [where("agentId", "==", id)], [id]);
   const equipment = useCollection("hrEquipment", [where("destinatario.discordId", "==", id)], [id]);
+  const career = useCollection("promotions", [where("agentId", "==", id)], [id], { sort: "decidedAt" });
+  const promotions = (career || []).filter((p) => p.status === "approved");
 
   const doneShifts = (shifts || []).filter((s) => !s.cancelled && s.date < today).length;
   const approvedReports = (reports || []).filter((r) => r.status === "approved").length;
@@ -112,7 +116,9 @@ export default function OperatorFile({ profile, roster, param }) {
   const richiami = activeNotes.filter((n) => n.kind === "Richiamo").length;
 
   const revoke = (n) =>
-    updateDoc(doc(db, "personnelNotes", n.id), { revoked: true, revokedBy: me, revokedAt: serverTimestamp() }).catch(() => {});
+    updateDoc(doc(db, "personnelNotes", n.id), { revoked: true, revokedBy: me, revokedAt: serverTimestamp() })
+      .then(() => logAction(profile, "fascicolo", `Revocato ${n.kind.toLowerCase()} a ${agent?.nome || "agente"}`, { detail: n.text.slice(0, 200), view: "fascicolo", param: id }))
+      .catch(() => {});
 
   if (!agent) {
     return <EmptyState icon={FileText} title="Agente non trovato" text="Non risulta nell'organico attuale." />;
@@ -202,6 +208,25 @@ export default function OperatorFile({ profile, roster, param }) {
             </ul>
           ) : (
             <p className="hr-hint">Nessuna nota di servizio.</p>
+          )}
+        </Card>
+
+        <Card Icon={TrendingUp} title="Carriera" count={promotions.length}>
+          {promotions.length ? (
+            <ul className="file-list">
+              {promotions.map((p) => (
+                <li key={p.id}>
+                  <strong>
+                    {p.fromRank} → {p.toRank}
+                  </strong>
+                  <small>
+                    {fmtTimestamp(p.decidedAt)} · proposta da {p.byNome}
+                  </small>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="hr-hint">Nessuna promozione registrata in dashboard.</p>
           )}
         </Card>
 

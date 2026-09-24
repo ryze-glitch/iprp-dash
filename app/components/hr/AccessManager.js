@@ -1,9 +1,11 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { doc, serverTimestamp, setDoc } from "firebase/firestore";
-import { Check, Crown, Eye, EyeOff, Search, UserMinus, UserPlus, Webhook } from "lucide-react";
+import { doc, onSnapshot, serverTimestamp, setDoc } from "firebase/firestore";
+import { Bell, Check, Crown, Eye, EyeOff, Search, Send, UserMinus, UserPlus, Webhook } from "lucide-react";
 import { db } from "@/lib/firebaseClient";
+import { logAction } from "@/lib/audit";
+import { DISCORD_KINDS, NOTIFY_KINDS } from "@/lib/notify";
 import { HR_OWNER_ID } from "@/lib/hr";
 import { rankLabel } from "@/lib/ranks";
 import { useAccessMembers, useEquipCounter, useHrConfig, useRoster } from "./useHr";
@@ -45,6 +47,7 @@ function WebhookSettings({ profile }) {
     }
     try {
       await setDoc(doc(db, "hrConfig", "main"), { equipWebhook: clean, updatedBy: profile.discordId, updatedAt: serverTimestamp() });
+      logAction(profile, "impostazioni", clean ? "Aggiornato il webhook del Rilascio Equipaggiamento" : "Rimosso il webhook del Rilascio Equipaggiamento");
     } catch {
       return setStatus({ kind: "error", text: "Salvataggio non riuscito." });
     }
@@ -105,6 +108,104 @@ function WebhookSettings({ profile }) {
   );
 }
 
+// Avvisi pubblici della dashboard anche su un canale Discord.
+function NotifySettings({ profile }) {
+  const [url, setUrl] = useState("");
+  const [events, setEvents] = useState({});
+  const [show, setShow] = useState(false);
+  const [status, setStatus] = useState(null);
+
+  useEffect(
+    () =>
+      onSnapshot(
+        doc(db, "notifyConfig", "main"),
+        (snap) => {
+          const d = snap.exists() ? snap.data() : {};
+          setUrl(d.webhook || "");
+          setEvents(d.events || {});
+        },
+        () => {}
+      ),
+    []
+  );
+
+  const on = (k) => events[k] !== false;
+
+  async function save() {
+    const clean = url.trim();
+    if (clean && !WEBHOOK_RE.test(clean)) return setStatus({ kind: "error", text: "Non sembra un URL webhook di Discord valido." });
+    const flags = Object.fromEntries(DISCORD_KINDS.map((k) => [k, on(k)]));
+    try {
+      await setDoc(doc(db, "notifyConfig", "main"), { webhook: clean, events: flags, updatedBy: profile.discordId, updatedAt: serverTimestamp() });
+      logAction(profile, "impostazioni", clean ? "Aggiornati gli avvisi Discord" : "Disattivati gli avvisi Discord", {
+        detail: DISCORD_KINDS.filter((k) => flags[k]).map((k) => NOTIFY_KINDS[k]).join(", "),
+      });
+      setStatus({ kind: "ok", text: clean ? "Avvisi Discord salvati." : "Avvisi Discord disattivati." });
+    } catch {
+      setStatus({ kind: "error", text: "Salvataggio non riuscito." });
+    }
+  }
+
+  async function test() {
+    setStatus({ kind: "busy", text: "Invio del messaggio di prova…" });
+    try {
+      const res = await fetch(url.trim(), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          embeds: [{ title: "Avvisi della dashboard attivi", description: `Configurati da ${profile.nome}.`, color: 0x9ed7ff }],
+        }),
+      });
+      setStatus(res.ok ? { kind: "ok", text: "Messaggio di prova inviato: controlla il canale." } : { kind: "error", text: "Discord ha rifiutato il messaggio." });
+    } catch {
+      setStatus({ kind: "error", text: "Discord non raggiungibile." });
+    }
+  }
+
+  return (
+    <section className="hr-card">
+      <h3>
+        <Bell size={15} strokeWidth={2} /> Avvisi su Discord
+      </h3>
+      <p className="hr-hint">Le novità pubbliche della dashboard vengono pubblicate anche in un canale Discord, con il link alla sezione.</p>
+      <label>
+        <span>URL webhook del canale avvisi</span>
+        <div className="hr-inline">
+          <input
+            type={show ? "text" : "password"}
+            placeholder="https://discord.com/api/webhooks/…"
+            value={url}
+            onChange={(e) => setUrl(e.target.value)}
+            autoComplete="off"
+          />
+          <button type="button" className="hr-icon-btn" onClick={() => setShow((x) => !x)} aria-label={show ? "Nascondi" : "Mostra"}>
+            {show ? <EyeOff size={15} strokeWidth={1.9} /> : <Eye size={15} strokeWidth={1.9} />}
+          </button>
+        </div>
+      </label>
+      <div className="notify-kinds">
+        {DISCORD_KINDS.map((k) => (
+          <label key={k} className="check-row">
+            <input type="checkbox" checked={on(k)} onChange={(e) => setEvents((x) => ({ ...x, [k]: e.target.checked }))} />
+            <span>{NOTIFY_KINDS[k]}</span>
+          </label>
+        ))}
+      </div>
+      <div className="hr-actions">
+        <button type="button" className="btn-ghost" onClick={test} disabled={!WEBHOOK_RE.test(url.trim())}>
+          <Send size={14} strokeWidth={2} />
+          Prova
+        </button>
+        <button type="button" className="btn-accent" onClick={save}>
+          <Check size={14} strokeWidth={2.2} />
+          Salva
+        </button>
+      </div>
+      {status ? <p className={`hr-status is-${status.kind}`}>{status.text}</p> : null}
+    </section>
+  );
+}
+
 // Elenco abilitati di una sezione riservata (col: hrAccess, invAccess).
 export function AccessList({ profile, col, title }) {
   const roster = useRoster();
@@ -132,6 +233,9 @@ export function AccessList({ profile, col, title }) {
         active,
         updatedBy: profile.discordId,
         updatedAt: serverTimestamp(),
+      });
+      logAction(profile, "accessi", `${active ? "Abilitato" : "Rimosso"} ${agent.nome}`, {
+        detail: col === "invAccess" ? "Investigativa" : "Risorse Umane",
       });
     } catch {
       setError("Operazione non riuscita. Riprova.");
@@ -204,6 +308,7 @@ export default function AccessManager({ profile }) {
       <AccessList profile={profile} col="hrAccess" title="Chi può entrare in Risorse Umane" />
       <AccessList profile={profile} col="invAccess" title="Chi può entrare in Investigativa" />
       <WebhookSettings profile={profile} />
+      <NotifySettings profile={profile} />
     </div>
   );
 }

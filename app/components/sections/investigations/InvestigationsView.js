@@ -21,6 +21,7 @@ import {
   Zap,
 } from "lucide-react";
 import { db } from "@/lib/firebaseClient";
+import { logAction } from "@/lib/audit";
 import { fmtTimestamp } from "@/lib/dates";
 import { stepSwap } from "@/lib/motion";
 import { AgentMultiPicker } from "../../ui/AgentSearch";
@@ -72,6 +73,7 @@ function DossierForm({ profile, roster, dossier, onClose }) {
         await updateDoc(doc(db, "dossiers", dossier.id), data);
         onClose();
       } else {
+        logAction(profile, "investigativa", `Aperto il fascicolo ${data.title}`, { detail: data.subject, view: "investigativa" });
         const ref = await addDoc(collection(db, "dossiers"), {
           ...data,
           status: "open",
@@ -209,7 +211,14 @@ function DossierDetail({ dossier: d, profile, nameOf, onBack, onEdit }) {
   const st = STATUS[d.status] || STATUS.open;
   const Icon = SUBJECT_TYPES[d.subjectType] || User;
   const setStatus = (status) =>
-    updateDoc(doc(db, "dossiers", d.id), { status, updatedBy: profile.discordId, updatedAt: serverTimestamp() }).catch(() => {});
+    updateDoc(doc(db, "dossiers", d.id), { status, updatedBy: profile.discordId, updatedAt: serverTimestamp() })
+      .then(() =>
+        logAction(profile, "investigativa", `${{ open: "Riaperto", closed: "Chiuso", archived: "Archiviato" }[status]} il fascicolo ${dossierCode(d)}`, {
+          detail: d.title,
+          view: "investigativa",
+        })
+      )
+      .catch(() => {});
 
   return (
     <div className="inv-detail">

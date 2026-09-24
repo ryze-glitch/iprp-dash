@@ -493,5 +493,57 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(["seenAt"])
         && request.resource.data.seenAt == request.time;
     }
+  
+
+    // Registro attività: si aggiunge soltanto, non si modifica né cancella.
+    match /auditLog/{id} {
+      allow read: if true;
+      allow create: if request.resource.data.keys().hasOnly(["area", "action", "detail", "view", "param", "by", "byNome", "at"])
+        && inRoster(request.resource.data.by)
+        && request.resource.data.byNome is string
+        && textOk(request.resource.data.area, 1, 20)
+        && textOk(request.resource.data.action, 1, 120)
+        && textOk(request.resource.data.detail, 0, 300)
+        && textOk(request.resource.data.view, 0, 40)
+        && textOk(request.resource.data.param, 0, 120)
+        && request.resource.data.at == request.time;
+      allow update, delete: if false;
+    }
+
+    // Promozioni: la dirigenza propone, decide il responsabile.
+    match /promotions/{id} {
+      allow read: if true;
+      allow create: if request.resource.data.keys().hasOnly(["agentId", "nome", "matricola", "fromRank", "toRank", "reason", "status", "by", "byNome", "createdAt"])
+        && inRoster(request.resource.data.agentId)
+        && isManager(request.resource.data.by)
+        && request.resource.data.by != request.resource.data.agentId
+        && request.resource.data.byNome is string
+        && textOk(request.resource.data.nome, 1, 80)
+        && request.resource.data.matricola is string
+        && textOk(request.resource.data.fromRank, 0, 60)
+        && textOk(request.resource.data.toRank, 1, 60)
+        && textOk(request.resource.data.reason, 1, 1000)
+        && request.resource.data.status == "pending"
+        && request.resource.data.createdAt == request.time;
+      allow update: if resource.data.status == "pending"
+        && onlyChanged(["status", "decidedBy", "decidedNome", "decisionNote", "decidedAt"])
+        && request.resource.data.status in ["approved", "rejected"]
+        && isHrOwner(request.resource.data.decidedBy)
+        && request.resource.data.decidedNome is string
+        && textOk(request.resource.data.decisionNote, 0, 500)
+        && request.resource.data.decidedAt == request.time;
+      allow delete: if false;
+    }
+
+    // Avvisi su Discord: li configura il responsabile.
+    match /notifyConfig/main {
+      allow read: if true;
+      allow create, update: if isHrOwner(request.resource.data.updatedBy)
+        && request.resource.data.keys().hasOnly(["webhook", "events", "updatedBy", "updatedAt"])
+        && request.resource.data.webhook is string
+        && request.resource.data.events is map
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if false;
+    }
   }
 }

@@ -17,6 +17,8 @@ export const VIEW_HASH = {
   fascicolo: "fascicolo-operatore",
   investigativa: "investigativa",
   regolamento: "regolamento",
+  promozioni: "promozioni",
+  registro: "registro-attivita",
 };
 const EVENT = "iprp:view";
 

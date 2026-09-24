@@ -4,6 +4,7 @@ import { useState } from "react";
 import { addDoc, collection, serverTimestamp } from "firebase/firestore";
 import { Megaphone, Send } from "lucide-react";
 import { db } from "@/lib/firebaseClient";
+import { logAction } from "@/lib/audit";
 import { publish } from "@/lib/notify";
 import { AgentMultiPicker } from "../../ui/AgentSearch";
 import { Dialog, Field, Status } from "../../ui/Kit";
@@ -40,6 +41,7 @@ export default function Compose({ profile, roster, draft, manager, onClose, onSe
         createdAt: serverTimestamp(),
       });
       if (broadcast) {
+        logAction(profile, "posta", `Inviata una circolare: ${subject.trim()}`, { detail: `${recipients.length} destinatari`, view: "posta" });
         publish(profile, {
           kind: "circolare",
           to: [],

@@ -10,6 +10,7 @@ import ServiceCard from "./ServiceCard";
 import TopbarActions from "./TopbarActions";
 import { usePresence } from "./usePresence";
 import { SECTIONS } from "./sections/registry";
+import { isManager } from "@/lib/perm";
 import { useAccess, useRoster } from "./hr/useHr";
 import { openView, useRoute } from "./useView";
 
@@ -20,7 +21,7 @@ export default function Dashboard({ profile, onLogout, onSync, syncing, onManage
   const view = section ? route.view : "home";
   const { allowed: hrAllowed } = useAccess("hrAccess", profile.discordId);
   const { allowed: invAllowed } = useAccess("invAccess", profile.discordId);
-  const restricted = { hr: hrAllowed, investigativa: invAllowed };
+  const restricted = { hr: hrAllowed, investigativa: invAllowed, promozioni: isManager(profile) };
   const roster = useRoster();
   const rank = rankInfo(profile.qualifica);
   const { count: onlineCount, people: onlinePeople } = usePresence(profile);
