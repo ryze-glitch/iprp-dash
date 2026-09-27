@@ -20,6 +20,7 @@ export const VIEW_HASH = {
   promozioni: "promozioni",
   registro: "registro-attivita",
   statistiche: "statistiche",
+  guida: "guida",
 };
 const EVENT = "iprp:view";
 

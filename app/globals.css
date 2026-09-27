@@ -6706,3 +6706,288 @@ body.has-modal {
     opacity: 1;
   }
 }
+
+/* ---------------------------------------------------------------------
+   Guida introduttiva
+--------------------------------------------------------------------- */
+.guide-hero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 20px;
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--line));
+  border-radius: 14px;
+  background: linear-gradient(120deg, color-mix(in srgb, var(--accent) 12%, transparent), transparent 60%);
+}
+
+.guide-hero h2 {
+  margin: 0;
+  font-size: 19px;
+}
+
+.guide-hero p {
+  margin: 6px 0 0;
+  max-width: 60ch;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--ink-dim);
+}
+
+.guide-tips {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 10px;
+}
+
+.guide-tip {
+  display: flex;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--bg) 94%, white 3%);
+}
+
+.guide-tip-icon,
+.guide-item-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--accent);
+}
+
+.guide-tip strong {
+  font-size: 13.5px;
+}
+
+.guide-tip p {
+  margin: 3px 0 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--ink-dim);
+}
+
+.guide .list-title {
+  margin: 8px 0 0;
+}
+
+.guide-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.guide-item {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--bg) 94%, white 3%);
+  transition: border-color 0.15s ease;
+}
+
+.guide-item.is-open {
+  border-color: color-mix(in srgb, var(--accent) 40%, var(--line));
+}
+
+.guide-item-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 14px;
+  border: none;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.guide-item-head.is-faq {
+  padding: 14px 16px;
+}
+
+.guide-item-title {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.guide-item-title strong {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.guide-item-title small {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--ink-dim);
+}
+
+.guide-chevron {
+  flex: none;
+  color: var(--ink-dim);
+  transition: transform 0.2s ease;
+}
+
+.guide-item.is-open .guide-chevron {
+  transform: rotate(180deg);
+}
+
+.guide-item-body {
+  overflow: hidden;
+}
+
+.guide-item-body > * {
+  margin-left: 60px;
+  margin-right: 16px;
+}
+
+.guide-item-body > :last-child {
+  margin-bottom: 14px;
+}
+
+.guide-cols {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 12px 24px;
+  margin-bottom: 10px;
+}
+
+.guide-col-title {
+  margin: 0 0 6px;
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.guide-col-title.is-manager {
+  color: #7fdcae;
+}
+
+.guide-cols ul {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin: 0;
+  padding-left: 18px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ink);
+}
+
+.guide-answer {
+  margin-top: 0;
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: var(--ink-dim);
+}
+
+.guide-item-head.is-faq + .guide-item-body > * {
+  margin-left: 16px;
+}
+
+.guide-item .hr-hint {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* tour di benvenuto */
+.tour {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.tour-step {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  min-height: 190px;
+  padding: 8px 6px 0;
+  text-align: center;
+}
+
+.tour-icon {
+  display: grid;
+  place-items: center;
+  width: 60px;
+  height: 60px;
+  margin-bottom: 6px;
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--accent);
+}
+
+.tour-step h3 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.tour-step p {
+  margin: 0;
+  max-width: 46ch;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--ink-dim);
+}
+
+.tour-dots {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+}
+
+.tour-dots button {
+  width: 8px;
+  height: 8px;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: rgba(238, 244, 250, 0.2);
+  cursor: pointer;
+  transition: width 0.2s ease, background-color 0.2s ease;
+}
+
+.tour-dots button.is-active {
+  width: 22px;
+  background: var(--accent);
+}
+
+.tour-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+@media (max-width: 860px) {
+  .guide-item-body > * {
+    margin-left: 14px;
+    margin-right: 14px;
+  }
+
+  .guide-hero .btn-accent {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .tour-actions > button {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+}

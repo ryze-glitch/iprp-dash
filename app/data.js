@@ -89,4 +89,11 @@ export const services = [
     desc: "Consulta il regolamento interno",
     view: "regolamento",
   },
+  {
+    category: "personale",
+    icon: "LifeBuoy",
+    title: "Guida alla Dashboard",
+    desc: "Come funziona ogni sezione e domande frequenti",
+    view: "guida",
+  },
 ];

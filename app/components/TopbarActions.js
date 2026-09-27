@@ -18,6 +18,7 @@ import {
   Gavel,
   GraduationCap,
   History,
+  LifeBuoy,
   LogOut,
   Mail,
   Megaphone,
@@ -342,6 +343,17 @@ export default function TopbarActions({
               <DiscordIcon size={15} />
               Profilo Discord
             </a>
+            <button
+              className="tb-item"
+              role="menuitem"
+              onClick={() => {
+                menu.setOpen(false);
+                openView("guida");
+              }}
+            >
+              <LifeBuoy size={15} strokeWidth={1.9} />
+              Guida alla dashboard
+            </button>
             {canEdit ? (
               <button
                 className="tb-item"

@@ -12,6 +12,7 @@ import RulesView from "./rules/RulesView";
 import PromotionsView from "./promotions/PromotionsView";
 import AuditView from "./audit/AuditView";
 import StatsView from "./stats/StatsView";
+import GuideView from "./guide/GuideView";
 
 // Intestazione e contenuto di ogni sezione aperta dalla dashboard.
 // title: [parte normale, parte in accento]
@@ -86,5 +87,10 @@ export const SECTIONS = {
     title: ["", "Statistiche"],
     sub: "Andamento di rapporti, turni e attività del personale.",
     Component: StatsView,
+  },
+  guida: {
+    title: ["Guida alla", "Dashboard"],
+    sub: "Come funziona ogni sezione, cosa puoi fare e le domande frequenti.",
+    Component: GuideView,
   },
 };

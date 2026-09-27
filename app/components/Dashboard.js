@@ -11,6 +11,7 @@ import TopbarActions from "./TopbarActions";
 import { usePresence } from "./usePresence";
 import { SECTIONS } from "./sections/registry";
 import CommandPalette from "./search/CommandPalette";
+import WelcomeTour from "./sections/guide/WelcomeTour";
 import { isManager } from "@/lib/perm";
 import { useAccess, useRoster } from "./hr/useHr";
 import { openView, useRoute } from "./useView";
@@ -42,6 +43,7 @@ export default function Dashboard({ profile, onLogout, onSync, syncing, onManage
   return (
     <main className="main">
       <CommandPalette profile={profile} roster={roster} access={{ hr: hrAllowed, investigativa: invAllowed }} />
+      <WelcomeTour profile={profile} />
       <div className="topbar">
         <div className="topbar-heading">
           <AnimatePresence mode="wait" initial={false}>
