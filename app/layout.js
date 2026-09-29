@@ -3,7 +3,7 @@ import Guard from "./components/Guard";
 
 export const metadata = {
   title: "IPRP — Dashboard Operativa",
-  description: "Portale interno della Polizia di Stato — IPRP.",
+  description: "Dashboard Operativa della Polizia di Stato — IPRP XI.",
   robots: { index: false, follow: false, nocache: true, googleBot: { index: false, follow: false } },
   icons: {
     icon: [

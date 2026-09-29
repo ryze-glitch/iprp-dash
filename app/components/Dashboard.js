@@ -61,7 +61,7 @@ export default function Dashboard({ profile, onLogout, onSync, syncing, onManage
               </motion.div>
             ) : (
               <motion.div key="home-head" {...pageSwap}>
-                <p className="topbar-kicker">IPRP — Fascicolo Agente</p>
+                <p className="topbar-kicker">Polizia di Stato · IPRP XI</p>
                 <h1 className="topbar-title">
                   Benvenuto, <span>{profile.nome}</span>
                 </h1>

@@ -1528,45 +1528,74 @@ button {
   line-height: 1.6;
 }
 
-.login-features {
-  list-style: none;
-  margin: 14px 0 0;
-  padding: 0;
+.login-ministry {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 2px;
+  padding-left: 12px;
+  border-left: 2px solid var(--accent);
+  font-family: var(--font);
 }
 
-.login-features li {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  animation: slide-in 0.5s cubic-bezier(0.2, 0, 0, 1) both;
-  animation-delay: calc(0.35s + var(--i, 0) * 0.09s);
+.login-ministry strong {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
 }
 
-.login-feature-icon {
-  flex: none;
-  width: 34px;
-  height: 34px;
-  border-radius: 9px;
+.login-ministry span {
+  font-size: 12px;
+  color: var(--ink-dim);
+  letter-spacing: 0.04em;
+}
+
+.login-modules {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
   display: grid;
-  place-items: center;
-  color: var(--accent);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  max-width: 480px;
+}
+
+.login-modules li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
   border: 1px solid var(--line);
   background: rgba(238, 244, 250, 0.03);
-}
-
-.login-features strong {
-  display: block;
   font-family: var(--font);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  animation: slide-in 0.5s cubic-bezier(0.2, 0, 0, 1) both;
+  animation-delay: calc(0.3s + var(--i, 0) * 0.05s);
 }
 
-.login-features span {
-  font-size: 13px;
+.login-modules li svg {
+  flex: none;
+  color: var(--accent);
+}
+
+.login-trust {
+  margin: 4px 0 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
   color: var(--ink-dim);
+}
+
+.login-trust svg {
+  flex: none;
+  color: var(--accent);
 }
 
 .login-panel {
@@ -1746,6 +1775,7 @@ button {
 }
 
 .login-foot {
+  text-wrap: balance;
   margin: 0;
   text-align: center;
   font-size: 12px;
@@ -1814,6 +1844,13 @@ button {
 
   .login-lead {
     font-size: 14px;
+  }
+
+  .login-modules li {
+    padding: 9px 10px;
+    font-size: 12.5px;
+    white-space: normal;
+    line-height: 1.25;
   }
 }
 

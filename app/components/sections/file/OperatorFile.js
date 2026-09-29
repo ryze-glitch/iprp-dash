@@ -136,7 +136,7 @@ export default function OperatorFile({ profile, roster, param }) {
         : `<p class="meta">Nessun dato.</p>`;
     printHtml(
       `Fascicolo ${agent.nome}`,
-      `<p class="meta"><span>Polizia di Stato · IPRP</span><span>Fascicolo Operatore</span></p><h1>${esc(agent.nome)}</h1>
+      `<p class="meta"><span>Polizia di Stato · IPRP XI</span><span>Fascicolo Operatore</span></p><h1>${esc(agent.nome)}</h1>
       <p class="meta"><span>Matricola ${esc(agent.matricola || "—")}</span><span>${esc(rankLabel(agent.qualifica))}</span><span>ID Discord ${esc(agent.id)}</span></p>
       <table><tr>${kpis.map(([, l]) => `<th>${esc(l)}</th>`).join("")}</tr><tr>${kpis.map(([v]) => `<td>${esc(v)}</td>`).join("")}</tr></table>
       <h2>Note di servizio</h2>${rows(notes || [], [

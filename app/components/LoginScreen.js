@@ -1,7 +1,19 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowRight, Lock, RefreshCw, ShieldCheck, Users } from "lucide-react";
+import {
+  ArrowRight,
+  BookOpenCheck,
+  CalendarClock,
+  CalendarDays,
+  ClipboardCheck,
+  ClipboardList,
+  GraduationCap,
+  Lock,
+  Mail,
+  Network,
+  ShieldCheck,
+} from "lucide-react";
 import { pageSwap } from "@/lib/motion";
 import { DiscordIcon } from "./icons";
 import { authorizeUrl } from "@/lib/discordAuth";
@@ -12,25 +24,18 @@ const REASONS = {
   error: "Errore durante l'accesso con Discord. Riprova.",
 };
 
-const FEATURES = [
-  {
-    Icon: ShieldCheck,
-    title: "Accesso verificato",
-    text: "Entri con Discord, noi controlliamo la tua matricola.",
-  },
-  {
-    Icon: RefreshCw,
-    title: "Sempre aggiornato",
-    text: "Grado, ruoli e foto si aggiornano in tempo reale.",
-  },
-  {
-    Icon: Users,
-    title: "Chi è in servizio",
-    text: "Vedi subito quali agenti sono sulla dashboard.",
-  },
+const MODULES = [
+  { Icon: Mail, label: "Posta Interna" },
+  { Icon: CalendarDays, label: "Turni di Servizio" },
+  { Icon: ClipboardList, label: "Richieste Permesso" },
+  { Icon: ClipboardCheck, label: "Revisione Rapporti" },
+  { Icon: CalendarClock, label: "Udienze" },
+  { Icon: GraduationCap, label: "Formazione" },
+  { Icon: BookOpenCheck, label: "Regolamento" },
+  { Icon: Network, label: "Gerarchia" },
 ];
 
-const STEPS = ["Autorizza l'accesso su Discord", "Verifica della matricola", "Apertura del fascicolo"];
+const STEPS = ["Autorizza l'accesso su Discord", "Verifica della matricola", "Apertura della dashboard"];
 
 export default function LoginScreen({ reason, signingIn }) {
   const message = reason && REASONS[reason];
@@ -46,27 +51,30 @@ export default function LoginScreen({ reason, signingIn }) {
           <span className="login-crest-ring is-delayed" aria-hidden="true" />
           <img src="/assets/stemma-polizia.png" alt="Stemma della Polizia di Stato" width={48} height={76} />
         </div>
-        <p className="auth-kicker">IPRP — Portale federale</p>
+        <div className="login-ministry">
+          <strong>Ministero dell&apos;Interno</strong>
+          <span>Dipartimento della Pubblica Sicurezza</span>
+        </div>
+        <p className="auth-kicker">Polizia di Stato · IPRP XI</p>
         <h1 className="login-title">
-          Fascicolo <span>Agente</span>
+          Dashboard <span>Operativa</span>
         </h1>
         <p className="login-lead">
-          Il portale interno della Polizia di Stato: registri, servizi di reparto e il
-          tuo fascicolo personale, con le funzioni sbloccate in base al grado.
+          Il centro di lavoro della Polizia di Stato di IPRP XI: turni, rapporti, posta interna, udienze,
+          formazione e regolamenti in un unico posto. Le funzioni si sbloccano in base al grado.
         </p>
-        <ul className="login-features">
-          {FEATURES.map(({ Icon, title, text }, i) => (
-            <li key={title} style={{ "--i": i }}>
-              <span className="login-feature-icon">
-                <Icon size={16} strokeWidth={1.9} />
-              </span>
-              <div>
-                <strong>{title}</strong>
-                <span>{text}</span>
-              </div>
+        <ul className="login-modules">
+          {MODULES.map(({ Icon, label }, i) => (
+            <li key={label} style={{ "--i": i }}>
+              <Icon size={15} strokeWidth={1.9} />
+              {label}
             </li>
           ))}
         </ul>
+        <p className="login-trust">
+          <ShieldCheck size={14} strokeWidth={2} />
+          Accesso con Discord e verifica della matricola nel roster del personale.
+        </p>
       </section>
 
       <section className="login-panel">
@@ -91,9 +99,9 @@ export default function LoginScreen({ reason, signingIn }) {
                 <Lock size={12} strokeWidth={2.2} />
                 Accesso riservato
               </p>
-              <h2>Accedi al portale</h2>
+              <h2>Accedi alla dashboard</h2>
               <p className="login-card-text">
-                Solo per agenti in servizio con matricola attiva nel roster IPRP.
+                Riservato al personale in servizio della Polizia di Stato di IPRP XI con matricola attiva.
               </p>
               {message ? <p className="auth-error">{message}</p> : null}
               <a className="login-discord" href={authorizeUrl()}>
@@ -114,7 +122,7 @@ export default function LoginScreen({ reason, signingIn }) {
           </AnimatePresence>
         </div>
         <p className="login-foot">
-          Problemi di accesso? Contatta un superiore sul server Discord IPRP.
+          Problemi di accesso? Contatta un superiore sul server Discord di IPRP XI.
         </p>
       </section>
     </div>

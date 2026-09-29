@@ -203,7 +203,7 @@ export const TOUR_STEPS = [
   {
     icon: "Shield",
     title: "Benvenuto nella Dashboard Operativa",
-    text: "Qui trovi tutto il lavoro della Polizia di Stato di IPRP: posta, turni, permessi, rapporti, udienze, formazione e regolamenti. Bastano due minuti per orientarti.",
+    text: "Qui trovi tutto il lavoro della Polizia di Stato di IPRP XI: posta, turni, permessi, rapporti, udienze, formazione e regolamenti. Bastano due minuti per orientarti.",
   },
   {
     icon: "LayoutGrid",

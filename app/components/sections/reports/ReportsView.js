@@ -223,7 +223,7 @@ function Detail({ report: r, profile, manager, nameOf, onClose, onEdit }) {
             onClick={() =>
               printHtml(
                 `${reportCode(r)} ${r.title}`,
-                `<p class="meta"><span>Polizia di Stato · IPRP</span><span>${esc(reportCode(r))}</span><span>${esc(r.type)}</span></p><h1>${esc(r.title)}</h1><p class="meta"><span>Redatto da ${esc(
+                `<p class="meta"><span>Polizia di Stato · IPRP XI</span><span>${esc(reportCode(r))}</span><span>${esc(r.type)}</span></p><h1>${esc(r.title)}</h1><p class="meta"><span>Redatto da ${esc(
                   r.nome
                 )} (${esc(r.matricola)}, ${esc(rankLabel(r.qualifica))})</span><span>Fatti del ${esc(fmtDay(r.date))}</span>${r.place ? `<span>${esc(r.place)}</span>` : ""}<span>Stato: ${esc(
                   st.label
