@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { doc, limit, orderBy, runTransaction, serverTimestamp, updateDoc } from "firebase/firestore";
 import { Bold, Clock, Italic, PencilLine, Plus, Save, Send, Trash2, Underline, UserSearch, X } from "lucide-react";
+import { logAction } from "@/lib/audit";
 import { db } from "@/lib/firebaseClient";
 import { tsMillis, fmtTimestamp } from "@/lib/dates";
 import {
@@ -129,7 +130,10 @@ export default function EquipmentRelease({ profile }) {
   const [editing, setEditing] = useState(null);
   const [now, setNow] = useState(() => Date.now());
   const refs = useRef({});
-  const recent = useCollection("hrEquipment", [orderBy("number", "desc"), limit(12)], [], { sort: null });
+  const [confirmDel, setConfirmDel] = useState(null);
+  const isOwner = me === HR_OWNER_ID;
+  const recentAll = useCollection("hrEquipment", [orderBy("number", "desc"), limit(20)], [], { sort: null });
+  const recent = recentAll && recentAll.filter((d) => !d.deleted).slice(0, 12);
 
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 10000);
@@ -268,6 +272,49 @@ export default function EquipmentRelease({ profile }) {
             kind: "error",
             text: `Consegna #${n} modificata nel registro, ma il messaggio su Discord non è stato aggiornato${
               messageId ? " (webhook cambiato o messaggio eliminato)" : " (consegna inviata prima di questa funzione)"
+            }.`,
+          }
+    );
+  }
+
+  // Solo il responsabile: cancella il messaggio su Discord e toglie la
+  // consegna dal registro (resta nel database come eliminata).
+  async function removeDelivery(d) {
+    if (!isOwner) return;
+    setConfirmDel(null);
+    setStatus({ kind: "busy", text: `Eliminazione della consegna #${d.number}…` });
+    const webhook = config?.equipWebhook;
+    let discordOk = false;
+    if (webhook && d.messageId) {
+      try {
+        const res = await fetch(webhookMessageUrl(webhook, d.messageId), { method: "DELETE" });
+        discordOk = res.ok || res.status === 404;
+      } catch {
+        discordOk = false;
+      }
+    }
+    try {
+      await updateDoc(doc(db, "hrEquipment", String(d.number)), {
+        deleted: true,
+        deletedBy: me,
+        deletedNome: profile.nome,
+        deletedAt: serverTimestamp(),
+      });
+    } catch {
+      return setStatus({ kind: "error", text: `Impossibile eliminare la consegna #${d.number}. Riprova.` });
+    }
+    if (editing?.number === d.number) stopEdit();
+    logAction(profile, "equipaggiamento", `Eliminata la consegna #${d.number}`, {
+      detail: `${d.destinatario?.nome || ""} · ${d.categoria || ""}`,
+      view: "hr",
+    });
+    setStatus(
+      discordOk
+        ? { kind: "ok", text: `Consegna #${d.number} eliminata, anche su Discord.` }
+        : {
+            kind: "error",
+            text: `Consegna #${d.number} eliminata dal registro, ma il messaggio su Discord va cancellato a mano${
+              d.messageId ? " (webhook cambiato o non raggiungibile)" : " (consegna inviata prima di questa funzione)"
             }.`,
           }
     );
@@ -571,17 +618,44 @@ export default function EquipmentRelease({ profile }) {
                         {d.edits ? ` · modificata${d.editedNome ? ` da ${d.editedNome}` : ""}` : ""}
                       </small>
                     </div>
-                    {left ? (
-                      <button type="button" className="btn-ghost" onClick={() => startEdit(d)} disabled={editing?.number === d.number}>
-                        <PencilLine size={13} strokeWidth={2} />
-                        Modifica
-                        {left !== Infinity ? (
-                          <span className="hr-recent-timer">
-                            <Clock size={11} strokeWidth={2.2} />
-                            {minutesLeft(left)}
-                          </span>
+                    {confirmDel === d.number ? (
+                      <div className="hr-recent-actions">
+                        <span className="hr-recent-ask">Eliminarla anche su Discord?</span>
+                        <button type="button" className="btn-ghost is-danger" onClick={() => removeDelivery(d)}>
+                          <Trash2 size={13} strokeWidth={2} />
+                          Elimina
+                        </button>
+                        <button type="button" className="btn-ghost" onClick={() => setConfirmDel(null)}>
+                          Annulla
+                        </button>
+                      </div>
+                    ) : left || isOwner ? (
+                      <div className="hr-recent-actions">
+                        {left ? (
+                          <button type="button" className="btn-ghost" onClick={() => startEdit(d)} disabled={editing?.number === d.number}>
+                            <PencilLine size={13} strokeWidth={2} />
+                            Modifica
+                            {left !== Infinity ? (
+                              <span className="hr-recent-timer">
+                                <Clock size={11} strokeWidth={2.2} />
+                                {minutesLeft(left)}
+                              </span>
+                            ) : null}
+                          </button>
                         ) : null}
-                      </button>
+                        {isOwner ? (
+                          <button
+                            type="button"
+                            className="btn-ghost is-danger"
+                            title="Elimina la consegna, anche su Discord"
+                            aria-label={`Elimina la consegna #${d.number}`}
+                            onClick={() => setConfirmDel(d.number)}
+                            disabled={status?.kind === "busy"}
+                          >
+                            <Trash2 size={13} strokeWidth={2} />
+                          </button>
+                        ) : null}
+                      </div>
                     ) : null}
                   </li>
                 );

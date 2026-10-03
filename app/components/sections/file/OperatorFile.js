@@ -104,7 +104,8 @@ export default function OperatorFile({ profile, roster, param }) {
   const certs = useCollection("courses", [where("certified", "array-contains", id)], [id], { sort: null });
   const leave = useCollection("leaveRequests", [where("by", "==", id)], [id]);
   const notes = useCollection("personnelNotes", [where("agentId", "==", id)], [id]);
-  const equipment = useCollection("hrEquipment", [where("destinatario.discordId", "==", id)], [id]);
+  const equipmentAll = useCollection("hrEquipment", [where("destinatario.discordId", "==", id)], [id]);
+  const equipment = equipmentAll && equipmentAll.filter((e) => !e.deleted);
   // Vaglio promozioni dal foglio: la dirigenza vede tutti, l'agente sé stesso.
   const sheet = useSheetBoard(profile, { action: manager ? "list" : "mine" });
   const promo = (sheet.data?.rows || []).find((r) => r.discordId === id) || null;

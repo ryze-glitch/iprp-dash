@@ -113,12 +113,20 @@ service cloud.firestore {
           && request.resource.data.status in ["sent", "error"]
           && (!("messageId" in request.resource.data) || request.resource.data.messageId.matches('^[0-9]{5,25}$')))
         || (equipEditOk()
+          && resource.data.get("deleted", false) != true
           && (isHrOwner(request.resource.data.editedBy)
             || (request.resource.data.editedBy == resource.data.by
               && isHrMember(resource.data.by)
               && resource.data.get("edits", 0) == 0
               && resource.data.status != "pending"
-              && request.time < resource.data.createdAt + duration.value(15, "m"))));
+              && request.time < resource.data.createdAt + duration.value(15, "m"))))
+        // Eliminazione: solo il responsabile, e non si torna indietro.
+        || (isHrOwner(request.resource.data.deletedBy)
+          && resource.data.get("deleted", false) != true
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["deleted", "deletedBy", "deletedNome", "deletedAt"])
+          && request.resource.data.deleted == true
+          && request.resource.data.deletedNome is string
+          && request.resource.data.deletedAt == request.time);
       allow delete: if false;
     }
 

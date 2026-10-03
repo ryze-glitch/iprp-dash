@@ -2754,6 +2754,19 @@ button {
   flex: none;
 }
 
+.hr-recent-actions {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.hr-recent-ask {
+  font-size: 12px;
+  color: #e0625c;
+}
+
 .hr-recent-timer {
   display: inline-flex;
   align-items: center;
@@ -2781,8 +2794,10 @@ button {
     align-items: stretch;
   }
 
-  .hr-recent .btn-ghost {
+  .hr-recent-actions {
     align-self: flex-start;
+    flex-wrap: wrap;
+    white-space: normal;
   }
 }
 
