@@ -8,6 +8,8 @@ import { db } from "@/lib/firebaseClient";
 import { tsMillis, fmtTimestamp } from "@/lib/dates";
 import {
   ARMERIA,
+  MAX_COLPI,
+  NON_RILASCIABILI,
   CATEGORIE_CONSEGNA,
   EDIT_WINDOW_MS,
   EQUIP_THREAD_ID,
@@ -21,6 +23,7 @@ import {
   embedProblems,
   euro,
   lineTotal,
+  maxQuantita,
   multaOf,
   parseMessageLink,
   webhookMessageUrl,
@@ -142,6 +145,16 @@ export default function EquipmentRelease({ profile }) {
     return () => clearInterval(t);
   }, []);
 
+  // Connessione a Discord aperta in anticipo: l'invio non aspetta DNS e TLS.
+  useEffect(() => {
+    const link = document.createElement("link");
+    link.rel = "preconnect";
+    link.href = "https://discord.com";
+    link.crossOrigin = "anonymous";
+    document.head.appendChild(link);
+    return () => link.remove();
+  }, []);
+
   const nextNumber = (counter ?? 0) + 1;
   const iconUrl = typeof window !== "undefined" ? `${window.location.origin}/assets/stemma-polizia-quadrato.png` : "";
   const embed = editing
@@ -204,7 +217,16 @@ export default function EquipmentRelease({ profile }) {
     if (!form.nome.trim()) return "Indica a chi viene consegnato l'equipaggiamento.";
     if (!kind) return "Scegli la categoria della consegna.";
     if (kind === "ritirato" && !form.armadietto.trim()) return "Indica il numero dell'armadietto di deposito.";
-    if (!form.items.some((it) => it.oggetto && Number(it.quantita) > 0)) return "Scegli almeno un oggetto dall'armeria con una quantità.";
+    const chosen = form.items.filter((it) => it.oggetto);
+    if (!chosen.some((it) => Number(it.quantita) > 0)) return "Scegli almeno un oggetto dall'armeria con una quantità.";
+    if (chosen.some((it) => !ARMERIA.some((a) => a.nome === it.oggetto))) return "C'è un oggetto che non si può rilasciare: toglilo.";
+    if (new Set(chosen.map((it) => it.oggetto)).size !== chosen.length) return "Ogni oggetto si può rilasciare una sola volta per consegna.";
+    const over = chosen.find((it) => Number(it.quantita) > maxQuantita(it.oggetto) || Number(it.quantita) < 1);
+    if (over) {
+      return maxQuantita(over.oggetto) > 1
+        ? `${over.oggetto}: massimo ${maxQuantita(over.oggetto)} colpi per consegna.`
+        : `${over.oggetto}: se ne può rilasciare uno solo per consegna.`;
+    }
     return problems[0] || null;
   }
 
@@ -355,53 +377,69 @@ export default function EquipmentRelease({ profile }) {
     if (problem) return setStatus({ kind: "error", text: problem });
 
     setStatus({ kind: "busy", text: "Invio in corso…" });
-    let number;
-    try {
-      number = await runTransaction(db, async (tx) => {
-        const ref = doc(db, "hrConfig", "equipCounter");
-        const snap = await tx.get(ref);
-        const n = (snap.exists() ? snap.data().value || 0 : 0) + 1;
-        tx.set(ref, { value: n, by: profile.discordId, updatedAt: serverTimestamp() });
-        tx.set(doc(db, "hrEquipment", String(n)), {
-          number: n,
-          by: profile.discordId,
-          byNome: profile.nome,
-          ...record(),
-          status: "pending",
-          createdAt: serverTimestamp(),
-        });
-        return n;
+    // Registro e Discord partono insieme: il messaggio usa il numero
+    // previsto dal contatore e, se nel frattempo un altro addetto ha preso
+    // quel numero, viene corretto subito dopo.
+    const data = record();
+    const guess = nextNumber;
+    const webhookUrl = new URL(webhook);
+    webhookUrl.searchParams.set("wait", "true");
+    webhookUrl.searchParams.set("thread_id", EQUIP_THREAD_ID);
+    const post = (n) =>
+      fetch(webhookUrl.toString(), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          username: WEBHOOK_USERNAME,
+          avatar_url: WEBHOOK_AVATAR,
+          embeds: [buildEquipmentEmbed(form, profile, n, iconUrl)],
+          allowed_mentions: { parse: [] },
+        }),
+      })
+        .then(async (res) => (res.ok ? String((await res.json().catch(() => ({}))).id || "") || "sent" : null))
+        .catch(() => null);
+    const reserve = runTransaction(db, async (tx) => {
+      const ref = doc(db, "hrConfig", "equipCounter");
+      const snap = await tx.get(ref);
+      const n = (snap.exists() ? snap.data().value || 0 : 0) + 1;
+      tx.set(ref, { value: n, by: profile.discordId, updatedAt: serverTimestamp() });
+      tx.set(doc(db, "hrEquipment", String(n)), {
+        number: n,
+        by: profile.discordId,
+        byNome: profile.nome,
+        ...data,
+        status: "pending",
+        createdAt: serverTimestamp(),
       });
-    } catch {
+      return n;
+    }).catch(() => null);
+
+    const [number, posted] = await Promise.all([reserve, post(guess)]);
+    let messageId = posted && /^[0-9]{5,25}$/.test(posted) ? posted : "";
+
+    if (number === null) {
+      // registro non riuscito: niente messaggio orfano su Discord
+      if (messageId) fetch(webhookMessageUrl(webhook, messageId), { method: "DELETE" }).catch(() => {});
       return setStatus({ kind: "error", text: "Impossibile registrare la consegna. Riprova." });
     }
 
-    const payload = {
-      username: WEBHOOK_USERNAME,
-      avatar_url: WEBHOOK_AVATAR,
-      embeds: [buildEquipmentEmbed(form, profile, number, iconUrl)],
-      allowed_mentions: { parse: [] },
-    };
-    let ok = false;
-    let messageId = "";
-    try {
-      const url = new URL(webhook);
-      url.searchParams.set("wait", "true");
-      url.searchParams.set("thread_id", EQUIP_THREAD_ID);
-      const res = await fetch(url.toString(), {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      ok = res.ok;
-      if (ok) messageId = String((await res.json().catch(() => ({}))).id || "");
-    } catch {
-      ok = false;
+    let ok = posted !== null;
+    if (ok && number !== guess) {
+      const fixed = { embeds: [buildEquipmentEmbed(form, profile, number, iconUrl)], allowed_mentions: { parse: [] } };
+      ok = messageId
+        ? await fetch(webhookMessageUrl(webhook, messageId), {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(fixed),
+          })
+            .then((r) => r.ok)
+            .catch(() => false)
+        : false;
     }
     updateDoc(doc(db, "hrEquipment", String(number)), {
       status: ok ? "sent" : "error",
       by: profile.discordId,
-      ...(/^[0-9]{5,25}$/.test(messageId) ? { messageId } : {}),
+      ...(messageId ? { messageId } : {}),
     }).catch(() => {});
 
     if (ok) {
@@ -544,25 +582,37 @@ export default function EquipmentRelease({ profile }) {
               <span>Prezzo</span>
               <span />
             </div>
-            {form.items.map((it, i) => (
+            {form.items.map((it, i) => {
+              const max = maxQuantita(it.oggetto);
+              const taken = new Set(form.items.filter((_, k) => k !== i).map((x) => x.oggetto));
+              return (
               <div className="hr-item" key={i}>
                 <input
                   type="number"
                   min="1"
+                  max={max}
                   value={it.quantita}
-                  onChange={(e) => setItem(i, { quantita: e.target.value })}
+                  disabled={max === 1}
+                  title={max === 1 ? "Se ne rilascia uno solo per consegna" : `Massimo ${max} colpi`}
+                  onChange={(e) => setItem(i, { quantita: e.target.value === "" ? "" : Math.min(max, Math.max(1, Number(e.target.value) || 1)) })}
                   aria-label="Quantità"
                 />
                 <select
                   value={it.oggetto}
-                  onChange={(e) => setItem(i, { oggetto: e.target.value })}
+                  onChange={(e) => setItem(i, { oggetto: e.target.value, quantita: Math.min(Number(it.quantita) || 1, maxQuantita(e.target.value)) })}
                   aria-label="Oggetto"
                   className={it.oggetto ? "" : "is-placeholder"}
                 >
                   <option value="">Scegli dall&apos;armeria…</option>
+                  {it.oggetto && !ARMERIA.some((a) => a.nome === it.oggetto) ? (
+                    <option value={it.oggetto} disabled>
+                      {it.oggetto} — non rilasciabile
+                    </option>
+                  ) : null}
                   {ARMERIA.map((a) => (
-                    <option key={a.nome} value={a.nome}>
+                    <option key={a.nome} value={a.nome} disabled={taken.has(a.nome)}>
                       {a.nome} — {euro(a.prezzo)}
+                      {a.max ? ` cad. (max ${a.max})` : ""}
                     </option>
                   ))}
                 </select>
@@ -579,12 +629,14 @@ export default function EquipmentRelease({ profile }) {
                   <X size={14} strokeWidth={2} />
                 </button>
               </div>
-            ))}
+              );
+            })}
           </div>
           <div className="hr-items-foot">
             <button
               type="button"
               className="btn-ghost"
+              disabled={form.items.length >= ARMERIA.length}
               onClick={() => setForm((f) => ({ ...f, items: [...f.items, { ...EMPTY_ITEM }] }))}
             >
               <Plus size={14} strokeWidth={2} />
@@ -595,6 +647,10 @@ export default function EquipmentRelease({ profile }) {
               {kind === "ritirato" ? "Valore" : "Totale"} <strong>{euro(total)}</strong>
             </div>
           </div>
+          <p className="hr-hint">
+            Un solo pezzo per oggetto in ogni consegna; munizioni fino a {MAX_COLPI} colpi. Non si rilasciano:{" "}
+            {NON_RILASCIABILI.join(", ")}.
+          </p>
         </section>
 
         <div className="hr-actions">
