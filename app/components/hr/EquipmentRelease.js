@@ -22,6 +22,7 @@ import {
   euro,
   lineTotal,
   multaOf,
+  parseMessageLink,
   webhookMessageUrl,
 } from "@/lib/hr";
 import { useCollection } from "../ui/useCollection";
@@ -131,6 +132,7 @@ export default function EquipmentRelease({ profile }) {
   const [now, setNow] = useState(() => Date.now());
   const refs = useRef({});
   const [confirmDel, setConfirmDel] = useState(null);
+  const [delLink, setDelLink] = useState("");
   const isOwner = me === HR_OWNER_ID;
   const recentAll = useCollection("hrEquipment", [orderBy("number", "desc"), limit(20)], [], { sort: null });
   const recent = recentAll && recentAll.filter((d) => !d.deleted).slice(0, 12);
@@ -281,16 +283,37 @@ export default function EquipmentRelease({ profile }) {
   // consegna dal registro (resta nel database come eliminata).
   async function removeDelivery(d) {
     if (!isOwner) return;
+    const link = parseMessageLink(delLink);
+    if (!d.messageId && delLink.trim() && !link) {
+      return setStatus({ kind: "error", text: "Il link non sembra quello di un messaggio Discord." });
+    }
     setConfirmDel(null);
+    setDelLink("");
     setStatus({ kind: "busy", text: `Eliminazione della consegna #${d.number}…` });
     const webhook = config?.equipWebhook;
+    // Consegne nuove: ID salvato all'invio, nel thread delle consegne.
+    // Consegne vecchie: ID e canale dal link incollato; se il messaggio
+    // non è in un thread si riprova senza thread_id.
+    const targets = d.messageId
+      ? [[d.messageId, EQUIP_THREAD_ID]]
+      : link
+        ? [
+            [link.messageId, link.channelId],
+            [link.messageId, null],
+          ]
+        : [];
     let discordOk = false;
-    if (webhook && d.messageId) {
+    let refused = false;
+    for (const [messageId, threadId] of webhook ? targets : []) {
       try {
-        const res = await fetch(webhookMessageUrl(webhook, d.messageId), { method: "DELETE" });
-        discordOk = res.ok || res.status === 404;
+        const res = await fetch(webhookMessageUrl(webhook, messageId, threadId), { method: "DELETE" });
+        if (res.ok || (res.status === 404 && d.messageId)) {
+          discordOk = true;
+          break;
+        }
+        if (res.status === 403) refused = true;
       } catch {
-        discordOk = false;
+        // rete o CORS: si prova il prossimo
       }
     }
     try {
@@ -314,7 +337,11 @@ export default function EquipmentRelease({ profile }) {
         : {
             kind: "error",
             text: `Consegna #${d.number} eliminata dal registro, ma il messaggio su Discord va cancellato a mano${
-              d.messageId ? " (webhook cambiato o non raggiungibile)" : " (consegna inviata prima di questa funzione)"
+              !targets.length
+                ? " (consegna inviata prima di questa funzione: la prossima volta incolla il link del messaggio)"
+                : refused
+                  ? " (il messaggio non è stato inviato da questo webhook)"
+                  : " (messaggio non trovato o webhook non raggiungibile)"
             }.`,
           }
     );
@@ -620,12 +647,30 @@ export default function EquipmentRelease({ profile }) {
                     </div>
                     {confirmDel === d.number ? (
                       <div className="hr-recent-actions">
-                        <span className="hr-recent-ask">Eliminarla anche su Discord?</span>
+                        {d.messageId ? (
+                          <span className="hr-recent-ask">Eliminarla anche su Discord?</span>
+                        ) : (
+                          <input
+                            className="hr-recent-link"
+                            autoFocus
+                            placeholder="Link del messaggio su Discord"
+                            title="Su Discord: tasto destro sul messaggio › Copia link del messaggio"
+                            value={delLink}
+                            onChange={(e) => setDelLink(e.target.value)}
+                          />
+                        )}
                         <button type="button" className="btn-ghost is-danger" onClick={() => removeDelivery(d)}>
                           <Trash2 size={13} strokeWidth={2} />
                           Elimina
                         </button>
-                        <button type="button" className="btn-ghost" onClick={() => setConfirmDel(null)}>
+                        <button
+                          type="button"
+                          className="btn-ghost"
+                          onClick={() => {
+                            setConfirmDel(null);
+                            setDelLink("");
+                          }}
+                        >
                           Annulla
                         </button>
                       </div>
@@ -665,6 +710,9 @@ export default function EquipmentRelease({ profile }) {
           <p className="hr-hint">
             Chi ha compilato una consegna può correggerla una sola volta entro 15 minuti dall&apos;invio: il messaggio su
             Discord si aggiorna da solo.
+            {isOwner
+              ? " Per eliminare una consegna inviata prima dell'aggiornamento incolla il link del messaggio (su Discord: tasto destro › Copia link del messaggio)."
+              : ""}
           </p>
         </section>
       </form>

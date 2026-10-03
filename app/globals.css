@@ -2762,6 +2762,12 @@ button {
   white-space: nowrap;
 }
 
+.hr-card .hr-recent-link {
+  width: 260px;
+  padding: 7px 10px;
+  font-size: 12.5px;
+}
+
 .hr-recent-ask {
   font-size: 12px;
   color: #e0625c;
@@ -2798,6 +2804,10 @@ button {
     align-self: flex-start;
     flex-wrap: wrap;
     white-space: normal;
+  }
+
+  .hr-card .hr-recent-link {
+    width: 100%;
   }
 }
 
