@@ -137,7 +137,7 @@ export default function EquipmentRelease({ profile }) {
   }, []);
 
   const nextNumber = (counter ?? 0) + 1;
-  const iconUrl = typeof window !== "undefined" ? `${window.location.origin}/assets/stemma-polizia.png` : "";
+  const iconUrl = typeof window !== "undefined" ? `${window.location.origin}/assets/stemma-polizia-quadrato.png` : "";
   const embed = editing
     ? buildEquipmentEmbed(form, { nome: editing.byNome, discordId: editing.by }, editing.number, iconUrl, profile)
     : buildEquipmentEmbed(form, profile, nextNumber, iconUrl);
