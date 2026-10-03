@@ -1,18 +1,29 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
-import { doc, runTransaction, serverTimestamp, updateDoc } from "firebase/firestore";
-import { Bold, Italic, Plus, Send, Trash2, Underline, UserSearch, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { doc, limit, orderBy, runTransaction, serverTimestamp, updateDoc } from "firebase/firestore";
+import { Bold, Clock, Italic, PencilLine, Plus, Save, Send, Trash2, Underline, UserSearch, X } from "lucide-react";
 import { db } from "@/lib/firebaseClient";
+import { tsMillis, fmtTimestamp } from "@/lib/dates";
 import {
   ARMERIA,
   CATEGORIE_CONSEGNA,
+  EDIT_WINDOW_MS,
+  EQUIP_THREAD_ID,
+  HR_OWNER_ID,
+  MULTA_PERDITA,
+  WEBHOOK_AVATAR,
+  WEBHOOK_USERNAME,
   buildEquipmentEmbed,
+  categoriaOf,
+  deliveryTotal,
   embedProblems,
   euro,
-  itemsTotal,
   lineTotal,
+  multaOf,
+  webhookMessageUrl,
 } from "@/lib/hr";
+import { useCollection } from "../ui/useCollection";
 import EmbedPreview from "./EmbedPreview";
 import { useEquipCounter, useHrConfig, useRoster } from "./useHr";
 
@@ -23,9 +34,34 @@ const emptyForm = () => ({
   matricola: "",
   seriale: "",
   motivo: "",
-  categoria: CATEGORIE_CONSEGNA[0],
+  categoria: "",
+  armadietto: "",
   items: [{ ...EMPTY_ITEM }],
 });
+
+const formFrom = (d) => ({
+  discordId: d.destinatario?.discordId || "",
+  nome: d.destinatario?.nome || "",
+  matricola: d.destinatario?.matricola || "",
+  seriale: d.seriale || "",
+  motivo: d.motivo || "",
+  categoria: d.categoria || "",
+  armadietto: d.armadietto || "",
+  items: d.items?.length ? d.items.map((it) => ({ quantita: it.quantita, oggetto: it.oggetto })) : [{ ...EMPTY_ITEM }],
+});
+
+// Il responsabile modifica sempre; chi ha compilato una sola volta e
+// solo entro 15 minuti dall'invio. Restituisce i ms rimasti (Infinity per
+// il responsabile) o 0 se non si può.
+function editTimeLeft(d, me, now) {
+  if (me === HR_OWNER_ID) return Infinity;
+  if (d.by !== me || (d.edits || 0) > 0 || d.status === "pending") return 0;
+  const created = tsMillis(d.createdAt);
+  if (!created) return 0;
+  return Math.max(0, created + EDIT_WINDOW_MS - now);
+}
+
+const minutesLeft = (ms) => `${Math.min(EDIT_WINDOW_MS / 60000, Math.max(1, Math.ceil(ms / 60000)))} min`;
 
 const MARKS = { b: "**", i: "*", u: "__" };
 
@@ -86,15 +122,29 @@ export default function EquipmentRelease({ profile }) {
   const roster = useRoster();
   const config = useHrConfig();
   const counter = useEquipCounter();
+  const me = profile.discordId;
   const [form, setForm] = useState(emptyForm);
   const [active, setActive] = useState(null);
   const [status, setStatus] = useState(null);
+  const [editing, setEditing] = useState(null);
+  const [now, setNow] = useState(() => Date.now());
   const refs = useRef({});
+  const recent = useCollection("hrEquipment", [orderBy("number", "desc"), limit(12)], [], { sort: null });
+
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 10000);
+    return () => clearInterval(t);
+  }, []);
 
   const nextNumber = (counter ?? 0) + 1;
   const iconUrl = typeof window !== "undefined" ? `${window.location.origin}/assets/stemma-polizia.png` : "";
-  const embed = buildEquipmentEmbed(form, profile, nextNumber, iconUrl);
-  const total = itemsTotal(form.items);
+  const embed = editing
+    ? buildEquipmentEmbed(form, { nome: editing.byNome, discordId: editing.by }, editing.number, iconUrl, profile)
+    : buildEquipmentEmbed(form, profile, nextNumber, iconUrl);
+  const total = deliveryTotal(form);
+  const kind = categoriaOf(form.categoria)?.key;
+  const live = editing && (recent || []).find((d) => d.number === editing.number);
+  const editLeft = editing ? editTimeLeft(live || editing, me, now) : 0;
   const names = useMemo(() => {
     const m = {};
     for (const a of roster || []) m[a.id] = a.nome;
@@ -143,15 +193,92 @@ export default function EquipmentRelease({ profile }) {
   const setItem = (i, patch) =>
     setForm((f) => ({ ...f, items: f.items.map((it, k) => (k === i ? { ...it, ...patch } : it)) }));
 
-  async function send() {
-    const webhook = config?.equipWebhook;
+  function invalid() {
     const problems = embedProblems(embed);
-    if (!webhook) return setStatus({ kind: "error", text: "Webhook non configurato: chiedi al responsabile di impostarlo in Gestione accessi." });
-    if (!form.nome.trim()) return setStatus({ kind: "error", text: "Indica a chi viene consegnato l'equipaggiamento." });
-    if (!form.items.some((it) => it.oggetto && Number(it.quantita) > 0)) {
-      return setStatus({ kind: "error", text: "Scegli almeno un oggetto dall'armeria con una quantità." });
+    if (!form.nome.trim()) return "Indica a chi viene consegnato l'equipaggiamento.";
+    if (!kind) return "Scegli la categoria della consegna.";
+    if (kind === "ritirato" && !form.armadietto.trim()) return "Indica il numero dell'armadietto di deposito.";
+    if (!form.items.some((it) => it.oggetto && Number(it.quantita) > 0)) return "Scegli almeno un oggetto dall'armeria con una quantità.";
+    return problems[0] || null;
+  }
+
+  const record = () => ({
+    destinatario: { discordId: form.discordId, nome: form.nome, matricola: form.matricola },
+    seriale: form.seriale,
+    motivo: form.motivo,
+    categoria: form.categoria,
+    armadietto: kind === "ritirato" ? form.armadietto.trim().slice(0, 40) : "",
+    items: form.items
+      .filter((it) => it.oggetto)
+      .map((it) => ({ quantita: Number(it.quantita) || 0, oggetto: it.oggetto, prezzo: lineTotal(it) })),
+    multa: multaOf(form),
+    totale: total,
+  });
+
+  function startEdit(d) {
+    setEditing(d);
+    setForm(formFrom(d));
+    setStatus(null);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function stopEdit() {
+    setEditing(null);
+    setForm(emptyForm());
+  }
+
+  async function saveEdit() {
+    const problem = invalid();
+    if (problem) return setStatus({ kind: "error", text: problem });
+    if (!editLeft) return setStatus({ kind: "error", text: "Il tempo per modificare questa consegna è scaduto." });
+    const n = editing.number;
+    setStatus({ kind: "busy", text: "Salvataggio in corso…" });
+    try {
+      await updateDoc(doc(db, "hrEquipment", String(n)), {
+        ...record(),
+        edits: ((live || editing).edits || 0) + 1,
+        editedBy: me,
+        editedNome: profile.nome,
+        editedAt: serverTimestamp(),
+      });
+    } catch {
+      return setStatus({ kind: "error", text: "Modifica non consentita: il tempo è scaduto o l'hai già modificata una volta." });
     }
-    if (problems.length) return setStatus({ kind: "error", text: problems[0] });
+
+    const webhook = config?.equipWebhook;
+    const messageId = (live || editing).messageId;
+    let discordOk = false;
+    if (webhook && messageId) {
+      try {
+        const res = await fetch(webhookMessageUrl(webhook, messageId), {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ embeds: [embed], allowed_mentions: { parse: [] } }),
+        });
+        discordOk = res.ok;
+      } catch {
+        discordOk = false;
+      }
+    }
+    stopEdit();
+    setStatus(
+      discordOk
+        ? { kind: "ok", text: `Consegna #${n} modificata, anche su Discord.` }
+        : {
+            kind: "error",
+            text: `Consegna #${n} modificata nel registro, ma il messaggio su Discord non è stato aggiornato${
+              messageId ? " (webhook cambiato o messaggio eliminato)" : " (consegna inviata prima di questa funzione)"
+            }.`,
+          }
+    );
+  }
+
+  async function send() {
+    if (editing) return saveEdit();
+    const webhook = config?.equipWebhook;
+    if (!webhook) return setStatus({ kind: "error", text: "Webhook non configurato: chiedi al responsabile di impostarlo in Gestione accessi." });
+    const problem = invalid();
+    if (problem) return setStatus({ kind: "error", text: problem });
 
     setStatus({ kind: "busy", text: "Invio in corso…" });
     let number;
@@ -165,14 +292,7 @@ export default function EquipmentRelease({ profile }) {
           number: n,
           by: profile.discordId,
           byNome: profile.nome,
-          destinatario: { discordId: form.discordId, nome: form.nome, matricola: form.matricola },
-          seriale: form.seriale,
-          motivo: form.motivo,
-          categoria: form.categoria,
-          items: form.items
-            .filter((it) => it.oggetto)
-            .map((it) => ({ quantita: Number(it.quantita) || 0, oggetto: it.oggetto, prezzo: lineTotal(it) })),
-          totale: total,
+          ...record(),
           status: "pending",
           createdAt: serverTimestamp(),
         });
@@ -183,21 +303,32 @@ export default function EquipmentRelease({ profile }) {
     }
 
     const payload = {
+      username: WEBHOOK_USERNAME,
+      avatar_url: WEBHOOK_AVATAR,
       embeds: [buildEquipmentEmbed(form, profile, number, iconUrl)],
       allowed_mentions: { parse: [] },
     };
     let ok = false;
+    let messageId = "";
     try {
-      const res = await fetch(`${webhook}?wait=true`, {
+      const url = new URL(webhook);
+      url.searchParams.set("wait", "true");
+      url.searchParams.set("thread_id", EQUIP_THREAD_ID);
+      const res = await fetch(url.toString(), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
       ok = res.ok;
+      if (ok) messageId = String((await res.json().catch(() => ({}))).id || "");
     } catch {
       ok = false;
     }
-    updateDoc(doc(db, "hrEquipment", String(number)), { status: ok ? "sent" : "error", by: profile.discordId }).catch(() => {});
+    updateDoc(doc(db, "hrEquipment", String(number)), {
+      status: ok ? "sent" : "error",
+      by: profile.discordId,
+      ...(/^[0-9]{5,25}$/.test(messageId) ? { messageId } : {}),
+    }).catch(() => {});
 
     if (ok) {
       setStatus({ kind: "ok", text: `Consegna #${number} inviata su Discord.` });
@@ -219,6 +350,25 @@ export default function EquipmentRelease({ profile }) {
           send();
         }}
       >
+        {editing ? (
+          <div className="hr-editing">
+            <PencilLine size={16} strokeWidth={2} />
+            <div>
+              <strong>Stai modificando la consegna #{editing.number}</strong>
+              <small>
+                {editLeft === Infinity
+                  ? "Come responsabile puoi modificarla quando vuoi."
+                  : editLeft
+                    ? `Puoi salvare una sola modifica, entro ${minutesLeft(editLeft)}.`
+                    : "Il tempo per modificarla è scaduto."}
+              </small>
+            </div>
+            <button type="button" className="btn-ghost" onClick={stopEdit}>
+              Annulla modifica
+            </button>
+          </div>
+        ) : null}
+
         <section className="hr-card">
           <h3>Destinatario</h3>
           <AgentPicker
@@ -276,15 +426,39 @@ export default function EquipmentRelease({ profile }) {
             <span>Motivo richiesta</span>
             <textarea rows={3} placeholder="Rifornimento munizioni, Dotazione Beretta PMX" {...bind("motivo")} />
           </label>
-          <label>
-            <span>Categoria consegna</span>
-            <input list="hr-categorie" {...bind("categoria")} />
-            <datalist id="hr-categorie">
-              {CATEGORIE_CONSEGNA.map((c) => (
-                <option key={c} value={c} />
-              ))}
-            </datalist>
-          </label>
+        </section>
+
+        <section className="hr-card">
+          <h3>Categoria consegna</h3>
+          <div className="hr-cats" role="radiogroup" aria-label="Categoria consegna">
+            {CATEGORIE_CONSEGNA.map((c) => {
+              const on = form.categoria === c.label;
+              return (
+                <button
+                  key={c.key}
+                  type="button"
+                  role="radio"
+                  aria-checked={on}
+                  className={`hr-cat${on ? " is-active" : ""}`}
+                  onClick={() => setValue("categoria", c.label)}
+                >
+                  <strong>{c.label}</strong>
+                  <span>{c.text}</span>
+                </button>
+              );
+            })}
+          </div>
+          {kind === "ritirato" ? (
+            <label>
+              <span>N. armadietto di deposito</span>
+              <input
+                maxLength={40}
+                placeholder="es. 27"
+                value={form.armadietto}
+                onChange={(e) => setValue("armadietto", e.target.value)}
+              />
+            </label>
+          ) : null}
         </section>
 
         <section className="hr-card">
@@ -343,27 +517,92 @@ export default function EquipmentRelease({ profile }) {
               Aggiungi oggetto
             </button>
             <div className="hr-total">
-              Totale <strong>{euro(total)}</strong>
+              {kind === "perso" ? <small>Multa {euro(MULTA_PERDITA)} inclusa ·</small> : null}
+              {kind === "ritirato" ? "Valore" : "Totale"} <strong>{euro(total)}</strong>
             </div>
           </div>
         </section>
 
         <div className="hr-actions">
-          <button type="button" className="btn-ghost" onClick={() => setForm(emptyForm())}>
-            <Trash2 size={14} strokeWidth={2} />
-            Svuota
-          </button>
-          <button type="submit" className="btn-accent" disabled={status?.kind === "busy"}>
-            <Send size={15} strokeWidth={2} />
-            Invia consegna #{nextNumber}
-          </button>
+          {editing ? (
+            <>
+              <button type="button" className="btn-ghost" onClick={stopEdit}>
+                <X size={14} strokeWidth={2} />
+                Annulla
+              </button>
+              <button type="submit" className="btn-accent" disabled={status?.kind === "busy" || !editLeft}>
+                <Save size={15} strokeWidth={2} />
+                Salva modifiche #{editing.number}
+              </button>
+            </>
+          ) : (
+            <>
+              <button type="button" className="btn-ghost" onClick={() => setForm(emptyForm())}>
+                <Trash2 size={14} strokeWidth={2} />
+                Svuota
+              </button>
+              <button type="submit" className="btn-accent" disabled={status?.kind === "busy"}>
+                <Send size={15} strokeWidth={2} />
+                Invia consegna #{nextNumber}
+              </button>
+            </>
+          )}
         </div>
         {status ? <p className={`hr-status is-${status.kind}`}>{status.text}</p> : null}
+
+        <section className="hr-card">
+          <h3>Ultime consegne</h3>
+          {recent === null ? (
+            <p className="hr-hint">Caricamento…</p>
+          ) : recent.length === 0 ? (
+            <p className="hr-hint">Nessuna consegna registrata.</p>
+          ) : (
+            <ul className="hr-recent">
+              {recent.map((d) => {
+                const left = editTimeLeft(d, me, now);
+                return (
+                  <li key={d.id} className={editing?.number === d.number ? "is-editing" : ""}>
+                    <div>
+                      <strong>
+                        #{d.number} · {d.destinatario?.nome || "—"}
+                      </strong>
+                      <small>
+                        {d.categoria || "Senza categoria"} · {euro(d.totale || 0)} · {d.byNome} · {fmtTimestamp(d.createdAt)}
+                        {d.edits ? ` · modificata${d.editedNome ? ` da ${d.editedNome}` : ""}` : ""}
+                      </small>
+                    </div>
+                    {left ? (
+                      <button type="button" className="btn-ghost" onClick={() => startEdit(d)} disabled={editing?.number === d.number}>
+                        <PencilLine size={13} strokeWidth={2} />
+                        Modifica
+                        {left !== Infinity ? (
+                          <span className="hr-recent-timer">
+                            <Clock size={11} strokeWidth={2.2} />
+                            {minutesLeft(left)}
+                          </span>
+                        ) : null}
+                      </button>
+                    ) : null}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          <p className="hr-hint">
+            Chi ha compilato una consegna può correggerla una sola volta entro 15 minuti dall&apos;invio: il messaggio su
+            Discord si aggiorna da solo.
+          </p>
+        </section>
       </form>
 
       <aside className="hr-preview">
-        <p className="hr-preview-title">Anteprima su Discord</p>
+        <p className="hr-preview-title">{editing ? `Anteprima modifica #${editing.number}` : "Anteprima su Discord"}</p>
         <div className="hr-preview-canvas">
+          <div className="dc-msg-head">
+            <img src={WEBHOOK_AVATAR} alt="" />
+            <strong>{WEBHOOK_USERNAME}</strong>
+            <span className="dc-app">APP</span>
+          </div>
           <EmbedPreview embed={embed} names={names} />
         </div>
       </aside>

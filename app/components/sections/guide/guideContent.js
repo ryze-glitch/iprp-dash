@@ -129,7 +129,11 @@ export const GUIDE_SECTIONS = [
     title: "Risorse Umane",
     who: "access",
     intro: "Rilascio dell'equipaggiamento con invio automatico su Discord. Accesso solo per chi è abilitato.",
-    all: ["Compila la consegna con l'anteprima del messaggio Discord e inviala."],
+    all: [
+      "Compila la consegna con l'anteprima del messaggio Discord e inviala.",
+      "Scegli la categoria giusta: Ordinanza (primo equipaggiamento di un Allievo), Supplementare, Perso (multa di €10.000 più il prezzo) o Ritirato (con il numero dell'armadietto di deposito).",
+      "Hai sbagliato? Puoi correggere la tua consegna una sola volta entro 15 minuti: il messaggio su Discord si aggiorna da solo.",
+    ],
     manager: [],
   },
   {

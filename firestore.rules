@@ -103,10 +103,35 @@ service cloud.firestore {
         && request.resource.data.number is int
         && string(request.resource.data.number) == number
         && request.resource.data.status == "pending";
-      allow update: if isHrMember(request.resource.data.by)
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["status", "by"])
-        && request.resource.data.status in ["sent", "error"];
+      // Esito dell'invio su Discord (con l'ID del messaggio, per poterlo
+      // modificare) oppure una correzione: chi ha compilato una volta sola
+      // entro 15 minuti dall'invio, il responsabile sempre. Tenere
+      // allineato con EDIT_WINDOW_MS in lib/hr.js.
+      allow update: if (isHrMember(request.resource.data.by)
+          && request.resource.data.by == resource.data.by
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["status", "by", "messageId"])
+          && request.resource.data.status in ["sent", "error"]
+          && (!("messageId" in request.resource.data) || request.resource.data.messageId.matches('^[0-9]{5,25}$')))
+        || (equipEditOk()
+          && (isHrOwner(request.resource.data.editedBy)
+            || (request.resource.data.editedBy == resource.data.by
+              && isHrMember(resource.data.by)
+              && resource.data.get("edits", 0) == 0
+              && resource.data.status != "pending"
+              && request.time < resource.data.createdAt + duration.value(15, "m"))));
       allow delete: if false;
+    }
+
+    function equipEditOk() {
+      let d = request.resource.data;
+      return d.diff(resource.data).affectedKeys().hasOnly(["destinatario", "seriale", "motivo", "categoria", "armadietto", "items", "multa", "totale", "edits", "editedBy", "editedNome", "editedAt"])
+        && d.edits == resource.data.get("edits", 0) + 1
+        && d.editedNome is string
+        && d.editedAt == request.time
+        && d.categoria is string && d.categoria.size() <= 80
+        && d.armadietto is string && d.armadietto.size() <= 40
+        && d.items is list && d.items.size() <= 50
+        && d.multa is number && d.totale is number;
     }
   
 

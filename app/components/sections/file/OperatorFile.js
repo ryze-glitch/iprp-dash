@@ -402,7 +402,7 @@ export default function OperatorFile({ profile, roster, param }) {
                     <small>{euro(e.totale || 0)}</small>
                   </div>
                   <small>
-                    {fmtTimestamp(e.createdAt)} · {(e.items || []).map((it) => `${it.quantita}× ${it.oggetto}`).join(", ") || "—"}
+                    {fmtTimestamp(e.createdAt)}{e.categoria ? ` · ${e.categoria}` : ""} · {(e.items || []).map((it) => `${it.quantita}× ${it.oggetto}`).join(", ") || "—"}
                   </small>
                 </li>
               ))}
