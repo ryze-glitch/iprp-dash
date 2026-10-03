@@ -18,8 +18,8 @@ const WHO_LABEL = { manager: "Dirigenza", owner: "Responsabile", access: "Su abi
 export default function GuideView({ profile }) {
   const manager = isManager(profile);
   const owner = profile.discordId === HR_OWNER_ID;
-  const { allowed: hrAllowed } = useAccess("hrAccess", profile.discordId);
-  const { allowed: invAllowed } = useAccess("invAccess", profile.discordId);
+  const { allowed: hrAllowed } = useAccess("hrAccess", profile);
+  const { allowed: invAllowed } = useAccess("invAccess", profile);
   const [open, setOpen] = useState(null);
   const [faq, setFaq] = useState(null);
 

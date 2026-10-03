@@ -294,7 +294,7 @@ function DossierDetail({ dossier: d, profile, nameOf, onBack, onEdit }) {
 
 export default function InvestigationsView({ profile, roster }) {
   const me = profile.discordId;
-  const { allowed, isOwner } = useAccess("invAccess", me);
+  const { allowed, isOwner } = useAccess("invAccess", profile);
   const [tab, setTab] = useState("open");
   const [q, setQ] = useState("");
   const [openId, setOpenId] = useState(null);
@@ -317,7 +317,10 @@ export default function InvestigationsView({ profile, roster }) {
       <div className="hr-denied">
         <Lock size={22} strokeWidth={1.8} />
         <h3>Accesso riservato</h3>
-        <p>Non sei abilitato alla sezione Investigativa. Chiedi al responsabile di aggiungerti.</p>
+        <p>
+          Investigativa è riservata a chi ha il ruolo Squadra Mobile su Discord. Se lo hai appena ricevuto premi “Aggiorna”
+          nella barra delle azioni.
+        </p>
       </div>
     );
   }

@@ -6,7 +6,7 @@ import { Bell, Check, Crown, Eye, EyeOff, Search, Send, UserMinus, UserPlus, Web
 import { db } from "@/lib/firebaseClient";
 import { logAction } from "@/lib/audit";
 import { DISCORD_KINDS, NOTIFY_KINDS } from "@/lib/notify";
-import { HR_OWNER_ID } from "@/lib/hr";
+import { HR_OWNER_ID, ROLE_ACCESS } from "@/lib/hr";
 import { rankLabel } from "@/lib/ranks";
 import { useAccessMembers, useEquipCounter, useHrConfig, useRoster } from "./useHr";
 
@@ -209,7 +209,10 @@ function NotifySettings({ profile }) {
 // Elenco abilitati di una sezione riservata (col: hrAccess, invAccess).
 export function AccessList({ profile, col, title }) {
   const roster = useRoster();
-  const members = useAccessMembers(col, true);
+  const rule = ROLE_ACCESS[col];
+  const allMembers = useAccessMembers(col, true);
+  // Investigativa: contano solo gli accessi automatici per ruolo
+  const members = allMembers && (rule.manual ? allMembers : allMembers.filter((m) => m.auto));
   const [q, setQ] = useState("");
   const [error, setError] = useState(null);
 
@@ -246,13 +249,17 @@ export function AccessList({ profile, col, title }) {
     <section className="hr-card">
       <h3>{title}</h3>
       <p className="hr-hint">
-        Solo tu puoi aggiungere o togliere persone. Le modifiche valgono subito, anche per chi ha già la pagina aperta.
+        {rule.manual
+          ? `Entra in automatico chi ha il ruolo ${rule.label} su Discord. In più puoi abilitare a mano altre persone: solo tu puoi aggiungerle o toglierle, e le modifiche valgono subito.`
+          : `Entra solo chi ha il ruolo ${rule.label} su Discord: per dare o togliere l'accesso cambia il ruolo sul server. L'elenco si aggiorna quando la persona apre la dashboard.`}
       </p>
-      <label className="hr-input-icon">
-        <Search size={15} strokeWidth={1.9} />
-        <input type="search" placeholder="Cerca un agente da abilitare" value={q} onChange={(e) => setQ(e.target.value)} />
-      </label>
-      {candidates.length ? (
+      {rule.manual ? (
+        <label className="hr-input-icon">
+          <Search size={15} strokeWidth={1.9} />
+          <input type="search" placeholder="Cerca un agente da abilitare" value={q} onChange={(e) => setQ(e.target.value)} />
+        </label>
+      ) : null}
+      {rule.manual && candidates.length ? (
         <ul className="hr-people">
           {candidates.map((a) => (
             <li key={a.id}>
@@ -271,7 +278,7 @@ export function AccessList({ profile, col, title }) {
         </ul>
       ) : null}
 
-      <p className="hr-subtitle">Abilitati</p>
+      <p className="hr-subtitle">{rule.manual ? "Abilitati" : `Con il ruolo ${rule.label}`}</p>
       <ul className="hr-people">
         <li className="is-owner">
           <div>
@@ -288,12 +295,17 @@ export function AccessList({ profile, col, title }) {
               <strong>{m.nome}</strong>
               <small>
                 {m.matricola} · {rankLabel(m.qualifica)}
+                {m.auto ? ` · ruolo ${rule.label}` : " · abilitato a mano"}
               </small>
             </div>
-            <button type="button" className="btn-ghost is-danger" onClick={() => setAccess({ id: m.id, ...m }, false)}>
-              <UserMinus size={14} strokeWidth={2} />
-              Rimuovi
-            </button>
+            {m.auto ? (
+              <span className="badge is-info">Ruolo Discord</span>
+            ) : (
+              <button type="button" className="btn-ghost is-danger" onClick={() => setAccess({ id: m.id, ...m }, false)}>
+                <UserMinus size={14} strokeWidth={2} />
+                Rimuovi
+              </button>
+            )}
           </li>
         ))}
       </ul>

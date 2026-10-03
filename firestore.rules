@@ -61,6 +61,24 @@ service cloud.firestore {
       return id == "1387684968536477756"; // tenere allineato con lib/hr.js
     }
 
+    // Accesso automatico per ruolo Discord (Addetto/Funzionario per Risorse
+    // Umane, Squadra Mobile per Investigativa): lo scrive la persona stessa
+    // all'apertura della dashboard, perché le regole non vedono i ruoli.
+    // Non può spegnere un'abilitazione data a mano dal responsabile.
+    function roleAccessSelfOk(discordId) {
+      let d = request.resource.data;
+      return d.updatedBy == discordId
+        && inRoster(discordId)
+        && d.keys().hasOnly(["nome", "matricola", "qualifica", "active", "auto", "updatedBy", "updatedAt"])
+        && d.auto == true
+        && d.active is bool
+        && d.updatedAt == request.time
+        && (resource == null
+          || resource.data.get("auto", false) == true
+          || resource.data.active == false
+          || d.active == true);
+    }
+
     function isHrMember(id) {
       let path = /databases/$(database)/documents/hrAccess/$(id);
       return isHrOwner(id) || (exists(path) && get(path).data.active == true);
@@ -68,11 +86,12 @@ service cloud.firestore {
 
     match /hrAccess/{discordId} {
       allow read: if true;
-      allow create, update: if isHrOwner(request.resource.data.updatedBy)
-        && request.resource.data.keys().hasOnly(["nome", "matricola", "qualifica", "active", "updatedBy", "updatedAt"])
-        && request.resource.data.active is bool
-        && request.resource.data.updatedAt == request.time
-        && exists(/databases/$(database)/documents/roster/$(discordId));
+      allow create, update: if (isHrOwner(request.resource.data.updatedBy)
+          && request.resource.data.keys().hasOnly(["nome", "matricola", "qualifica", "active", "updatedBy", "updatedAt"])
+          && request.resource.data.active is bool
+          && request.resource.data.updatedAt == request.time
+          && exists(/databases/$(database)/documents/roster/$(discordId)))
+        || roleAccessSelfOk(discordId);
       allow delete: if false;
     }
 
@@ -409,16 +428,18 @@ service cloud.firestore {
     // Investigativa: accesso gestito dal responsabile come per HR.
     function isInvMember(id) {
       let path = /databases/$(database)/documents/invAccess/$(id);
-      return id is string && (isHrOwner(id) || (exists(path) && get(path).data.active == true));
+      return id is string && (isHrOwner(id)
+        || (exists(path) && get(path).data.active == true && get(path).data.get("auto", false) == true));
     }
 
     match /invAccess/{discordId} {
       allow read: if true;
-      allow create, update: if isHrOwner(request.resource.data.updatedBy)
-        && request.resource.data.keys().hasOnly(["nome", "matricola", "qualifica", "active", "updatedBy", "updatedAt"])
-        && request.resource.data.active is bool
-        && request.resource.data.updatedAt == request.time
-        && exists(/databases/$(database)/documents/roster/$(discordId));
+      allow create, update: if (isHrOwner(request.resource.data.updatedBy)
+          && request.resource.data.keys().hasOnly(["nome", "matricola", "qualifica", "active", "updatedBy", "updatedAt"])
+          && request.resource.data.active is bool
+          && request.resource.data.updatedAt == request.time
+          && exists(/databases/$(database)/documents/roster/$(discordId)))
+        || roleAccessSelfOk(discordId);
       allow delete: if false;
     }
 

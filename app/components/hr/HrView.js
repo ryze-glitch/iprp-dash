@@ -9,7 +9,7 @@ import AccessManager from "./AccessManager";
 import { useHrAccess } from "./useHr";
 
 export default function HrView({ profile }) {
-  const { allowed, isOwner } = useHrAccess(profile.discordId);
+  const { allowed, isOwner } = useHrAccess(profile);
   const [tab, setTab] = useState("equip");
 
   if (allowed === undefined) {
@@ -21,7 +21,10 @@ export default function HrView({ profile }) {
       <div className="hr-denied">
         <Lock size={22} strokeWidth={1.8} />
         <h3>Accesso riservato</h3>
-        <p>Non sei abilitato alla sezione Risorse Umane. Chiedi al responsabile di aggiungerti.</p>
+        <p>
+          Risorse Umane è per chi ha il ruolo Addetto o Funzionario su Discord. Se hai appena ricevuto il ruolo premi
+          “Aggiorna” nella barra delle azioni, altrimenti chiedi al responsabile di abilitarti.
+        </p>
       </div>
     );
   }

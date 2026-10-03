@@ -1,29 +1,70 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { collection, doc, onSnapshot } from "firebase/firestore";
+import { collection, doc, getDoc, onSnapshot, serverTimestamp, setDoc } from "firebase/firestore";
 import { db } from "@/lib/firebaseClient";
-import { HR_OWNER_ID } from "@/lib/hr";
+import { hasAnyRole } from "@/lib/discordRoles";
+import { HR_OWNER_ID, ROLE_ACCESS } from "@/lib/hr";
 
 // Accesso a una sezione riservata (hrAccess, invAccess): il responsabile
-// entra sempre, gli altri se abilitati. undefined = ancora in caricamento.
-export function useAccess(col, discordId) {
+// entra sempre, chi ha il ruolo Discord previsto pure; in Risorse Umane
+// anche chi è abilitato a mano. undefined = ancora in caricamento.
+export function useAccess(col, profile) {
+  const discordId = profile?.discordId;
+  const rule = ROLE_ACCESS[col];
   const isOwner = discordId === HR_OWNER_ID;
-  const [allowed, setAllowed] = useState(isOwner ? true : undefined);
+  const byRole = hasAnyRole(profile?.roleIds, rule.roles);
+  const fixed = isOwner || byRole ? true : rule.manual ? null : false;
+  const [manual, setManual] = useState(undefined);
 
   useEffect(() => {
-    if (isOwner || !discordId) return undefined;
+    if (fixed !== null || !discordId) return undefined;
     return onSnapshot(
       doc(db, col, discordId),
-      (snap) => setAllowed(snap.exists() && snap.data().active === true),
-      () => setAllowed(false)
+      (snap) => setManual(snap.exists() && snap.data().active === true),
+      () => setManual(false)
     );
-  }, [col, discordId, isOwner]);
+  }, [col, discordId, fixed]);
 
-  return { allowed, isOwner };
+  return { allowed: fixed ?? manual, isOwner, byRole };
 }
 
-export const useHrAccess = (discordId) => useAccess("hrAccess", discordId);
+export const useHrAccess = (profile) => useAccess("hrAccess", profile);
+
+// Le regole del database non vedono i ruoli Discord: all'apertura della
+// dashboard si tiene allineato il proprio documento di accesso automatico
+// (attivo se si ha il ruolo, spento se lo si è perso). Le abilitazioni
+// date a mano dal responsabile non vengono toccate.
+export function useRoleAccessSync(profile) {
+  const id = profile?.discordId;
+  const roles = (profile?.roleIds || []).join(",");
+
+  useEffect(() => {
+    if (!id || id === HR_OWNER_ID) return;
+    for (const [col, rule] of Object.entries(ROLE_ACCESS)) {
+      const byRole = hasAnyRole(profile.roleIds, rule.roles);
+      getDoc(doc(db, col, id))
+        .then((snap) => {
+          const d = snap.exists() ? snap.data() : null;
+          const write = (active) =>
+            setDoc(doc(db, col, id), {
+              nome: profile.nome || "",
+              matricola: profile.matricola || "",
+              qualifica: profile.qualifica || "",
+              active,
+              auto: true,
+              updatedBy: id,
+              updatedAt: serverTimestamp(),
+            });
+          if (byRole && !(d?.active && (d.auto || rule.manual))) return write(true);
+          if (!byRole && d?.auto && d.active) return write(false);
+          return null;
+        })
+        .catch(() => {});
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id, roles]);
+}
 
 export function useAccessMembers(col, enabled) {
   const [members, setMembers] = useState(null);

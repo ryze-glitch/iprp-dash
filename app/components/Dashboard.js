@@ -13,7 +13,7 @@ import { SECTIONS } from "./sections/registry";
 import CommandPalette from "./search/CommandPalette";
 import WelcomeTour from "./sections/guide/WelcomeTour";
 import { isManager } from "@/lib/perm";
-import { useAccess, useRoster } from "./hr/useHr";
+import { useAccess, useRoleAccessSync, useRoster } from "./hr/useHr";
 import { openView, useRoute } from "./useView";
 
 export default function Dashboard({ profile, onLogout, onSync, syncing, onManagePhotos }) {
@@ -21,8 +21,9 @@ export default function Dashboard({ profile, onLogout, onSync, syncing, onManage
   const route = useRoute();
   const section = SECTIONS[route.view];
   const view = section ? route.view : "home";
-  const { allowed: hrAllowed } = useAccess("hrAccess", profile.discordId);
-  const { allowed: invAllowed } = useAccess("invAccess", profile.discordId);
+  useRoleAccessSync(profile);
+  const { allowed: hrAllowed } = useAccess("hrAccess", profile);
+  const { allowed: invAllowed } = useAccess("invAccess", profile);
   const restricted = { hr: hrAllowed, investigativa: invAllowed, promozioni: isManager(profile), statistiche: isManager(profile) };
   const roster = useRoster();
   const rank = rankInfo(profile.qualifica);

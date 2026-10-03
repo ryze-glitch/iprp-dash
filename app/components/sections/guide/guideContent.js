@@ -1,6 +1,6 @@
 // Testi della guida introduttiva. "who": chi può usare la sezione
 // (all = tutti, manager = dirigenza, owner = responsabile, access = chi è
-// abilitato dal responsabile). Le voci "manager" elencano ciò che può fare
+// ha il ruolo Discord previsto o è abilitato dal responsabile). Le voci "manager" elencano ciò che può fare
 // in più la dirigenza (da Vice Questore Aggiunto in su).
 export const GUIDE_SECTIONS = [
   {
@@ -119,7 +119,7 @@ export const GUIDE_SECTIONS = [
     icon: "Search",
     title: "Investigativa",
     who: "access",
-    intro: "Fascicoli d'indagine. Accesso solo per chi è abilitato dal responsabile.",
+    intro: "Fascicoli d'indagine. Accesso solo per chi ha il ruolo Squadra Mobile su Discord.",
     all: ["Apri fascicoli su persone, organizzazioni, veicoli o eventi e tieni il diario investigativo."],
     manager: [],
   },
@@ -128,7 +128,7 @@ export const GUIDE_SECTIONS = [
     icon: "Briefcase",
     title: "Risorse Umane",
     who: "access",
-    intro: "Rilascio dell'equipaggiamento con invio automatico su Discord. Accesso solo per chi è abilitato.",
+    intro: "Rilascio dell'equipaggiamento con invio automatico su Discord. Accesso per chi ha il ruolo Addetto o Funzionario, o è abilitato dal responsabile.",
     all: [
       "Compila la consegna con l'anteprima del messaggio Discord e inviala.",
       "Scegli la categoria giusta: Ordinanza (primo equipaggiamento di un Allievo), Supplementare, Perso (multa di €10.000 più il prezzo) o Ritirato (con il numero dell'armadietto di deposito).",
@@ -179,7 +179,7 @@ export const GUIDE_TIPS = [
 export const GUIDE_FAQ = [
   {
     q: "Perché una sezione è bloccata?",
-    a: "Alcune sezioni sono riservate: Promozioni e Statistiche alla dirigenza (da Vice Questore Aggiunto in su), Investigativa e Risorse Umane a chi è abilitato dal responsabile.",
+    a: "Alcune sezioni sono riservate: Promozioni e Statistiche alla dirigenza (da Vice Questore Aggiunto in su), Investigativa a chi ha il ruolo Squadra Mobile, Risorse Umane a chi ha il ruolo Addetto o Funzionario (o è abilitato dal responsabile). Se hai appena ricevuto il ruolo su Discord premi “Aggiorna”.",
   },
   {
     q: "Il mio grado o i miei ruoli non sono aggiornati.",
@@ -213,7 +213,7 @@ export const TOUR_STEPS = [
   {
     icon: "LayoutGrid",
     title: "I servizi",
-    text: "Dalla home apri ogni sezione con le card dei servizi. Quelle con il lucchetto sono riservate al tuo grado o a chi è abilitato.",
+    text: "Dalla home apri ogni sezione con le card dei servizi. Quelle con il lucchetto sono riservate al tuo grado o al tuo ruolo su Discord.",
   },
   {
     icon: "Bell",
