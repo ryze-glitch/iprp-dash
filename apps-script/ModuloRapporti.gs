@@ -48,7 +48,7 @@
 
 // Versione di questo file: la dashboard avvisa se lo script del modulo è
 // più vecchio (tenere uguale a FORM_SCRIPT_VERSION in useReportForm.js).
-var DR_VERSIONE = "2026-10-05.6";
+var DR_VERSIONE = "2026-10-05.7";
 var DR_FORM_ID = "1CGcFvVOVO2gfpik25VdGyqe6jqvm-c3HVMlVfBWDeSI";
 var DR_FIREBASE_PROJECT = "dash-pds";
 var DR_OWNER_ID = "1387684968536477756";
@@ -640,7 +640,9 @@ function drRevisione(req, user) {
   var content = drTestoRevisione(user, row, testo, req.note) + (modifica ? "\n-# ✏️ Valutazione modificata" : "");
   var mentions = { users: [user.id].concat(row.discordId ? [row.discordId] : []) };
   var messageId = drSnowflakeValido(req.messageId);
-  var inviato = modifica && messageId
+  // la modifica del messaggio si fa con il webhook dello script o il bot;
+  // con il solo worker la valutazione corretta arriva come messaggio nuovo
+  var inviato = modifica && messageId && (drBotToken() || drWebhook())
     ? drPubblica("modifica", messageId, { content: content, allowed_mentions: mentions })
     : drPubblica("nuovo", "", { content: content, allowed_mentions: mentions }, drMessaggioRapporto(row));
   if (!inviato.ok) return { ok: false, error: "discord_errore", status: inviato.status };
@@ -737,8 +739,9 @@ function drPubblica(azione, messageId, body, rispondiA) {
     // webhook non raggiungibile: si ripiega sul worker (senza ID)
   }
   drConNome(payload);
-  var url = CLOUDFLARE_WORKER_URL;
-  if (azione !== "nuovo") url += (url.indexOf("?") >= 0 ? "&" : "?") + "azione=" + azione + "&id=" + messageId;
+  // il worker sa solo pubblicare: niente modifiche o cancellazioni da lì
+  if (azione !== "nuovo") return { ok: false, status: 0, id: "" };
+  var url = drWorkerUrl("wait=true");
   var res = UrlFetchApp.fetch(url, { method: "post", contentType: "application/json", payload: JSON.stringify(payload), muteHttpExceptions: true });
   var code = res.getResponseCode();
   var data = null;
@@ -799,7 +802,15 @@ function drInviaDiscord(options) {
       console.log("webhook: " + err);
     }
   }
-  return UrlFetchApp.fetch(CLOUDFLARE_WORKER_URL, options);
+  return UrlFetchApp.fetch(drWorkerUrl("wait=true"), options);
+}
+
+// Indirizzo del worker con parametri: chiediamo sempre a Discord di
+// restituire il messaggio (?wait=true). Se il worker inoltra i parametri
+// riceviamo l'ID del messaggio, altrimenti non cambia niente.
+function drWorkerUrl(query) {
+  var u = String(CLOUDFLARE_WORKER_URL);
+  return query ? u + (u.indexOf("?") >= 0 ? "&" : "?") + query : u;
 }
 
 // Campo "📋 Revisione" dentro l'embed del rapporto (null = toglierlo).
