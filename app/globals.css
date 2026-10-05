@@ -10672,3 +10672,61 @@ button.gx-chip {
     padding-left: 10px;
   }
 }
+
+/* turni di servizio degli Addetti */
+.st-total {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 4px 0 0;
+  font-size: 14px;
+}
+
+.st-total span {
+  color: var(--ink-dim);
+}
+
+.st-content {
+  margin: 0 0 6px;
+  font-family: "gg sans", "Noto Sans", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  font-size: 14px;
+}
+
+.st-list {
+  grid-column: 1 / -1;
+}
+
+.st-people {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 8px;
+  margin: 0 0 14px;
+  padding: 0;
+  list-style: none;
+}
+
+.st-people li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--surface-2);
+}
+
+.st-people span {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.st-people small {
+  color: var(--ink-dim);
+  font-size: 12px;
+}
+
+.dc-footer {
+  white-space: pre-line;
+}

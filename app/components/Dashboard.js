@@ -72,7 +72,8 @@ export default function Dashboard({ profile, ownerMode = false, onLogout, onSync
   useRoleAccessSync(profile);
   const { allowed: hrAllowed } = useAccess("hrAccess", profile);
   const { allowed: invAllowed } = useAccess("invAccess", profile);
-  const restricted = { hr: hrAllowed, investigativa: invAllowed, promozioni: isManager(profile), statistiche: isManager(profile) };
+  const { allowed: staffAllowed } = useAccess("staffAccess", profile);
+  const restricted = { hr: hrAllowed || staffAllowed, investigativa: invAllowed, promozioni: isManager(profile), statistiche: isManager(profile) };
   const roster = useRoster();
   const rank = rankInfo(profile.qualifica);
   const { count: onlineCount, people: onlinePeople } = usePresence(profile);

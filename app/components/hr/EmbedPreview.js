@@ -31,7 +31,12 @@ export default function EmbedPreview({ embed, names = {} }) {
             ))}
           </div>
         ) : null}
-        {embed.footer ? <div className="dc-footer">{embed.footer.text}</div> : null}
+        {embed.footer || embed.timestamp ? (
+          <div className="dc-footer">
+            {embed.footer?.text}
+            {embed.timestamp ? ` • ${new Date(embed.timestamp).toLocaleString("it-IT", { dateStyle: "short", timeStyle: "short" })}` : ""}
+          </div>
+        ) : null}
       </div>
       {embed.thumbnail?.url ? <img className="dc-thumb" src={embed.thumbnail.url} alt="" /> : null}
     </div>
