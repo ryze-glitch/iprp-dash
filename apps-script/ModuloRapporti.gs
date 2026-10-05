@@ -48,7 +48,7 @@
 
 // Versione di questo file: la dashboard avvisa se lo script del modulo è
 // più vecchio (tenere uguale a FORM_SCRIPT_VERSION in useReportForm.js).
-var DR_VERSIONE = "2026-10-06.1";
+var DR_VERSIONE = "2026-10-06.2";
 var DR_FORM_ID = "1CGcFvVOVO2gfpik25VdGyqe6jqvm-c3HVMlVfBWDeSI";
 var DR_FIREBASE_PROJECT = "dash-pds";
 var DR_OWNER_ID = "1387684968536477756";
@@ -90,6 +90,7 @@ function doPost(e) {
     if (req.action === "settimanaRapporti") return drOut(drSettimana(req));
     if (req.action === "revisione") return drOut(drRevisione(req, user));
     if (req.action === "annullaRevisione") return drOut(drAnnullaRevisione(req, user));
+    if (req.action === "revisioneMultipla") return drOut(drRevisioneMultipla(req, user));
     return drOut({ ok: false, error: "unknown_action" });
   } catch (err) {
     return drOut({ ok: false, error: String((err && err.message) || err) });
@@ -675,17 +676,11 @@ var DR_STEMMA = "https://i.imgur.com/GrpzQKN.png";
 
 function drEmbedRevisione(user, row, valutazione, noteIn, modificata) {
   var note = String(noteIn || "").trim().slice(0, 1500) || "Nessuna";
-  var ora = Utilities.formatDate(new Date(row.at), Session.getScriptTimeZone() || "Europe/Rome", "HH:mm");
-  var autore = row.discordId ? "<@" + row.discordId + ">" : row.nome || "—";
-  var link = drLinkRapporto(row);
-  var data = drDataIt(row.data);
   var id = row.n ? "N° " + row.n : "";
   var righe = [
     "**Revisionato Da:** <@" + user.id + ">",
     "**Valutazione:** " + DR_VALUTAZIONI[valutazione],
     "**Note Aggiuntive:** " + note,
-    "",
-    "**Rapporto Redatto Da:** " + autore + " **del:** " + (link ? "[" + data + "](" + link + ")" : data) + " **alle Ore:** " + ora,
   ];
   return {
     color: DR_COLORI[valutazione] || 0x3498db,
@@ -699,6 +694,98 @@ function drEmbedRevisione(user, row, valutazione, noteIn, modificata) {
     },
     timestamp: new Date().toISOString(),
   };
+}
+
+// --- correzione multipla: più rapporti in un solo embed ---------------
+var DR_MAX_LISTA = 10;
+var DR_DIVISORE = "━━━━━━━━━━━━━━━━━━━━━━";
+
+function drEmbedLista(revisoreId, voci) {
+  var blocchi = voci.map(function (v) {
+    var r = v.row;
+    var autore = r.discordId ? "<@" + r.discordId + ">" : r.nome || "—";
+    var note = String(v.note || "").trim().slice(0, 300) || "Nessuna";
+    return [
+      "**📄 Rapporto " + (r.n ? "N° " + r.n : "") + "** · " + autore,
+      "**Servizio:** " + drOrari(r).replace(/^N° \d+ · /, "").replace(/^Servizio del /, "del "),
+      "**Valutazione:** " + DR_VALUTAZIONI[v.valutazione],
+      "**Note Aggiuntive:** " + note + (v.modificata ? " *(modificata)*" : ""),
+    ].join("\n");
+  });
+  var ids = voci
+    .map(function (v) {
+      return v.row.n ? "N° " + v.row.n : "";
+    })
+    .filter(Boolean);
+  return {
+    color: 0x3498db,
+    author: { name: "Revisione Rapporti - IPRP XI", icon_url: DR_STEMMA },
+    title: "REVISIONE RAPPORTI DI SERVIZIO",
+    description: ("**Revisionato Da:** <@" + revisoreId + ">\n" + DR_DIVISORE + "\n" + blocchi.join("\n" + DR_DIVISORE + "\n")).slice(0, 4000),
+    thumbnail: { url: DR_STEMMA },
+    footer: {
+      text: (voci.length === 1 ? "1 rapporto revisionato" : voci.length + " rapporti revisionati") + (ids.length ? "  │  " + ids.join(", ") : ""),
+      icon_url: DR_STEMMA,
+    },
+    timestamp: new Date().toISOString(),
+  };
+}
+
+// Voci della lista: rapporto esistente, valutazione valida, mai il proprio.
+function drVoci(lista, revisoreId) {
+  if (!lista || !lista.length) return { error: "lista_vuota" };
+  if (lista.length > DR_MAX_LISTA) return { error: "lista_troppo_lunga" };
+  var voci = [];
+  for (var i = 0; i < lista.length; i++) {
+    var v = lista[i] || {};
+    if (!DR_VALUTAZIONI[v.valutazione]) return { error: "valutazione_non_valida" };
+    var row = drRigaRapporto(v);
+    if (!row) return { error: "rapporto_non_trovato" };
+    if (row.discordId === revisoreId) return { error: "proprio_rapporto" };
+    voci.push({ row: row, valutazione: v.valutazione, note: v.note, modificata: Boolean(v.modificata) });
+  }
+  return { voci: voci };
+}
+
+function drCorpoLista(revisoreId, voci) {
+  var autori = [];
+  voci.forEach(function (v) {
+    if (v.row.discordId && autori.indexOf(v.row.discordId) < 0) autori.push(v.row.discordId);
+  });
+  return {
+    content: autori
+      .map(function (id) {
+        return "<@" + id + ">";
+      })
+      .join(" "),
+    embeds: [drEmbedLista(revisoreId, voci)],
+    allowed_mentions: { users: autori.slice(0, 50) },
+  };
+}
+
+function drRevisioneMultipla(req, user) {
+  if (!drPuoPubblicare()) return { ok: false, error: "worker_mancante" };
+  if (!drIsRevisoreOra(user.id)) return { ok: false, error: "non_revisore" };
+  var v = drVoci(req.lista, user.id);
+  if (v.error) return { ok: false, error: v.error };
+  var inviato = drPubblica("nuovo", "", drCorpoLista(user.id, v.voci));
+  if (!inviato.ok) return { ok: false, error: "discord_errore", status: inviato.status };
+  v.voci.forEach(function (x) {
+    drAnnotaRapporto(x.row, DR_VALUTAZIONI[x.valutazione].replace(/\s+-\s+/, " ") + " · <@" + user.id + ">");
+  });
+  return {
+    ok: true,
+    url: drLinkMessaggio(inviato.id),
+    ids: v.voci.map(function (x) {
+      return x.row.id;
+    }),
+  };
+}
+
+// Il messaggio si può modificare o cancellare solo conoscendone l'ID e con
+// il webhook dello script o il bot (il worker sa solo pubblicare).
+function drMessaggioModificabile(messageId) {
+  return Boolean(messageId) && Boolean(drBotToken() || drWebhook());
 }
 
 // ID del rapporto (numero progressivo nel modulo) per il titolo del
@@ -737,12 +824,21 @@ function drRevisione(req, user) {
     if (!stato.at || new Date().getTime() - stato.at > DR_FINESTRA_MODIFICA) return { ok: false, error: "tempo_scaduto" };
   }
 
+  var messageId = drSnowflakeValido(req.messageId);
+  // valutazione dentro una correzione multipla: si riscrive tutta la lista
+  if (modifica && req.lista && req.lista.length > 1 && drMessaggioModificabile(messageId)) {
+    var vl = drVoci(req.lista, user.id);
+    if (vl.error) return { ok: false, error: vl.error };
+    var mod = drPubblica("modifica", messageId, drCorpoLista(user.id, vl.voci));
+    if (!mod.ok) return { ok: false, error: "discord_errore", status: mod.status };
+    drAnnotaRapporto(row, testo.replace(/\s+-\s+/, " ") + " · <@" + user.id + "> (modificata)");
+    return { ok: true, responseId: row.id, url: drLinkMessaggio(messageId), reportUrl: drLinkRapporto(row) };
+  }
   var corpo = {
     content: row.discordId ? "<@" + row.discordId + ">" : "",
     embeds: [drEmbedRevisione(user, row, req.valutazione, req.note, modifica)],
     allowed_mentions: { users: row.discordId ? [row.discordId] : [] },
   };
-  var messageId = drSnowflakeValido(req.messageId);
   // la modifica del messaggio si fa con il webhook dello script o il bot;
   // con il solo worker la valutazione corretta arriva come messaggio nuovo
   var inviato = modifica && messageId && (drBotToken() || drWebhook())
@@ -761,7 +857,17 @@ function drAnnullaRevisione(req, user) {
   var row = drRigaRapporto(req);
   var messageId = drSnowflakeValido(req.messageId);
   var cancellato = false;
-  if (messageId && (drBotToken() || drWebhook())) cancellato = drPubblica("elimina", messageId, {}).ok;
+  if (drMessaggioModificabile(messageId)) {
+    var rimanenti = req.rimanenti || [];
+    var revisore = String(req.revisore || "");
+    if (rimanenti.length && /^\d{15,21}$/.test(revisore)) {
+      // correzione multipla: il messaggio resta con le altre valutazioni
+      var vr = drVoci(rimanenti, revisore);
+      if (!vr.error) cancellato = drPubblica("modifica", messageId, drCorpoLista(revisore, vr.voci)).ok;
+    } else {
+      cancellato = drPubblica("elimina", messageId, {}).ok;
+    }
+  }
   if (row) drAnnotaRapporto(row, null);
   return { ok: true, discord: cancellato };
 }

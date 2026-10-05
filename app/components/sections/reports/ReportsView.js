@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { addDoc, collection, doc, serverTimestamp, setDoc, updateDoc, where } from "firebase/firestore";
-import { Check, ClipboardList, Copy, FilePen, Link2, Printer, FileText, Inbox, Library, MapPin, Plus, RefreshCw, RotateCcw, Search, Users, X } from "lucide-react";
+import { Check, ClipboardList, Copy, FilePen, Link2, ListChecks, Printer, FileText, Inbox, Library, MapPin, Plus, RefreshCw, RotateCcw, Search, Users, X } from "lucide-react";
 import { db } from "@/lib/firebaseClient";
 import { logAction } from "@/lib/audit";
 import { fmtDay, fmtTimestamp, isoDay } from "@/lib/dates";
@@ -18,8 +18,9 @@ import Markdown from "../../ui/Markdown";
 import RichText from "../../ui/RichText";
 import { useCollection } from "../../ui/useCollection";
 import { sendMail } from "../mail/useMail";
-import { HR_OWNER_ID } from "@/lib/hr";
+import { CREST_ICON, HR_OWNER_ID } from "@/lib/hr";
 import { RATINGS, ratingOf } from "@/lib/reviewRatings";
+import EmbedPreview from "../../hr/EmbedPreview";
 import { useAccess } from "../../hr/useHr";
 import { SHEET_ERRORS, WEBAPP_RE, callSheet } from "../promotions/useSheet";
 import { FORM_SCRIPT_VERSION, useFormReports, useReportForm } from "./useReportForm";
@@ -49,11 +50,14 @@ const FORM_ERRORS = {
   discord_errore: "Discord (o il worker dei rapporti) ha rifiutato il messaggio",
   worker_mancante: "nello script del modulo manca CLOUDFLARE_WORKER_URL",
   valutazione_non_valida: "valutazione non valida",
+  lista_vuota: "nessun rapporto selezionato",
+  lista_troppo_lunga: "al massimo 10 rapporti per correzione multipla",
 };
 
 // Errori dello script che bloccano la revisione: gli altri (bot non
 // configurato, messaggio non trovato…) salvano lo stesso l'esito.
-const REVIEW_BLOCKING = ["non_revisore", "proprio_rapporto", "valutazione_non_valida", "unauthorized", "non_autorizzato", "gia_modificata", "tempo_scaduto"];
+const REVIEW_BLOCKING = ["non_revisore", "proprio_rapporto", "valutazione_non_valida", "unauthorized", "non_autorizzato", "gia_modificata", "tempo_scaduto", "lista_vuota", "lista_troppo_lunga", "rapporto_non_trovato"];
+const MAX_LIST = 10;
 
 // Chi ha revisionato può correggere la valutazione una sola volta entro 15
 // minuti; il responsabile può annullarla sempre (regole in firestore.rules).
@@ -343,7 +347,7 @@ function Editor({ profile, roster, report, prefill, onClose }) {
   );
 }
 
-function Detail({ report: r, profile, reviewer, nameOf, onClose, onEdit }) {
+function Detail({ report: r, profile, reviewer, nameOf, batchVoci, onClose, onEdit }) {
   const me = profile.discordId;
   const st = REPORT_STATUS[r.status] || REPORT_STATUS.submitted;
   const [status, setStatus] = useState(null);
@@ -401,7 +405,8 @@ function Detail({ report: r, profile, reviewer, nameOf, onClose, onEdit }) {
     let discordUrl = r.discordUrl || "";
     let warn = "";
     if (onDiscord) {
-      const res = await callSheet(formUrl, profile.accessToken, { action: "revisione", modifica: true, reviewDoc: `reports/${r.id}`, messageId: msgIdOf(r.discordUrl), valutazione: rating.key, note, match });
+      const lista = r.batch ? batchVoci(r.batch).map((v) => (v.key === r.id ? { ...v, valutazione: rating.key, note, modificata: true } : v)) : null;
+      const res = await callSheet(formUrl, profile.accessToken, { action: "revisione", modifica: true, reviewDoc: `reports/${r.id}`, messageId: msgIdOf(r.discordUrl), valutazione: rating.key, note, match, lista });
       if (!res.ok && REVIEW_BLOCKING.includes(res.error)) return setStatus({ kind: "error", text: `Modifica non salvata: ${FORM_ERRORS[res.error] || res.error}.` });
       if (res.ok) discordUrl = res.url || discordUrl;
       else warn = FORM_ERRORS[res.error] || res.error || "errore";
@@ -428,7 +433,8 @@ function Detail({ report: r, profile, reviewer, nameOf, onClose, onEdit }) {
     setStatus({ kind: "busy", text: "Annullamento…" });
     let warn = "";
     if (onDiscord) {
-      const res = await callSheet(formUrl, profile.accessToken, { action: "annullaRevisione", messageId: msgIdOf(r.discordUrl), match });
+      const rimanenti = r.batch ? batchVoci(r.batch).filter((v) => v.key !== r.id) : [];
+      const res = await callSheet(formUrl, profile.accessToken, { action: "annullaRevisione", messageId: msgIdOf(r.discordUrl), match, rimanenti, revisore: r.reviewedBy });
       if (!res.ok && REVIEW_BLOCKING.includes(res.error)) return setStatus({ kind: "error", text: `Annullamento non riuscito: ${FORM_ERRORS[res.error] || res.error}.` });
       if (!res.ok) warn = FORM_ERRORS[res.error] || res.error || "errore";
     }
@@ -642,14 +648,25 @@ const formProps = (f) => ({
 
 // Elenco unico: rapporti della dashboard e risposte del modulo. I rapporti
 // di servizio hanno la grafica dell'embed di Discord.
-function Feed({ items, onOpen, showAuthor = true }) {
+function Feed({ items, onOpen, showAuthor = true, select = null }) {
   return (
     <ul className="rec-list rec-grid">
       {items.map((it) => {
         const badge = statusBadge(it.status, it.kind === "form" ? it.review?.rating : it.r.rating);
         if (it.kind === "form" || it.r.type === SERVICE_TYPE) {
+          const can = select && select.can(it);
+          const on = can && select.selected.has(it.id);
           return (
-            <li key={it.id} className="sr-item" onClick={() => onOpen(it.id)}>
+            <li
+              key={it.id}
+              className={`sr-item${select ? (can ? " is-selectable" : " is-dim") : ""}${on ? " is-selected" : ""}`}
+              onClick={() => (select ? can && select.toggle(it.id) : onOpen(it.id))}
+            >
+              {select && can ? (
+                <span className="sel-box" aria-hidden="true">
+                  {on ? <Check size={14} strokeWidth={3} /> : null}
+                </span>
+              ) : null}
               <ServiceEmbed compact number={it.n || null} {...(it.kind === "form" ? formProps(it.f) : reportProps(it.r))} aside={badge} />
             </li>
           );
@@ -680,9 +697,142 @@ function Feed({ items, onOpen, showAuthor = true }) {
   );
 }
 
+// Correzione multipla: valutazione e note per ogni rapporto scelto, poi un
+// solo embed su Discord con le correzioni separate da una linea.
+const DIVIDER = "━━━━━━━━━━━━━━━━━━━━━━";
+const itemInfo = (it) => (it.kind === "form" ? formProps(it.f) : reportProps(it.r));
+const itemVoce = (it, valutazione, note) =>
+  it.kind === "form"
+    ? { responseId: it.f.id, valutazione, note }
+    : { match: { discordId: it.r.by, data: it.r.date, inizio: it.r.start, fine: it.r.end }, valutazione, note };
+const servizioText = (p) => `Servizio del ${dataServizio(p.data)}${p.inizio || p.fine ? ` · ${p.inizio || "?"} – ${p.fine || "?"} · ${oreTotali(p.inizio, p.fine)}` : ""}`;
+
+function listEmbed(me, rows) {
+  const blocks = rows.map(({ it, rating, note }) => {
+    const p = itemInfo(it);
+    const r = ratingOf(rating);
+    return [
+      `**📄 Rapporto ${it.n ? `N° ${it.n}` : ""}** · ${p.discordId ? `<@${p.discordId}>` : p.nome || "—"}`,
+      `**Servizio:** ${servizioText(p).replace(/^Servizio del /, "del ")}`,
+      `**Valutazione:** ${r ? `${r.emoji}   -  ${r.label}` : "—"}`,
+      `**Note Aggiuntive:** ${note.trim().slice(0, 300) || "Nessuna"}`,
+    ].join("\n");
+  });
+  const ids = rows.map(({ it }) => (it.n ? `N° ${it.n}` : "")).filter(Boolean);
+  return {
+    color: 0x3498db,
+    author: { name: "Revisione Rapporti - IPRP XI", icon_url: CREST_ICON },
+    title: "REVISIONE RAPPORTI DI SERVIZIO",
+    description: `**Revisionato Da:** <@${me}>\n${DIVIDER}\n${blocks.join(`\n${DIVIDER}\n`)}`,
+    thumbnail: { url: CREST_ICON },
+    footer: { text: `${rows.length === 1 ? "1 rapporto revisionato" : `${rows.length} rapporti revisionati`}${ids.length ? `  │  ${ids.join(", ")}` : ""}` },
+    timestamp: new Date().toISOString(),
+  };
+}
+
+function BatchDialog({ items, profile, formUrl, inRoster, names, onClose }) {
+  const me = profile.discordId;
+  const [rows, setRows] = useState(() => items.map((it) => ({ it, rating: "", note: "" })));
+  const [status, setStatus] = useState(null);
+  const set = (i, patch) => setRows((rs) => rs.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+  const ready = rows.length > 0 && rows.every((r) => r.rating);
+  const embed = listEmbed(me, rows);
+
+  async function send() {
+    if (!ready) return setStatus({ kind: "error", text: "Scegli una valutazione per ogni rapporto." });
+    setStatus({ kind: "busy", text: "Pubblicazione su Discord…" });
+    const batch = `b${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+    const res = await callSheet(formUrl, profile.accessToken, { action: "revisioneMultipla", lista: rows.map((r) => itemVoce(r.it, r.rating, r.note.trim().slice(0, 300))) });
+    if (!res.ok && REVIEW_BLOCKING.includes(res.error)) return setStatus({ kind: "error", text: `Correzione non inviata: ${FORM_ERRORS[res.error] || res.error}.` });
+    const warn = res.ok ? "" : FORM_ERRORS[res.error] || res.error || "errore";
+    const discordUrl = String((res.ok && res.url) || "").slice(0, 200);
+    try {
+      for (const { it, rating, note } of rows) {
+        const r = ratingOf(rating);
+        const base = { status: r.status, rating: r.key, reviewedBy: me, reviewedNome: profile.nome, reviewNote: note.trim().slice(0, 300), discordUrl, batch, reviewedAt: serverTimestamp() };
+        const p = itemInfo(it);
+        if (it.kind === "form") await setDoc(doc(db, "formReviews", it.f.id), { ...base, author: it.f.discordId || "" });
+        else await updateDoc(doc(db, "reports", it.r.id), { ...base, reviewEdits: 0 });
+        if (p.discordId && inRoster(p.discordId)) {
+          sendMail(profile, [p.discordId], `Rapporto di servizio: ${r.label}`, `Il tuo rapporto di servizio del **${dataServizio(p.data)}** è stato revisionato: ${r.emoji} **${r.label}**.${note.trim() ? `\n\n> ${note.trim()}` : ""}`);
+        }
+      }
+      logAction(profile, "rapporti", `Correzione multipla di ${rows.length} rapporti di servizio`, { view: "rapporti" });
+      onClose(warn ? `Correzioni salvate, ma su Discord non sono partite: ${warn}.` : `${rows.length} correzioni salvate e pubblicate su Discord in un unico messaggio.`);
+    } catch {
+      setStatus({ kind: "error", text: "Salvataggio non riuscito per uno o più rapporti." });
+    }
+  }
+
+  return (
+    <Dialog title="Correzione multipla" kicker={`${rows.length} rapporti di servizio`} onClose={() => onClose()} wide>
+      <div className="batch">
+        <div className="batch-list">
+          {rows.map((row, i) => {
+            const p = itemInfo(row.it);
+            return (
+              <div key={row.it.id} className="batch-row">
+                <p className="batch-head">
+                  <b>{row.it.n ? `N° ${row.it.n}` : "Rapporto"}</b> · {p.nome || "—"}
+                  <small>{servizioText(p)}</small>
+                </p>
+                <div className="batch-ratings" role="radiogroup" aria-label={`Valutazione ${p.nome}`}>
+                  {RATINGS.map((r) => (
+                    <button
+                      key={r.key}
+                      type="button"
+                      role="radio"
+                      aria-checked={row.rating === r.key}
+                      title={r.label}
+                      className={`rv-option tone-${r.tone}${row.rating === r.key ? " is-on" : ""}`}
+                      onClick={() => set(i, { rating: r.key })}
+                    >
+                      <span aria-hidden="true">{r.emoji}</span>
+                      {r.label.replace(/^Rapporto /, "")}
+                    </button>
+                  ))}
+                </div>
+                <input maxLength={300} placeholder="Note aggiuntive (facoltative)" value={row.note} onChange={(e) => set(i, { note: e.target.value })} />
+              </div>
+            );
+          })}
+        </div>
+        <aside className="batch-preview">
+          <p className="hr-preview-title">Anteprima su Discord</p>
+          <div className="hr-preview-canvas">
+            <div className="dc-msg-head">
+              <img src={CREST_ICON} alt="" />
+              <strong>Polizia di Stato [Rapporti]</strong>
+              <span className="dc-app">APP</span>
+            </div>
+            <p className="st-content">
+              {[...new Set(rows.map((r) => itemInfo(r.it).discordId).filter(Boolean))].map((id) => (
+                <span key={id} className="dc-mention">
+                  @{names[id] || id}{" "}
+                </span>
+              ))}
+            </p>
+            <EmbedPreview embed={embed} names={names} />
+          </div>
+        </aside>
+      </div>
+      <Status status={status} />
+      <div className="hr-actions">
+        <button type="button" className="btn-ghost" onClick={() => onClose()}>
+          Annulla
+        </button>
+        <button type="button" className="btn-accent" onClick={send} disabled={!ready || status?.kind === "busy"}>
+          <Check size={14} strokeWidth={2.2} />
+          Invia {rows.length} correzioni
+        </button>
+      </div>
+    </Dialog>
+  );
+}
+
 // Risposta del modulo (anche compilata a mano su Google Moduli): la
 // revisione resta nella dashboard (formReviews/{id della risposta}).
-function FormDetail({ item, profile, reviewer, inRoster, formUrl, onClose, onRedo }) {
+function FormDetail({ item, profile, reviewer, inRoster, formUrl, batchVoci, onClose, onRedo }) {
   const { f, review } = item;
   const me = profile.discordId;
   const [status, setStatus] = useState(null);
@@ -733,6 +883,7 @@ function FormDetail({ item, profile, reviewer, inRoster, formUrl, onClose, onRed
       messageId: msgIdOf(review.discordUrl),
       valutazione: rating.key,
       note,
+      lista: review.batch ? batchVoci(review.batch).map((v) => (v.key === item.id ? { ...v, valutazione: rating.key, note, modificata: true } : v)) : null,
     });
     if (!res.ok && REVIEW_BLOCKING.includes(res.error)) return setStatus({ kind: "error", text: `Modifica non salvata: ${FORM_ERRORS[res.error] || res.error}.` });
     const warn = res.ok ? "" : FORM_ERRORS[res.error] || res.error || "errore";
@@ -745,6 +896,7 @@ function FormDetail({ item, profile, reviewer, inRoster, formUrl, onClose, onRed
         reviewedNome: review.reviewedNome,
         reviewNote: note.slice(0, 1000),
         discordUrl: String((res.ok && res.url) || review.discordUrl || "").slice(0, 200),
+        ...(review.batch ? { batch: review.batch } : {}),
         reviewedAt: review.reviewedAt,
         edits: 1,
         editedAt: serverTimestamp(),
@@ -759,7 +911,13 @@ function FormDetail({ item, profile, reviewer, inRoster, formUrl, onClose, onRed
   async function annulReview() {
     if (!window.confirm("Annullare la valutazione? Il rapporto torna da revisionare.")) return;
     setStatus({ kind: "busy", text: "Annullamento…" });
-    const res = await callSheet(formUrl, profile.accessToken, { action: "annullaRevisione", responseId: f.id, messageId: msgIdOf(review.discordUrl) });
+    const res = await callSheet(formUrl, profile.accessToken, {
+      action: "annullaRevisione",
+      responseId: f.id,
+      messageId: msgIdOf(review.discordUrl),
+      rimanenti: review.batch ? batchVoci(review.batch).filter((v) => v.key !== item.id) : [],
+      revisore: review.reviewedBy,
+    });
     if (!res.ok && REVIEW_BLOCKING.includes(res.error)) return setStatus({ kind: "error", text: `Annullamento non riuscito: ${FORM_ERRORS[res.error] || res.error}.` });
     const warn = res.ok ? "" : FORM_ERRORS[res.error] || res.error || "errore";
     try {
@@ -849,6 +1007,10 @@ export default function ReportsView({ profile, roster, param }) {
   const [openId, setOpenId] = useState(null);
   const [editor, setEditor] = useState(null);
   const [flash, setFlash] = useState(null);
+  // correzione multipla: selezione dei rapporti e finestra di invio
+  const [multi, setMulti] = useState(false);
+  const [sel, setSel] = useState(() => new Set());
+  const [batchOpen, setBatchOpen] = useState(false);
 
   useEffect(() => {
     if (param) setOpenId(param);
@@ -924,6 +1086,31 @@ export default function ReportsView({ profile, roster, param }) {
     : [];
   const withForm = true;
   const formPending = withForm && form.configured && !form.rows && !form.error;
+  const canBatch = reviewer && tab === "queue" && Boolean(form.url);
+  const selectable = (it) => it.status === "submitted" && it.by !== me && (it.kind === "form" || it.r.type === SERVICE_TYPE);
+  const toggleSel = (id) =>
+    setSel((cur) => {
+      const next = new Set(cur);
+      if (next.has(id)) next.delete(id);
+      else if (next.size < MAX_LIST) next.add(id);
+      return next;
+    });
+  const selectedItems = (list || []).filter((it) => sel.has(it.id));
+  const names = useMemo(() => Object.fromEntries((roster || []).map((a) => [a.id, a.nome])), [roster]);
+  // altre valutazioni della stessa correzione multipla (per aggiornare il
+  // messaggio su Discord quando una viene modificata o annullata)
+  const batchVoci = (batch) => {
+    const out = [];
+    for (const i of formItems) {
+      if (i.review?.batch === batch) out.push({ key: i.id, n: i.n || 0, responseId: i.f.id, valutazione: i.review.rating, note: i.review.reviewNote || "", modificata: i.review.edits > 0 });
+    }
+    for (const r of all || []) {
+      if (r.batch === batch && REVIEWED.includes(r.status)) {
+        out.push({ key: r.id, n: formNumber.get(`${r.by}|${r.date}|${r.start}|${r.end}`) || 0, match: { discordId: r.by, data: r.date, inizio: r.start, fine: r.end }, valutazione: r.rating, note: r.reviewNote || "", modificata: r.reviewEdits > 0 });
+      }
+    }
+    return out.sort((a, b) => a.n - b.n);
+  };
 
   return (
     <div className="section">
@@ -942,11 +1129,37 @@ export default function ReportsView({ profile, roster, param }) {
             </button>
           ))}
         </div>
-        <button type="button" className="btn-accent" onClick={() => setEditor({})}>
-          <Plus size={15} strokeWidth={2} />
-          Nuovo rapporto
-        </button>
+        <div className="toolbar-actions">
+          {canBatch ? (
+            <button
+              type="button"
+              className={multi ? "btn-ghost is-active" : "btn-ghost"}
+              onClick={() => {
+                setMulti((m) => !m);
+                setSel(new Set());
+              }}
+            >
+              <ListChecks size={15} strokeWidth={2} />
+              {multi ? "Esci dalla selezione" : "Correzione multipla"}
+            </button>
+          ) : null}
+          <button type="button" className="btn-accent" onClick={() => setEditor({})}>
+            <Plus size={15} strokeWidth={2} />
+            Nuovo rapporto
+          </button>
+        </div>
       </div>
+      {multi && canBatch ? (
+        <div className="batch-bar">
+          <span>
+            Tocca i rapporti da correggere insieme · <b>{sel.size}</b> / {MAX_LIST} selezionati
+          </span>
+          <button type="button" className="btn-accent is-small" disabled={!sel.size} onClick={() => setBatchOpen(true)}>
+            <ListChecks size={14} strokeWidth={2} />
+            Correggi selezionati
+          </button>
+        </div>
+      ) : null}
       {flash ? <p className="hr-status is-ok">{flash}</p> : null}
       <label className="search-box is-wide">
         <Search size={14} strokeWidth={1.9} />
@@ -988,7 +1201,12 @@ export default function ReportsView({ profile, roster, param }) {
               text={tab === "mine" && !q ? "Scrivi il primo con “Nuovo rapporto”." : undefined}
             />
           ) : (
-            <Feed items={list} onOpen={setOpenId} showAuthor={tab !== "mine"} />
+            <Feed
+              items={list}
+              onOpen={setOpenId}
+              showAuthor={tab !== "mine"}
+              select={multi && canBatch ? { can: selectable, selected: sel, toggle: toggleSel } : null}
+            />
           )}
         </motion.div>
       </AnimatePresence>
@@ -1011,6 +1229,7 @@ export default function ReportsView({ profile, roster, param }) {
             profile={profile}
             reviewer={reviewer}
             nameOf={nameOf}
+            batchVoci={batchVoci}
             onClose={(msg) => {
               setOpenId(null);
               if (typeof msg === "string") setFlash(msg);
@@ -1028,6 +1247,7 @@ export default function ReportsView({ profile, roster, param }) {
             profile={profile}
             reviewer={reviewer}
             formUrl={form.url}
+            batchVoci={batchVoci}
             inRoster={(id) => byId.has(id)}
             onClose={(msg) => {
               setOpenId(null);
@@ -1037,6 +1257,25 @@ export default function ReportsView({ profile, roster, param }) {
             onRedo={(f) => {
               setOpenId(null);
               setEditor({ prefill: { type: SERVICE_TYPE, date: String(f.data || "").slice(0, 10), start: f.inizio, end: f.fine, desk: f.desk, body: f.eventi } });
+            }}
+          />
+        ) : null}
+        {batchOpen && selectedItems.length ? (
+          <BatchDialog
+            key="batch"
+            items={selectedItems}
+            profile={profile}
+            formUrl={form.url}
+            inRoster={(id) => byId.has(id)}
+            names={names}
+            onClose={(msg) => {
+              setBatchOpen(false);
+              if (typeof msg === "string") {
+                setFlash(msg);
+                setMulti(false);
+                setSel(new Set());
+                form.reload();
+              }
             }}
           />
         ) : null}

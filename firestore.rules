@@ -365,7 +365,9 @@ service cloud.firestore {
         && request.resource.data.updatedAt == request.time;
       allow update: if reportShapeOk(request.resource.data) && (
         (resource.data.status == "submitted"
-          && onlyChanged(["status", "rating", "reviewedBy", "reviewedNome", "reviewNote", "reviewedAt", "discordUrl", "reviewEdits"])
+          && onlyChanged(["status", "rating", "reviewedBy", "reviewedNome", "reviewNote", "reviewedAt", "discordUrl", "reviewEdits", "batch"])
+          && request.resource.data.get("batch", "") is string
+          && request.resource.data.get("batch", "").size() <= 40
           && request.resource.data.status in ["approved", "revise", "rejected"]
           && ratingOk(request.resource.data.get("rating", ""))
           && request.resource.data.get("reviewEdits", 0) == 0
@@ -415,6 +417,8 @@ service cloud.firestore {
 
     function formReviewOk(d) {
       return d.status in ["approved", "revise", "rejected"]
+        && d.get("batch", "") is string
+        && d.get("batch", "").size() <= 40
         && ratingOk(d.get("rating", ""))
         && d.get("discordUrl", "") is string
         && d.get("discordUrl", "").size() <= 200
@@ -430,16 +434,17 @@ service cloud.firestore {
       allow read: if true;
       // prima revisione (o nuova dopo un annullamento)
       allow create: if id.size() <= 200
-        && request.resource.data.keys().hasOnly(["status", "rating", "author", "reviewedBy", "reviewedNome", "reviewNote", "discordUrl", "reviewedAt"])
+        && request.resource.data.keys().hasOnly(["status", "rating", "author", "reviewedBy", "reviewedNome", "reviewNote", "discordUrl", "batch", "reviewedAt"])
         && formReviewOk(request.resource.data)
         && request.resource.data.reviewedAt == request.time;
       allow update: if (resource.data.status == "annulled"
-          && request.resource.data.keys().hasOnly(["status", "rating", "author", "reviewedBy", "reviewedNome", "reviewNote", "discordUrl", "reviewedAt"])
+          && request.resource.data.keys().hasOnly(["status", "rating", "author", "reviewedBy", "reviewedNome", "reviewNote", "discordUrl", "batch", "reviewedAt"])
           && formReviewOk(request.resource.data)
           && request.resource.data.reviewedAt == request.time)
         // una sola modifica, dallo stesso revisore, entro 15 minuti
         || (resource.data.status in ["approved", "revise", "rejected"]
-          && request.resource.data.keys().hasOnly(["status", "rating", "author", "reviewedBy", "reviewedNome", "reviewNote", "discordUrl", "reviewedAt", "edits", "editedAt"])
+          && request.resource.data.keys().hasOnly(["status", "rating", "author", "reviewedBy", "reviewedNome", "reviewNote", "discordUrl", "batch", "reviewedAt", "edits", "editedAt"])
+          && request.resource.data.get("batch", "") == resource.data.get("batch", "")
           && formReviewOk(request.resource.data)
           && request.resource.data.reviewedBy == resource.data.reviewedBy
           && request.resource.data.author == resource.data.author

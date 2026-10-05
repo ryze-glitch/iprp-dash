@@ -10727,3 +10727,152 @@ button.gx-chip {
   width: 100%;
   resize: vertical;
 }
+
+/* correzione multipla */
+.toolbar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.btn-ghost.is-active {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.batch-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 12px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  font-size: 13.5px;
+}
+
+.sr-item {
+  position: relative;
+}
+
+.sr-item.is-selectable {
+  cursor: pointer;
+}
+
+.sr-item.is-dim {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.sr-item.is-selected .sr-embed {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+.sel-box {
+  position: absolute;
+  z-index: 2;
+  top: 10px;
+  right: 10px;
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border-radius: 7px;
+  border: 2px solid rgb(var(--ink-rgb) / 0.35);
+  background: var(--surface);
+  color: #fff;
+}
+
+.sr-item.is-selected .sel-box {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.sr-item.is-selectable .sr-embed-aside {
+  margin-right: 30px;
+}
+
+.batch {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.95fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.batch-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-height: 62vh;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.batch-row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 16px;
+  background: var(--surface-2);
+}
+
+.batch-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  margin: 0;
+  font-size: 14px;
+}
+
+.batch-head small {
+  flex-basis: 100%;
+  color: var(--ink-dim);
+  font-size: 12px;
+}
+
+.batch-ratings {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.batch-ratings .rv-option {
+  padding: 8px 10px;
+  font-size: 12.5px;
+}
+
+.batch-ratings .rv-option span {
+  font-size: 15px;
+}
+
+.batch-row input {
+  width: 100%;
+}
+
+.batch-preview {
+  position: sticky;
+  top: 0;
+}
+
+.batch-preview .dc-embed {
+  max-width: none;
+}
+
+@media (max-width: 900px) {
+  .batch {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .batch-list {
+    max-height: none;
+    overflow: visible;
+  }
+
+  .batch-preview {
+    position: static;
+  }
+}
