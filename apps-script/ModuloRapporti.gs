@@ -48,7 +48,7 @@
 
 // Versione di questo file: la dashboard avvisa se lo script del modulo è
 // più vecchio (tenere uguale a FORM_SCRIPT_VERSION in useReportForm.js).
-var DR_VERSIONE = "2026-10-05.8";
+var DR_VERSIONE = "2026-10-05.9";
 var DR_FORM_ID = "1CGcFvVOVO2gfpik25VdGyqe6jqvm-c3HVMlVfBWDeSI";
 var DR_FIREBASE_PROJECT = "dash-pds";
 var DR_OWNER_ID = "1387684968536477756";
@@ -236,7 +236,7 @@ function drRiprova(fn) {
 // Domande del modulo: cambiano raramente, restano in cache 6 ore.
 function drSchema() {
   var cache = CacheService.getScriptCache();
-  var hit = cache.get("drschema");
+  var hit = cache.get("drschema_" + DR_VERSIONE);
   if (hit) return JSON.parse(hit);
   var out = drRiprova(function () {
     var form = drForm();
@@ -250,7 +250,7 @@ function drSchema() {
       });
     return { ok: true, title: form.getTitle(), items: items };
   });
-  cache.put("drschema", JSON.stringify(out), 21600);
+  cache.put("drschema_" + DR_VERSIONE, JSON.stringify(out), 21600);
   return out;
 }
 
@@ -337,7 +337,8 @@ var DR_CACHE_SEC = 21600; // 6 ore: il trigger la tiene aggiornata
 var DR_CHUNK = 90000;
 
 function drCacheKey(days) {
-  return "drrows_" + days + "_" + (CacheService.getScriptCache().get("drver") || "0");
+  // la versione dello script nella chiave: un aggiornamento rilegge tutto
+  return "drrows_" + DR_VERSIONE + "_" + days + "_" + (CacheService.getScriptCache().get("drver") || "0");
 }
 
 function drCacheGet(key) {
