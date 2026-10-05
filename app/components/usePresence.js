@@ -44,11 +44,13 @@ export function usePresence(profile) {
   const [people, setPeople] = useState([]);
   const docsRef = useRef(new Map());
   const { discordId, nome, qualifica } = profile;
+  const preview = Boolean(profile.preview);
 
   useEffect(() => {
     const ref = doc(db, "presence", discordId);
+    // account di prova: si guarda chi c'è, senza farsi vedere online
     const write = (online) =>
-      setDoc(ref, { nome, qualifica, online, lastSeen: serverTimestamp() }).catch(() => {});
+      preview ? Promise.resolve() : setDoc(ref, { nome, qualifica, online, lastSeen: serverTimestamp() }).catch(() => {});
 
     // Also rebuilt on a timer: a tab that died without saying goodbye must
     // drop off even when nobody else is writing to the collection.
@@ -79,7 +81,9 @@ export function usePresence(profile) {
       recompute();
     });
 
-    const onHide = () => sendOffline(discordId, nome, qualifica);
+    const onHide = () => {
+      if (!preview) sendOffline(discordId, nome, qualifica);
+    };
     const onShow = (e) => {
       if (e.persisted) write(true);
     };
@@ -94,7 +98,7 @@ export function usePresence(profile) {
       window.removeEventListener("pageshow", onShow);
       write(false);
     };
-  }, [discordId, nome, qualifica]);
+  }, [discordId, nome, qualifica, preview]);
 
   return { count: people.length || 1, people };
 }

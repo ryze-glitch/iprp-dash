@@ -2,7 +2,9 @@
 
 import { useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowLeft, CalendarDays, FolderOpen, Home, Mail } from "lucide-react";
+import { ArrowLeft, CalendarDays, Eye, FolderOpen, Home, Mail } from "lucide-react";
+import { stopPreview } from "@/lib/preview";
+import PreviewPicker from "./PreviewPicker";
 import { categories, services } from "../data";
 import { rankInfo, rankLabel } from "@/lib/ranks";
 import { fade, pageSwap } from "@/lib/motion";
@@ -61,8 +63,9 @@ const greeting = () => {
   return h < 13 ? "Buongiorno" : h < 18 ? "Buon pomeriggio" : "Buonasera";
 };
 
-export default function Dashboard({ profile, onLogout, onSync, syncing, onManagePhotos }) {
+export default function Dashboard({ profile, ownerMode = false, onLogout, onSync, syncing, onManagePhotos }) {
   const [active, setActive] = useState("tutto");
+  const [picker, setPicker] = useState(false);
   const route = useRoute();
   const section = SECTIONS[route.view];
   const view = section ? route.view : "home";
@@ -89,8 +92,28 @@ export default function Dashboard({ profile, onLogout, onSync, syncing, onManage
 
   return (
     <>
-    {NEW_HOME ? <NavSidebar view={view} restricted={restricted} unreadMail={unreadMail.length} onlineCount={onlineCount} /> : null}
+    {NEW_HOME ? (
+      <NavSidebar
+        view={view}
+        restricted={restricted}
+        unreadMail={unreadMail.length}
+        onlineCount={onlineCount}
+        onPreview={ownerMode && !profile.preview ? () => setPicker(true) : null}
+      />
+    ) : null}
     <main className={`main${NEW_HOME ? " ui-v2" : ""}`}>
+      {profile.preview ? (
+        <div className="preview-banner" role="status">
+          <Eye size={16} strokeWidth={2} />
+          <span>
+            <strong>Account di prova</strong> · stai vedendo la dashboard come {profile.nome} ({rankLabel(profile.qualifica)}
+            {profile.roleIds?.length ? `, ${profile.roleIds.length} ${profile.roleIds.length === 1 ? "ruolo" : "ruoli"}` : ", nessun ruolo"}).
+          </span>
+          <button type="button" onClick={stopPreview}>
+            Torna al tuo account
+          </button>
+        </div>
+      ) : null}
       <CommandPalette profile={profile} roster={roster} access={{ hr: hrAllowed, investigativa: invAllowed }} />
       <WelcomeTour profile={profile} />
       <div className="topbar">
@@ -135,6 +158,7 @@ export default function Dashboard({ profile, onLogout, onSync, syncing, onManage
           syncing={syncing}
           onLogout={onLogout}
           onManagePhotos={() => onManagePhotos(null)}
+          onPreview={ownerMode && !profile.preview ? () => setPicker(true) : null}
         />
       </div>
 
@@ -224,6 +248,7 @@ export default function Dashboard({ profile, onLogout, onSync, syncing, onManage
       </motion.div>
       </AnimatePresence>
     </main>
+    <AnimatePresence>{picker ? <PreviewPicker key="preview" onClose={() => setPicker(false)} /> : null}</AnimatePresence>
     {NEW_HOME ? <PillNav view={view} unreadMail={unreadMail.length} /> : null}
     </>
   );

@@ -40,7 +40,7 @@ export function useRoleAccessSync(profile) {
   const roles = (profile?.roleIds || []).join(",");
 
   useEffect(() => {
-    if (!id || id === HR_OWNER_ID) return;
+    if (!id || id === HR_OWNER_ID || profile.preview) return;
     for (const [col, rule] of Object.entries(ROLE_ACCESS)) {
       const byRole = hasAnyRole(profile.roleIds, rule.roles);
       getDoc(doc(db, col, id))

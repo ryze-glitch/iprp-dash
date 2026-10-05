@@ -205,10 +205,9 @@ export default function HomeOverview({ profile, onSync, syncing, onManagePhotos 
     <div className="hv3">
       {/* ---------- testata ---------- */}
       <section className="hv3-hero">
-        <img className="hv3-hero-crest" src="/assets/stemma-polizia.png" alt="" aria-hidden="true" />
         <div className="hv3-hero-top">
           <div className="hv3-id">
-            <span className="hv3-avatar">
+            <span className={`hv3-avatar${photo || profile.avatar ? " has-photo" : ""}`}>
               {photo || profile.avatar ? <img src={photo || profile.avatar} alt="" /> : initials}
               {canManagePhotos(profile.qualifica) && onManagePhotos ? (
                 <button type="button" className="hv3-avatar-edit" onClick={() => onManagePhotos(me)} aria-label="Cambia foto in-game" title="Cambia foto in-game">
@@ -232,9 +231,18 @@ export default function HomeOverview({ profile, onSync, syncing, onManagePhotos 
               </div>
             </div>
           </div>
-          <button type="button" className="hv3-sync" onClick={onSync} disabled={syncing} aria-label="Aggiorna grado e ruoli" title="Aggiorna grado e ruoli">
-            <RefreshCw size={16} strokeWidth={1.9} className={syncing ? "is-spinning" : ""} />
-          </button>
+          <div className="hv3-hero-side">
+            <div className="hv3-emblem">
+              <img src="/assets/stemma-polizia.png" alt="Stemma della Polizia di Stato" width={58} height={92} />
+              <span>
+                <strong>Polizia di Stato</strong>
+                <small>IPRP XI</small>
+              </span>
+            </div>
+            <button type="button" className="hv3-sync" onClick={onSync} disabled={syncing} aria-label="Aggiorna grado e ruoli" title="Aggiorna grado e ruoli">
+              <RefreshCw size={16} strokeWidth={1.9} className={syncing ? "is-spinning" : ""} />
+            </button>
+          </div>
         </div>
         <p className="hv3-summary">
           <Bell size={14} strokeWidth={2} />

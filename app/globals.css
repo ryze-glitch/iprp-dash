@@ -7681,16 +7681,6 @@ body:has(.ui-v2) {
   animation: fade-up 0.45s cubic-bezier(0.2, 0, 0, 1) both;
 }
 
-.hv3-hero-crest {
-  position: absolute;
-  right: 36px;
-  bottom: -48px;
-  z-index: -1;
-  width: 170px;
-  height: auto;
-  opacity: 0.08;
-  pointer-events: none;
-}
 
 .hv3-hero-top {
   display: flex;
@@ -7727,6 +7717,67 @@ body:has(.ui-v2) {
   border-radius: 50%;
   object-fit: cover;
   object-position: top;
+}
+
+/* foto in-game: verticali e a figura intera, in cornice da ritratto */
+.hv3-avatar.has-photo {
+  width: 74px;
+  height: 92px;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 20px;
+}
+
+.hv3-avatar.has-photo img {
+  border-radius: 17px;
+  object-position: center 18%;
+}
+
+.hv3-avatar.has-photo .hv3-avatar-edit {
+  right: 4px;
+  bottom: 4px;
+}
+
+/* stemma ben visibile a destra della testata */
+.hv3-hero-side {
+  display: flex;
+  align-items: flex-start;
+  gap: 18px;
+  flex: none;
+}
+
+.hv3-emblem {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 18px 10px 12px;
+  border: 1px solid rgb(238 244 250 / 0.1);
+  border-radius: 20px;
+  background: rgb(238 244 250 / 0.04);
+}
+
+.hv3-emblem img {
+  width: 46px;
+  height: auto;
+  filter: drop-shadow(0 6px 16px rgb(0 0 0 / 0.45));
+}
+
+.hv3-emblem strong {
+  display: block;
+  font-family: var(--font);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.hv3-emblem small {
+  display: block;
+  margin-top: 2px;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #9fb0c4;
 }
 
 .hv3-avatar-edit {
@@ -8264,10 +8315,6 @@ body:has(.ui-v2) {
     border-radius: 26px;
   }
 
-  .hv3-hero-crest {
-    right: 12px;
-    width: 120px;
-  }
 
   .hv3-id {
     gap: 14px;
@@ -8277,6 +8324,26 @@ body:has(.ui-v2) {
     width: 58px;
     height: 58px;
     font-size: 18px;
+  }
+
+  .hv3-avatar.has-photo {
+    width: 58px;
+    height: 72px;
+    border-radius: 16px;
+  }
+
+  .hv3-emblem {
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+
+  .hv3-emblem img {
+    width: 34px;
+  }
+
+  .hv3-emblem span {
+    display: none;
   }
 
   .hv3-id-text h2 {
@@ -8525,6 +8592,80 @@ body:has(.ui-v2) {
 
 
 @media (max-width: 860px) {
+}
+
+/* account di prova del responsabile */
+.preview-banner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 18px;
+  padding: 12px 16px;
+  border: 1px solid color-mix(in srgb, var(--c-warn) 45%, var(--line));
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--c-warn) 12%, var(--surface));
+  color: var(--ink);
+  font-size: 13.5px;
+}
+
+.preview-banner svg {
+  flex: none;
+  color: var(--c-warn);
+}
+
+.preview-banner span {
+  flex: 1;
+  min-width: 0;
+}
+
+.preview-banner button {
+  flex: none;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--c-warn);
+  color: #1a1206;
+  font-family: var(--font);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.preview-roles {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.preview-role {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  cursor: pointer;
+}
+
+.preview-role input {
+  width: auto;
+}
+
+.preview-role strong {
+  display: block;
+  font-size: 13.5px;
+}
+
+.preview-role small {
+  display: block;
+  font-size: 12px;
+  color: var(--ink-dim);
+}
+
+@media (max-width: 860px) {
+  .preview-banner {
+    flex-wrap: wrap;
+  }
 }
 
 /* la pagina di accesso resta scura anche con il tema chiaro */

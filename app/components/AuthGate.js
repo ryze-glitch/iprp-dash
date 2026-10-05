@@ -7,6 +7,8 @@ import { db } from "@/lib/firebaseClient";
 import { GUILD_ID } from "@/lib/discordRoles";
 import Sidebar from "./Sidebar";
 import { NEW_HOME } from "@/lib/features";
+import { HR_OWNER_ID } from "@/lib/hr";
+import { PREVIEW_EVENT, readPreview } from "@/lib/preview";
 import Dashboard from "./Dashboard";
 import PhotoManager from "./PhotoManager";
 import LoginScreen from "./LoginScreen";
@@ -117,6 +119,15 @@ export default function AuthGate() {
   const [signingIn, setSigningIn] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [photoTarget, setPhotoTarget] = useState(null);
+  const [preview, setPreview] = useState(null);
+
+  // account di prova del responsabile (lib/preview.js)
+  useEffect(() => {
+    setPreview(readPreview());
+    const onPreview = (e) => setPreview(e.detail || null);
+    window.addEventListener(PREVIEW_EVENT, onPreview);
+    return () => window.removeEventListener(PREVIEW_EVENT, onPreview);
+  }, []);
   const openPhotos = useCallback((id) => setPhotoTarget({ id: id ?? null }), []);
 
   const applyResult = useCallback((result) => {
@@ -239,7 +250,9 @@ export default function AuthGate() {
   }
 
   if (state.status === "authenticated") {
-    const { profile } = state;
+    const real = state.profile;
+    const ownerMode = real.discordId === HR_OWNER_ID;
+    const profile = ownerMode && preview ? { ...preview, loginAt: real.loginAt } : real;
     return (
       <>
         {NEW_HOME ? null : (
@@ -250,9 +263,11 @@ export default function AuthGate() {
           />
         )}
         <Dashboard
+          key={profile.discordId}
           profile={profile}
+          ownerMode={ownerMode}
           onLogout={handleLogout}
-          onSync={() => sync(profile)}
+          onSync={() => (profile.preview ? undefined : sync(profile))}
           syncing={syncing}
           onManagePhotos={openPhotos}
         />
@@ -260,7 +275,7 @@ export default function AuthGate() {
           {photoTarget ? (
             <PhotoManager
               key="photos"
-              profile={profile}
+              profile={real}
               initialId={photoTarget.id}
               onClose={() => setPhotoTarget(null)}
             />

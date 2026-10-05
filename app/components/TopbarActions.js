@@ -23,6 +23,7 @@ import {
   Mail,
   Megaphone,
   Moon,
+  Eye,
   RefreshCw,
   Search,
   Sun,
@@ -173,6 +174,7 @@ export default function TopbarActions({
   syncing,
   onLogout,
   onManagePhotos,
+  onPreview = null,
 }) {
   const v2 = NEW_HOME;
   const { theme, toggle: toggleTheme } = useTheme();
@@ -431,6 +433,19 @@ export default function TopbarActions({
               <RefreshCw size={15} strokeWidth={1.9} />
               Sincronizza dati
             </button>
+            {onPreview ? (
+              <button
+                className="tb-item"
+                role="menuitem"
+                onClick={() => {
+                  menu.setOpen(false);
+                  onPreview();
+                }}
+              >
+                <Eye size={15} strokeWidth={1.9} />
+                Account di prova
+              </button>
+            ) : null}
             {v2 ? (
               <button className="tb-item" role="menuitem" onClick={toggleTheme}>
                 {theme === "light" ? <Moon size={15} strokeWidth={1.9} /> : <Sun size={15} strokeWidth={1.9} />}

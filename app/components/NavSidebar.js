@@ -8,6 +8,7 @@ import {
   CalendarDays,
   ClipboardCheck,
   ClipboardList,
+  Eye,
   FolderOpen,
   GraduationCap,
   Home,
@@ -43,7 +44,7 @@ const RESERVED = [
 // Barra laterale della nuova interfaccia: marchio e sezioni. Le sezioni
 // riservate si vedono sempre, ma oscurate e con il lucchetto per chi non
 // può entrarci.
-export default function NavSidebar({ view, restricted, unreadMail = 0, onlineCount }) {
+export default function NavSidebar({ view, restricted, unreadMail = 0, onlineCount, onPreview = null }) {
   const item = ({ view: key, label, Icon, count }, locked = false) => (
     <li key={key}>
       <button
@@ -79,6 +80,14 @@ export default function NavSidebar({ view, restricted, unreadMail = 0, onlineCou
           <p>Riservate</p>
         </li>
         {RESERVED.map((r) => item(r, restricted[r.view] !== true))}
+        {onPreview ? (
+          <li>
+            <button type="button" onClick={onPreview}>
+              <Eye size={18} strokeWidth={1.9} />
+              Account di prova
+            </button>
+          </li>
+        ) : null}
       </ul>
       <div className="nav-foot">
         <button type="button" className={view === "guida" ? "is-active" : undefined} onClick={() => openView("guida")}>
