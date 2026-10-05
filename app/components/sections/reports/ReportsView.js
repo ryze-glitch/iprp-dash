@@ -19,6 +19,8 @@ import RichText from "../../ui/RichText";
 import { useCollection } from "../../ui/useCollection";
 import { sendMail } from "../mail/useMail";
 import { HR_OWNER_ID } from "@/lib/hr";
+import { RATINGS, ratingOf } from "@/lib/reviewRatings";
+import { useAccess } from "../../hr/useHr";
 import { SHEET_ERRORS, WEBAPP_RE, callSheet } from "../promotions/useSheet";
 import { useFormReports, useReportForm } from "./useReportForm";
 import ServiceEmbed from "./ServiceEmbed";
@@ -35,6 +37,81 @@ const FORM_ERRORS = {
   campo_mancante: "il modulo chiede un campo obbligatorio che manca",
   qualifica_non_nel_modulo: "la tua qualifica non è tra le scelte del modulo",
   unknown_action: "lo script del modulo va aggiornato all'ultima versione",
+  bot_mancante: "il bot di Discord non è ancora configurato nello script del modulo (DR_BOT_TOKEN)",
+  bot_senza_accesso: "il bot non vede il canale dei rapporti: invitalo nel server e dagli i permessi",
+  non_revisore: "Discord non ti riconosce come Addetto o Funzionario",
+  proprio_rapporto: "non puoi revisionare un tuo rapporto",
+  rapporto_non_trovato: "il rapporto non è nel Modulo Rapporto di Servizio",
+  messaggio_non_trovato: "non ho trovato il messaggio del rapporto nel canale Discord",
+  discord_errore: "Discord ha rifiutato la risposta",
+  valutazione_non_valida: "valutazione non valida",
+};
+
+// Errori dello script che bloccano la revisione: gli altri (bot non
+// configurato, messaggio non trovato…) salvano lo stesso l'esito.
+const REVIEW_BLOCKING = ["non_revisore", "proprio_rapporto", "valutazione_non_valida", "unauthorized"];
+
+// Valutazione + note: la usano i rapporti della dashboard e quelli del modulo.
+function ReviewPanel({ busy, onSubmit }) {
+  const [rating, setRating] = useState("");
+  const [note, setNote] = useState("");
+  return (
+    <div className="rv-panel">
+      <p className="rv-title">Valutazione</p>
+      <div className="rv-options" role="radiogroup" aria-label="Valutazione">
+        {RATINGS.map((r) => (
+          <button
+            key={r.key}
+            type="button"
+            role="radio"
+            aria-checked={rating === r.key}
+            className={`rv-option tone-${r.tone}${rating === r.key ? " is-on" : ""}`}
+            onClick={() => setRating(r.key)}
+          >
+            <span aria-hidden="true">{r.emoji}</span>
+            {r.label}
+          </button>
+        ))}
+      </div>
+      <textarea rows={3} maxLength={1000} placeholder="Note aggiuntive (facoltative)" value={note} onChange={(e) => setNote(e.target.value)} />
+      <div className="hr-actions">
+        <button type="button" className="btn-accent" disabled={busy || !rating} onClick={() => onSubmit(ratingOf(rating), note.trim())}>
+          <Check size={14} strokeWidth={2.2} />
+          Invia revisione
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function ReviewNote({ by, at, rating, note, url }) {
+  const r = ratingOf(rating);
+  return (
+    <div className="rec-card-note">
+      {r ? (
+        <p className="rv-result">
+          <span aria-hidden="true">{r.emoji}</span> {r.label}
+        </p>
+      ) : null}
+      <strong>{by}</strong> · {fmtTimestamp(at)}
+      {url ? (
+        <>
+          {" · "}
+          <a href={url} target="_blank" rel="noreferrer">
+            risposta su Discord
+          </a>
+        </>
+      ) : null}
+      {note ? <p>{note}</p> : null}
+    </div>
+  );
+}
+
+const statusBadge = (status, rating) => {
+  const r = ratingOf(rating);
+  if (r) return <Badge tone={r.tone}>{`${r.emoji} ${r.label.replace(/^Rapporto /, "")}`}</Badge>;
+  const st = REPORT_STATUS[status] || REPORT_STATUS.submitted;
+  return <Badge tone={st.tone}>{st.label}</Badge>;
 };
 
 export const REPORT_TYPES = [
@@ -226,34 +303,48 @@ function Editor({ profile, roster, report, prefill, onClose }) {
   );
 }
 
-function Detail({ report: r, profile, manager, nameOf, onClose, onEdit }) {
+function Detail({ report: r, profile, reviewer, nameOf, onClose, onEdit }) {
   const me = profile.discordId;
-  const [note, setNote] = useState("");
-  const [status, setStatus] = useState(null);
   const st = REPORT_STATUS[r.status] || REPORT_STATUS.submitted;
+  const [status, setStatus] = useState(null);
+  const formConfig = useReportForm();
+  const formUrl = formConfig?.webAppUrl || "";
 
-  async function review(next) {
-    if (next !== "approved" && !note.trim()) return setStatus({ kind: "error", text: "Scrivi una nota per spiegare cosa correggere." });
+  async function review(rating, note) {
     setStatus({ kind: "busy", text: "Salvataggio…" });
+    let discordUrl = "";
+    let warn = "";
+    if (r.type === SERVICE_TYPE && formUrl) {
+      setStatus({ kind: "busy", text: "Pubblicazione della revisione su Discord…" });
+      const res = await callSheet(formUrl, profile.accessToken, {
+        action: "revisione",
+        valutazione: rating.key,
+        note,
+        match: { discordId: r.by, data: r.date, inizio: r.start, fine: r.end },
+      });
+      if (!res.ok && REVIEW_BLOCKING.includes(res.error)) return setStatus({ kind: "error", text: `Revisione non inviata: ${FORM_ERRORS[res.error] || res.error}.` });
+      if (res.ok) discordUrl = res.url || "";
+      else warn = FORM_ERRORS[res.error] || res.error || "errore";
+    }
     try {
       await updateDoc(doc(db, "reports", r.id), {
-        status: next,
+        status: rating.status,
+        rating: rating.key,
         reviewedBy: me,
         reviewedNome: profile.nome,
-        reviewNote: note.trim().slice(0, 1000),
+        reviewNote: note.slice(0, 1000),
         reviewedAt: serverTimestamp(),
       });
-      const label = { approved: "approvato", revise: "da correggere", rejected: "respinto" }[next];
-      logAction(profile, "rapporti", `Rapporto ${reportCode(r)} di ${r.nome}: ${label}`, { detail: r.title, view: "rapporti", param: r.id });
+      logAction(profile, "rapporti", `Rapporto ${reportCode(r)} di ${r.nome}: ${rating.label}`, { detail: r.title, view: "rapporti", param: r.id });
       sendMail(
         profile,
         [r.by],
-        `Rapporto ${reportCode(r)} ${label}`,
-        `Il tuo rapporto **${r.title}** (${r.type}) è stato **${label}**.${note.trim() ? `\n\n> ${note.trim()}` : ""}${
-          next === "revise" ? "\n\nAprilo in *Revisione Rapporti* per correggerlo e inviarlo di nuovo." : ""
+        `Rapporto ${reportCode(r)}: ${rating.label}`,
+        `Il tuo rapporto **${r.title}** (${r.type}) è stato revisionato: ${rating.emoji} **${rating.label}**.${note ? `\n\n> ${note}` : ""}${
+          rating.status === "revise" ? "\n\nAprilo in *Revisione Rapporti* per correggerlo e inviarlo di nuovo." : ""
         }`
       );
-      onClose();
+      onClose(warn ? `Revisione salvata, ma la risposta su Discord non è partita: ${warn}.` : discordUrl ? "Revisione salvata e pubblicata su Discord." : "Revisione salvata.");
     } catch {
       setStatus({ kind: "error", text: "Operazione non riuscita." });
     }
@@ -263,7 +354,7 @@ function Detail({ report: r, profile, manager, nameOf, onClose, onEdit }) {
     <Dialog title={r.title} kicker={`${reportCode(r)} · ${r.type}`} onClose={onClose} wide>
       <div className="report">
         <div className="report-meta">
-          <Badge tone={st.tone}>{st.label}</Badge>
+          {statusBadge(r.status, r.rating)}
           <span>
             <FileText size={13} strokeWidth={1.9} /> {r.nome} · {rankLabel(r.qualifica)}
           </span>
@@ -281,30 +372,8 @@ function Detail({ report: r, profile, manager, nameOf, onClose, onEdit }) {
           </p>
         ) : null}
         {r.type === SERVICE_TYPE ? <ServiceEmbed {...reportProps(r)} /> : <Markdown className="report-body" text={r.body} />}
-        {r.reviewedNome ? (
-          <div className="rec-card-note">
-            <strong>{r.reviewedNome}</strong> · {fmtTimestamp(r.reviewedAt)}
-            {r.reviewNote ? <p>{r.reviewNote}</p> : null}
-          </div>
-        ) : null}
-
-        {manager && r.status === "submitted" && r.by !== me ? (
-          <div className="rec-review">
-            <input placeholder="Nota per l'autore (obbligatoria se respingi o chiedi correzioni)" maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} />
-            <button type="button" className="btn-ghost is-danger" disabled={status?.kind === "busy"} onClick={() => review("rejected")}>
-              <X size={14} strokeWidth={2.2} />
-              Respingi
-            </button>
-            <button type="button" className="btn-ghost" disabled={status?.kind === "busy"} onClick={() => review("revise")}>
-              <RotateCcw size={14} strokeWidth={2.2} />
-              Da correggere
-            </button>
-            <button type="button" className="btn-accent" disabled={status?.kind === "busy"} onClick={() => review("approved")}>
-              <Check size={14} strokeWidth={2.2} />
-              Approva
-            </button>
-          </div>
-        ) : null}
+        {r.reviewedNome ? <ReviewNote by={r.reviewedNome} at={r.reviewedAt} rating={r.rating} note={r.reviewNote} /> : null}
+        {reviewer && r.status === "submitted" && r.by !== me ? <ReviewPanel busy={status?.kind === "busy"} onSubmit={review} /> : null}
         <div className="hr-actions">
           <button
             type="button"
@@ -458,8 +527,7 @@ function Feed({ items, onOpen, showAuthor = true }) {
   return (
     <ul className="rec-list">
       {items.map((it) => {
-        const st = REPORT_STATUS[it.status] || REPORT_STATUS.submitted;
-        const badge = <Badge tone={st.tone}>{st.label}</Badge>;
+        const badge = statusBadge(it.status, it.kind === "form" ? it.review?.rating : it.r.rating);
         if (it.kind === "form" || it.r.type === SERVICE_TYPE) {
           return (
             <li key={it.id} className="sr-item" onClick={() => onOpen(it.id)}>
@@ -495,38 +563,40 @@ function Feed({ items, onOpen, showAuthor = true }) {
 
 // Risposta del modulo (anche compilata a mano su Google Moduli): la
 // revisione resta nella dashboard (formReviews/{id della risposta}).
-function FormDetail({ item, profile, manager, inRoster, onClose, onRedo }) {
+function FormDetail({ item, profile, reviewer, inRoster, formUrl, onClose, onRedo }) {
   const { f, review } = item;
   const me = profile.discordId;
-  const [note, setNote] = useState("");
   const [status, setStatus] = useState(null);
   const st = REPORT_STATUS[item.status] || REPORT_STATUS.submitted;
 
-  async function decide(next) {
-    if (next !== "approved" && !note.trim()) return setStatus({ kind: "error", text: "Scrivi una nota per spiegare cosa correggere." });
-    setStatus({ kind: "busy", text: "Salvataggio…" });
+  async function decide(rating, note) {
+    setStatus({ kind: "busy", text: "Pubblicazione della revisione su Discord…" });
+    const res = await callSheet(formUrl, profile.accessToken, { action: "revisione", responseId: f.id, valutazione: rating.key, note });
+    if (!res.ok && REVIEW_BLOCKING.includes(res.error)) return setStatus({ kind: "error", text: `Revisione non inviata: ${FORM_ERRORS[res.error] || res.error}.` });
+    const warn = res.ok ? "" : FORM_ERRORS[res.error] || res.error || "errore";
     try {
       await setDoc(doc(db, "formReviews", f.id), {
-        status: next,
+        status: rating.status,
+        rating: rating.key,
         author: f.discordId || "",
         reviewedBy: me,
         reviewedNome: profile.nome,
-        reviewNote: note.trim().slice(0, 1000),
+        reviewNote: note.slice(0, 1000),
+        discordUrl: res.ok ? String(res.url || "").slice(0, 200) : "",
         reviewedAt: serverTimestamp(),
       });
-      const label = { approved: "approvato", revise: "da correggere", rejected: "respinto" }[next];
-      logAction(profile, "rapporti", `Rapporto di servizio (modulo) di ${f.nome || "?"}: ${label}`, { detail: `Servizio del ${dataServizio(f.data)}`, view: "rapporti" });
+      logAction(profile, "rapporti", `Rapporto di servizio (modulo) di ${f.nome || "?"}: ${rating.label}`, { detail: `Servizio del ${dataServizio(f.data)}`, view: "rapporti" });
       if (f.discordId && inRoster(f.discordId)) {
         sendMail(
           profile,
           [f.discordId],
-          `Rapporto di servizio ${label}`,
-          `Il tuo rapporto di servizio del **${dataServizio(f.data)}** (Modulo Rapporto di Servizio) è stato **${label}**.${note.trim() ? `\n\n> ${note.trim()}` : ""}${
-            next === "revise" ? "\n\nAprilo in *Revisione Rapporti* e usa “Compila di nuovo” per inviarlo corretto." : ""
+          `Rapporto di servizio: ${rating.label}`,
+          `Il tuo rapporto di servizio del **${dataServizio(f.data)}** è stato revisionato: ${rating.emoji} **${rating.label}**.${note ? `\n\n> ${note}` : ""}${
+            rating.status === "revise" ? "\n\nAprilo in *Revisione Rapporti* e usa “Compila di nuovo” per inviarlo corretto." : ""
           }`
         );
       }
-      onClose();
+      onClose(warn ? `Revisione salvata, ma la risposta su Discord non è partita: ${warn}.` : "Revisione salvata e pubblicata su Discord come risposta al rapporto.");
     } catch {
       setStatus({ kind: "error", text: "Operazione non riuscita." });
     }
@@ -536,33 +606,12 @@ function FormDetail({ item, profile, manager, inRoster, onClose, onRedo }) {
     <Dialog title={`Rapporto di servizio · ${f.nome || "—"}`} kicker="Modulo Rapporto di Servizio" onClose={onClose} wide>
       <div className="report">
         <div className="report-meta">
-          <Badge tone={st.tone}>{st.label}</Badge>
+          {statusBadge(item.status, review?.rating)}
           <span>Inviato il {new Date(f.at).toLocaleString("it-IT", { dateStyle: "short", timeStyle: "short" })}</span>
         </div>
         <ServiceEmbed {...formProps(f)} />
-        {review ? (
-          <div className="rec-card-note">
-            <strong>{review.reviewedNome}</strong> · {fmtTimestamp(review.reviewedAt)}
-            {review.reviewNote ? <p>{review.reviewNote}</p> : null}
-          </div>
-        ) : null}
-        {manager && item.status === "submitted" && f.discordId !== me ? (
-          <div className="rec-review">
-            <input placeholder="Nota per l'autore (obbligatoria se respingi o chiedi correzioni)" maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} />
-            <button type="button" className="btn-ghost is-danger" disabled={status?.kind === "busy"} onClick={() => decide("rejected")}>
-              <X size={14} strokeWidth={2.2} />
-              Respingi
-            </button>
-            <button type="button" className="btn-ghost" disabled={status?.kind === "busy"} onClick={() => decide("revise")}>
-              <RotateCcw size={14} strokeWidth={2.2} />
-              Da correggere
-            </button>
-            <button type="button" className="btn-accent" disabled={status?.kind === "busy"} onClick={() => decide("approved")}>
-              <Check size={14} strokeWidth={2.2} />
-              Approva
-            </button>
-          </div>
-        ) : null}
+        {review ? <ReviewNote by={review.reviewedNome} at={review.reviewedAt} rating={review.rating} note={review.reviewNote} url={review.discordUrl} /> : null}
+        {reviewer && item.status === "submitted" && f.discordId !== me ? <ReviewPanel busy={status?.kind === "busy"} onSubmit={decide} /> : null}
         <div className="hr-actions">
           <button
             type="button"
@@ -602,9 +651,14 @@ const millis = (t) => t?.toMillis?.() || 0;
 
 export default function ReportsView({ profile, roster, param }) {
   const me = profile.discordId;
-  const manager = isManager(profile);
   const owner = me === HR_OWNER_ID;
+  // revisionano solo Addetti e Funzionari; la dirigenza vede comunque tutto
+  const reviewer = useAccess("staffAccess", profile).allowed === true;
+  const manager = isManager(profile) || reviewer;
   const [tab, setTab] = useState(manager ? "queue" : "mine");
+  useEffect(() => {
+    if (manager) setTab((t) => (t === "mine" ? "queue" : t));
+  }, [manager]);
   const [q, setQ] = useState("");
   const [openId, setOpenId] = useState(null);
   const [editor, setEditor] = useState(null);
@@ -662,7 +716,7 @@ export default function ReportsView({ profile, roster, param }) {
   const myRevise = (mine || []).filter((r) => r.status === "revise").length + formItems.filter((i) => i.by === me && i.status === "revise").length;
 
   const tabs = [
-    ...(manager ? [{ key: "queue", label: "Da revisionare", Icon: Inbox, count: queueCount }] : []),
+    ...(manager ? [{ key: "queue", label: "Da revisionare", Icon: Inbox, count: reviewer ? queueCount : 0 }] : []),
     { key: "mine", label: "I miei rapporti", Icon: FileText, count: myRevise },
     { key: "involved", label: "Mi coinvolgono", Icon: Users },
     ...(manager ? [{ key: "archive", label: "Archivio", Icon: Library }] : []),
@@ -742,9 +796,12 @@ export default function ReportsView({ profile, roster, param }) {
             key="detail"
             report={current}
             profile={profile}
-            manager={manager}
+            reviewer={reviewer}
             nameOf={nameOf}
-            onClose={() => setOpenId(null)}
+            onClose={(msg) => {
+              setOpenId(null);
+              if (typeof msg === "string") setFlash(msg);
+            }}
             onEdit={(r) => {
               setOpenId(null);
               setEditor({ report: r });
@@ -756,9 +813,14 @@ export default function ReportsView({ profile, roster, param }) {
             key="form-detail"
             item={currentForm}
             profile={profile}
-            manager={manager}
+            reviewer={reviewer}
+            formUrl={form.url}
             inRoster={(id) => byId.has(id)}
-            onClose={() => setOpenId(null)}
+            onClose={(msg) => {
+              setOpenId(null);
+              if (typeof msg === "string") setFlash(msg);
+              if (typeof msg === "string") form.reload();
+            }}
             onRedo={(f) => {
               setOpenId(null);
               setEditor({ prefill: { type: SERVICE_TYPE, date: String(f.data || "").slice(0, 10), start: f.inizio, end: f.fine, desk: f.desk, body: f.eventi } });

@@ -30,6 +30,12 @@
  * dashboard: nessuno può compilare a nome di un altro. La dirigenza vede
  * tutte le risposte, gli altri solo le proprie.
  *
+ * REVISIONI SU DISCORD: crea un bot (discord.com/developers > New
+ * Application > Bot > Reset Token), invitalo nel server con i permessi
+ * Visualizza canale, Leggi cronologia, Invia messaggi nel canale dei
+ * rapporti, poi metti il token in Impostazioni progetto > Proprietà dello
+ * script > DR_BOT_TOKEN. Il bot risponde al messaggio del rapporto.
+ *
  * Se aggiorni questo file: Esegui il deployment > Gestisci deployment >
  * (matita) > Versione: Nuova versione > Esegui il deployment (l'URL resta).
  */
@@ -38,6 +44,19 @@ var DR_FORM_ID = "1CGcFvVOVO2gfpik25VdGyqe6jqvm-c3HVMlVfBWDeSI";
 var DR_FIREBASE_PROJECT = "dash-pds";
 var DR_OWNER_ID = "1387684968536477756";
 var DR_HIGH_RANK = /questore|dirigente|prefetto|capo della polizia/i;
+
+// Revisione: il bot risponde al messaggio del rapporto nel canale dei
+// rapporti. Il token del bot va in Impostazioni progetto > Proprietà dello
+// script, con nome DR_BOT_TOKEN (mai nel codice). Revisionano solo Addetti
+// e Funzionari, controllati con i ruoli veri del server Discord.
+var DR_CANALE_RAPPORTI = "1437502325093568602";
+var DR_RUOLI_REVISORI = ["992000985381740544", "1063132285752332338"]; // Addetto, Funzionario
+var DR_VALUTAZIONI = {
+  eccellente: "😍   -  Rapporto Eccellente",
+  corretto: "✅   -  Rapporto Corretto",
+  parziale: "🔨   -  Rapporto Parzialmente Corretto",
+  errato: "❌   -  Rapporto Completamente Errato",
+};
 
 function doGet() {
   return drOut({ ok: true, service: "IPRP Dashboard - Modulo Rapporti" });
@@ -57,6 +76,7 @@ function doPost(e) {
     if (req.action === "rapporto") return drOut(drInvia(req, user));
     if (req.action === "risposteRapporti") return drOut(drRisposte(req, user));
     if (req.action === "settimanaRapporti") return drOut(drSettimana(req));
+    if (req.action === "revisione") return drOut(drRevisione(req, user));
     return drOut({ ok: false, error: "unknown_action" });
   } catch (err) {
     return drOut({ ok: false, error: String((err && err.message) || err) });
@@ -444,6 +464,117 @@ function drSettimana(req) {
   };
 }
 
+// --- revisione con risposta su Discord ---------------------------------
+
+function drBotToken() {
+  return PropertiesService.getScriptProperties().getProperty("DR_BOT_TOKEN") || "";
+}
+
+function drDiscord(method, path, body) {
+  var opt = { method: method, muteHttpExceptions: true, headers: { Authorization: "Bot " + drBotToken() } };
+  if (body) {
+    opt.contentType = "application/json";
+    opt.payload = JSON.stringify(body);
+  }
+  var res = UrlFetchApp.fetch("https://discord.com/api/v10" + path, opt);
+  var code = res.getResponseCode();
+  var data = null;
+  try {
+    data = JSON.parse(res.getContentText() || "null");
+  } catch (err) {
+    data = null;
+  }
+  return { code: code, data: data };
+}
+
+function drGuildId() {
+  var cache = CacheService.getScriptCache();
+  var g = cache.get("drguild");
+  if (g) return g;
+  var r = drDiscord("get", "/channels/" + DR_CANALE_RAPPORTI);
+  if (r.code !== 200 || !r.data) return "";
+  cache.put("drguild", String(r.data.guild_id), 21600);
+  return String(r.data.guild_id);
+}
+
+// Ruoli veri sul server (non quelli dichiarati dal browser).
+function drIsRevisore(id, guild) {
+  if (id === DR_OWNER_ID) return true;
+  var r = drDiscord("get", "/guilds/" + guild + "/members/" + id);
+  if (r.code !== 200 || !r.data) return false;
+  return (r.data.roles || []).some(function (x) {
+    return DR_RUOLI_REVISORI.indexOf(String(x)) >= 0;
+  });
+}
+
+// ID Discord (snowflake) approssimato di un istante: serve per chiedere a
+// Discord i messaggi "intorno" all'invio del rapporto.
+function drSnowflake(ms) {
+  return String(Math.floor((ms - 1420070400000) * 4194304));
+}
+
+function drTrovaMessaggio(row) {
+  var at = new Date(row.at).getTime();
+  var r = drDiscord("get", "/channels/" + DR_CANALE_RAPPORTI + "/messages?limit=100&around=" + drSnowflake(at));
+  if (r.code !== 200 || !r.data) return null;
+  var best = null;
+  var bestGap = 15 * 60000;
+  r.data.forEach(function (m) {
+    var e = (m.embeds || [])[0];
+    if (!e || String(e.title || "").indexOf("RAPPORTO DI SERVIZIO") < 0) return;
+    var footer = String((e.footer && e.footer.text) || "");
+    if (row.discordId && footer.indexOf(row.discordId) < 0) return;
+    var gap = Math.abs(new Date(m.timestamp).getTime() - at);
+    if (gap < bestGap) {
+      best = m;
+      bestGap = gap;
+    }
+  });
+  return best;
+}
+
+function drRigaRapporto(req) {
+  var rows = drRows(0);
+  var id = String(req.responseId || "");
+  var m = req.match || {};
+  for (var i = 0; i < rows.length; i++) {
+    var r = rows[i];
+    if (id && r.id === id) return r;
+    if (!id && m.discordId && r.discordId === String(m.discordId) && String(r.data || "").slice(0, 10) === String(m.data || "") && r.inizio === String(m.inizio || "") && r.fine === String(m.fine || "")) return r;
+  }
+  return null;
+}
+
+function drRevisione(req, user) {
+  var testo = DR_VALUTAZIONI[req.valutazione];
+  if (!testo) return { ok: false, error: "valutazione_non_valida" };
+  if (!drBotToken()) return { ok: false, error: "bot_mancante" };
+  var guild = drGuildId();
+  if (!guild) return { ok: false, error: "bot_senza_accesso" };
+  if (!drIsRevisore(user.id, guild)) return { ok: false, error: "non_revisore" };
+  var row = drRigaRapporto(req);
+  if (!row) return { ok: false, error: "rapporto_non_trovato" };
+  if (row.discordId === user.id) return { ok: false, error: "proprio_rapporto" };
+  var msg = drTrovaMessaggio(row);
+  if (!msg) return { ok: false, error: "messaggio_non_trovato" };
+
+  var note = String(req.note || "").trim().slice(0, 1500) || "Nessuna";
+  var ora = Utilities.formatDate(new Date(row.at), Session.getScriptTimeZone() || "Europe/Rome", "HH:mm");
+  var autore = row.discordId ? "<@" + row.discordId + ">" : row.nome || "—";
+  var content =
+    "> **Revisionato Da:** <@" + user.id + ">\n" +
+    "> **Valutazione:** " + testo + "\n" +
+    "> **Note Aggiuntive:** " + note.split("\n").join("\n> ") + "\n\n" +
+    "-# **Rapporto Redatto da " + autore + " alle Ore " + ora + "**";
+  var sent = drDiscord("post", "/channels/" + DR_CANALE_RAPPORTI + "/messages", {
+    content: content,
+    message_reference: { message_id: msg.id, channel_id: DR_CANALE_RAPPORTI, fail_if_not_exists: false },
+    allowed_mentions: { users: [user.id].concat(row.discordId ? [row.discordId] : []) },
+  });
+  if (sent.code !== 200 || !sent.data) return { ok: false, error: "discord_errore", status: sent.code };
+  return { ok: true, responseId: row.id, url: "https://discord.com/channels/" + guild + "/" + DR_CANALE_RAPPORTI + "/" + sent.data.id };
+}
+
 // Da eseguire una volta dall'editor per autorizzare lo script.
 function provaDashboard() {
   var form = drForm();
@@ -467,4 +598,6 @@ function provaDashboard() {
   console.log("Aggiornamento automatico attivo (a ogni risposta e ogni ora)");
   UrlFetchApp.fetch("https://discord.com/api/v10/gateway", { muteHttpExceptions: true });
   console.log("Roster dashboard raggiungibile: " + Boolean(drRoster(DR_OWNER_ID)));
+  if (!drBotToken()) console.log("Revisioni su Discord: manca la proprietà DR_BOT_TOKEN");
+  else console.log("Revisioni su Discord: " + (drGuildId() ? "il bot vede il canale dei rapporti" : "il bot NON vede il canale dei rapporti (invitalo e dagli i permessi)"));
 }

@@ -10,6 +10,7 @@ import { Dialog, Field } from "./ui/Kit";
 const ROLE_OPTIONS = [
   { id: ROLE_ACCESS.hrAccess.roles[0], label: "Addetto", note: "entra in Risorse Umane" },
   { id: ROLE_ACCESS.invAccess.roles[0], label: "Squadra Mobile", note: "entra in Investigativa" },
+  { id: ROLE_ACCESS.staffAccess.roles[1], label: "Funzionario", note: "revisiona i rapporti" },
 ];
 
 // Scelta dell'account di prova: nome, grado e ruoli Discord da simulare.

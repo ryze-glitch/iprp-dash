@@ -79,6 +79,24 @@ service cloud.firestore {
           || d.active == true);
     }
 
+    // Addetti e Funzionari (ruolo Discord, scritto all'accesso): solo loro
+    // revisionano i rapporti.
+    function isStaff(id) {
+      let path = /databases/$(database)/documents/staffAccess/$(id);
+      return id is string && (isHrOwner(id) || (exists(path) && get(path).data.active == true));
+    }
+
+    match /staffAccess/{discordId} {
+      allow read: if true;
+      allow create, update: if (isHrOwner(request.resource.data.updatedBy)
+          && request.resource.data.keys().hasOnly(["nome", "matricola", "qualifica", "active", "updatedBy", "updatedAt"])
+          && request.resource.data.active is bool
+          && request.resource.data.updatedAt == request.time
+          && exists(/databases/$(database)/documents/roster/$(discordId)))
+        || roleAccessSelfOk(discordId);
+      allow delete: if false;
+    }
+
     function isHrMember(id) {
       let path = /databases/$(database)/documents/hrAccess/$(id);
       return isHrOwner(id) || (exists(path) && get(path).data.active == true);
@@ -319,9 +337,10 @@ service cloud.firestore {
         && request.resource.data.updatedAt == request.time;
       allow update: if reportShapeOk(request.resource.data) && (
         (resource.data.status == "submitted"
-          && onlyChanged(["status", "reviewedBy", "reviewedNome", "reviewNote", "reviewedAt"])
+          && onlyChanged(["status", "rating", "reviewedBy", "reviewedNome", "reviewNote", "reviewedAt"])
           && request.resource.data.status in ["approved", "revise", "rejected"]
-          && isManager(request.resource.data.reviewedBy)
+          && request.resource.data.get("rating", "") in ["", "eccellente", "corretto", "parziale", "errato"]
+          && isStaff(request.resource.data.reviewedBy)
           && request.resource.data.reviewedBy != resource.data.by
           && request.resource.data.reviewedNome is string
           && textOk(request.resource.data.reviewNote, 0, 1000)
@@ -335,15 +354,18 @@ service cloud.firestore {
     }
 
     // Revisione delle risposte del Modulo Rapporto di Servizio (id della
-    // risposta Google): la decide la dirigenza, mai sul proprio rapporto.
+    // risposta Google): la decidono Addetti e Funzionari, mai sul proprio.
     match /formReviews/{id} {
       allow read: if true;
       allow create, update: if id.size() <= 200
-        && request.resource.data.keys().hasOnly(["status", "author", "reviewedBy", "reviewedNome", "reviewNote", "reviewedAt"])
+        && request.resource.data.keys().hasOnly(["status", "rating", "author", "reviewedBy", "reviewedNome", "reviewNote", "discordUrl", "reviewedAt"])
         && request.resource.data.status in ["approved", "revise", "rejected"]
+        && request.resource.data.get("rating", "") in ["", "eccellente", "corretto", "parziale", "errato"]
+        && request.resource.data.get("discordUrl", "") is string
+        && request.resource.data.get("discordUrl", "").size() <= 200
         && request.resource.data.author is string
         && request.resource.data.author.size() <= 25
-        && isManager(request.resource.data.reviewedBy)
+        && isStaff(request.resource.data.reviewedBy)
         && request.resource.data.reviewedBy != request.resource.data.author
         && request.resource.data.reviewedNome is string
         && textOk(request.resource.data.reviewNote, 0, 1000)
