@@ -906,12 +906,10 @@ export default function ReportsView({ profile, roster, param }) {
       it.kind === "form"
         ? `${it.f.nome} ${it.f.matricola} ${it.f.qualifica} ${it.f.eventi} ${it.f.data} rapporto di servizio`
         : `${it.r.title} ${it.r.nome} ${it.r.type} ${it.r.place} ${reportCode(it.r)} ${it.r.type === SERVICE_TYPE ? it.r.body : ""}`;
-    // da revisionare: in ordine di numerazione (il primo arrivato prima);
-    // negli altri elenchi i più recenti in alto
-    // (il numero del modulo segue l'ordine di invio)
-    const order = tab === "queue" ? (a, b) => a.at - b.at || (a.n || 0) - (b.n || 0) : (a, b) => b.at - a.at || (b.n || 0) - (a.n || 0);
+    // dal più recente al più vecchio (il numero del modulo segue l'invio)
+    const order = (x, y) => y.at - x.at || (y.n || 0) - (x.n || 0);
     return source.filter((it) => !t || text(it).toLowerCase().includes(t)).sort(order);
-  }, [source, q, tab]);
+  }, [source, q]);
 
   const current = [...(all || []), ...(mine || [])].find((r) => r.id === openId);
   const currentForm = formItems.find((i) => i.id === openId);
