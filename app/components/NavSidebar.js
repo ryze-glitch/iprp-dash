@@ -12,6 +12,7 @@ import {
   GraduationCap,
   Home,
   LifeBuoy,
+  Lock,
   Mail,
   Network,
   Search,
@@ -40,21 +41,25 @@ const RESERVED = [
 ];
 
 // Barra laterale della nuova interfaccia: marchio e sezioni. Le sezioni
-// riservate compaiono solo a chi può entrarci.
+// riservate si vedono sempre, ma oscurate e con il lucchetto per chi non
+// può entrarci.
 export default function NavSidebar({ view, restricted, unreadMail = 0, onlineCount }) {
-  const reserved = RESERVED.filter((r) => restricted[r.view] === true);
-
-  const item = ({ view: key, label, Icon, count }) => (
+  const item = ({ view: key, label, Icon, count }, locked = false) => (
     <li key={key}>
       <button
         type="button"
-        className={view === key ? "is-active" : undefined}
+        className={locked ? "is-locked" : view === key ? "is-active" : undefined}
         aria-current={view === key ? "page" : undefined}
-        onClick={() => openView(key)}
+        aria-disabled={locked || undefined}
+        title={locked ? "Accesso riservato" : undefined}
+        onClick={() => {
+          if (!locked) openView(key);
+        }}
       >
         <Icon size={18} strokeWidth={1.9} />
         {label}
-        {count === "mail" && unreadMail ? <span className="nav-count">{unreadMail > 9 ? "9+" : unreadMail}</span> : null}
+        {locked ? <Lock size={13} strokeWidth={2.2} className="nav-lock" aria-label="Accesso riservato" /> : null}
+        {!locked && count === "mail" && unreadMail ? <span className="nav-count">{unreadMail > 9 ? "9+" : unreadMail}</span> : null}
       </button>
     </li>
   );
@@ -69,13 +74,11 @@ export default function NavSidebar({ view, restricted, unreadMail = 0, onlineCou
         </div>
       </div>
       <ul className="nav-list">
-        {MAIN.map(item)}
-        {reserved.length ? (
-          <li className="nav-sep">
-            <p>Riservate</p>
-          </li>
-        ) : null}
-        {reserved.map(item)}
+        {MAIN.map((m) => item(m))}
+        <li className="nav-sep">
+          <p>Riservate</p>
+        </li>
+        {RESERVED.map((r) => item(r, restricted[r.view] !== true))}
       </ul>
       <div className="nav-foot">
         <button type="button" className={view === "guida" ? "is-active" : undefined} onClick={() => openView("guida")}>

@@ -166,6 +166,8 @@ export default function Dashboard({ profile, onLogout, onSync, syncing, onManage
         </div>
         )}
 
+        {NEW_HOME ? null : (
+        <>
         <div className="section-head" id="servizi">
           <h2>Servizi disponibili</h2>
           <div className="tabs" role="tablist">
@@ -215,6 +217,8 @@ export default function Dashboard({ profile, onLogout, onSync, syncing, onManage
           })}
         </motion.div>
         </AnimatePresence>
+        </>
+        )}
         </>
       )}
       </motion.div>

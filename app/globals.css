@@ -7416,7 +7416,7 @@ body:has(.ui-v2) {
 }
 
 @media (hover: hover) {
-  .nav-list button:not(.is-active):hover,
+  .nav-list button:not(.is-active):not(.is-locked):hover,
   .nav-foot button:not(.is-active):hover {
     background: var(--nav-hover);
     color: var(--ink);
@@ -7439,6 +7439,16 @@ body:has(.ui-v2) {
 .nav-list button.is-active .nav-count {
   background: #ffffff;
   color: #1f6fb2;
+}
+
+.nav-list button.is-locked {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.nav-lock {
+  margin-left: auto;
+  flex: none;
 }
 
 .nav-count {
