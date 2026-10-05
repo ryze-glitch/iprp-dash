@@ -2,8 +2,8 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { addDoc, collection, doc, serverTimestamp, updateDoc, where } from "firebase/firestore";
-import { Check, ClipboardList, FilePen, Printer, FileText, Inbox, Library, MapPin, Plus, RefreshCw, RotateCcw, Search, Users, X } from "lucide-react";
+import { addDoc, collection, doc, serverTimestamp, setDoc, updateDoc, where } from "firebase/firestore";
+import { Check, ClipboardList, Copy, FilePen, Link2, Printer, FileText, Inbox, Library, MapPin, Plus, RefreshCw, RotateCcw, Search, Users, X } from "lucide-react";
 import { db } from "@/lib/firebaseClient";
 import { logAction } from "@/lib/audit";
 import { fmtDay, fmtTimestamp, isoDay } from "@/lib/dates";
@@ -18,18 +18,21 @@ import Markdown from "../../ui/Markdown";
 import RichText from "../../ui/RichText";
 import { useCollection } from "../../ui/useCollection";
 import { sendMail } from "../mail/useMail";
-import { SHEET_ERRORS, callSheet, usePromoConfig } from "../promotions/useSheet";
+import { HR_OWNER_ID } from "@/lib/hr";
+import { SHEET_ERRORS, WEBAPP_RE, callSheet } from "../promotions/useSheet";
+import { useReportForm } from "./useReportForm";
 
 // Il "Rapporto di servizio" va anche nel MODULO RAPPORTO DI SERVIZIO
-// (Google Moduli), tramite lo script del foglio (apps-script/Dashboard.gs).
+// (Google Moduli), tramite lo script del modulo (apps-script/ModuloRapporti.gs).
 const SERVICE_TYPE = "Rapporto di servizio";
 const FORM_ERRORS = {
   ...SHEET_ERRORS,
+  unauthorized: "il modulo non ti riconosce: rifai l'accesso con Discord",
   data_non_valida: "la data del servizio non è valida",
   eventi_mancanti: "manca la descrizione degli eventi",
   campo_mancante: "il modulo chiede un campo obbligatorio che manca",
   qualifica_non_nel_modulo: "la tua qualifica non è tra le scelte del modulo",
-  unknown_action: "lo script del foglio va aggiornato all'ultima versione",
+  unknown_action: "lo script del modulo va aggiornato all'ultima versione",
 };
 
 export const REPORT_TYPES = [
@@ -63,8 +66,8 @@ function Editor({ profile, roster, report, onClose }) {
   const [desk, setDesk] = useState(report?.desk || "");
   const [status, setStatus] = useState(null);
   const [schema, setSchema] = useState(null);
-  const promoConfig = usePromoConfig();
-  const formUrl = promoConfig?.webAppUrl || "";
+  const formConfig = useReportForm();
+  const formUrl = formConfig?.webAppUrl || "";
   const isService = type === SERVICE_TYPE;
   const deskItem = schema?.items?.find((it) => it.campo === "desk") || null;
 
@@ -364,10 +367,89 @@ function ReportList({ list, nameOf, onOpen, showAuthor = true }) {
   );
 }
 
+const FORM_EDIT_URL = "https://docs.google.com/forms/d/1CGcFvVOVO2gfpik25VdGyqe6jqvm-c3HVMlVfBWDeSI/edit";
+
+// Solo il responsabile: URL dell'app web dello script del modulo.
+function FormConnect({ profile, current }) {
+  const [url, setUrl] = useState(current || "");
+  const [status, setStatus] = useState(null);
+  const [copied, setCopied] = useState(false);
+
+  async function copyScript() {
+    try {
+      const text = await (await fetch("/apps-script-modulo-rapporti.txt", { cache: "no-store" })).text();
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2500);
+    } catch {
+      setStatus({ kind: "error", text: "Copia non riuscita: il codice è nel file apps-script/ModuloRapporti.gs del progetto." });
+    }
+  }
+
+  async function save() {
+    const clean = url.trim();
+    if (!WEBAPP_RE.test(clean))
+      return setStatus({ kind: "error", text: "Incolla l'URL dell'app web: inizia con https://script.google.com/macros/s/ e finisce con /exec." });
+    setStatus({ kind: "busy", text: "Verifica del collegamento…" });
+    const res = await callSheet(clean, profile.accessToken, { action: "schemaRapporto" });
+    if (!res.ok) return setStatus({ kind: "error", text: `Il modulo ha risposto: ${FORM_ERRORS[res.error] || res.error}` });
+    try {
+      await setDoc(doc(db, "reportConfig", "main"), { webAppUrl: clean, updatedBy: profile.discordId, updatedAt: serverTimestamp() });
+      logAction(profile, "impostazioni", "Collegato il Modulo Rapporto di Servizio");
+      setStatus({ kind: "ok", text: `Collegato: ${res.items.length} domande del modulo riconosciute.` });
+    } catch {
+      setStatus({ kind: "error", text: "Salvataggio non riuscito." });
+    }
+  }
+
+  return (
+    <section className="hr-card promo-connect">
+      <h3>
+        <Link2 size={16} strokeWidth={1.9} />
+        Collegamento al Modulo Rapporto di Servizio
+      </h3>
+      <ol className="promo-steps">
+        <li>
+          Apri il{" "}
+          <a href={FORM_EDIT_URL} target="_blank" rel="noreferrer">
+            modulo in modifica
+          </a>{" "}
+          → <b>⋮ › Editor di script</b>.
+        </li>
+        <li>
+          Aggiungi un file (<b>+ › Script</b>) chiamato “Dashboard” e incolla il codice{" "}
+          <button type="button" className="link-btn promo-copy" onClick={copyScript}>
+            <Copy size={12} strokeWidth={2} />
+            {copied ? "copiato!" : "copia il codice"}
+          </button>
+          , senza toccare quello già presente (sendToDiscord resta com&apos;è). Salva.
+        </li>
+        <li>
+          Scegli la funzione <b>provaDashboard</b>, premi <b>Esegui</b> e autorizza.
+        </li>
+        <li>
+          <b>Esegui il deployment › Nuovo deployment › App web</b>: esegui come <b>Me</b>, accesso <b>Chiunque</b>. Copia l&apos;URL che
+          finisce con <code>/exec</code>.
+        </li>
+      </ol>
+      <Field label="URL dell'app web del modulo">
+        <input placeholder="https://script.google.com/macros/s/…/exec" value={url} onChange={(e) => setUrl(e.target.value)} />
+      </Field>
+      <Status status={status} />
+      <div className="hr-actions">
+        <button type="button" className="btn-accent" onClick={save} disabled={status?.kind === "busy"}>
+          <Check size={14} strokeWidth={2.2} />
+          Verifica e collega
+        </button>
+      </div>
+    </section>
+  );
+}
+
 // Risposte del MODULO RAPPORTO DI SERVIZIO, anche quelle compilate
-// direttamente su Google Moduli (lette dallo script del foglio).
+// direttamente su Google Moduli (lette dallo script del modulo).
 function FormResponses({ profile, manager, q }) {
-  const config = usePromoConfig();
+  const config = useReportForm();
   const url = config?.webAppUrl || "";
   const [state, setState] = useState({ loading: true, rows: null, error: null, total: 0 });
   const [open, setOpen] = useState(null);
@@ -382,15 +464,29 @@ function FormResponses({ profile, manager, q }) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(load, [url, profile.accessToken]);
 
+  const owner = profile.discordId === HR_OWNER_ID;
   if (config === null) return <p className="tb-empty">Caricamento…</p>;
   if (state.error === "not_configured") {
-    return <EmptyState icon={ClipboardList} title="Modulo non collegato" text="Collega lo script del foglio del personale (Promozioni › Collegamento) per vedere qui le risposte del Modulo Rapporto di Servizio." />;
+    return owner ? (
+      <FormConnect profile={profile} current="" />
+    ) : (
+      <EmptyState icon={ClipboardList} title="Modulo non collegato" text="Il responsabile deve ancora collegare il Modulo Rapporto di Servizio alla dashboard." />
+    );
   }
   const t = q.trim().toLowerCase();
   const rows = (state.rows || []).filter((r) => !t || `${r.nome} ${r.matricola} ${r.eventi} ${r.data}`.toLowerCase().includes(t));
 
   return (
     <div className="form-responses">
+      {owner ? (
+        <details className="form-connect-wrap">
+          <summary>
+            <Link2 size={13} strokeWidth={2} />
+            Collegamento modulo
+          </summary>
+          <FormConnect profile={profile} current={url} />
+        </details>
+      ) : null}
       <div className="form-responses-head">
         <p className="hr-hint">
           {state.loading

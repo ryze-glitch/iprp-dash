@@ -26,12 +26,6 @@
  *
  * Se aggiorni questo file: Esegui il deployment > Gestisci deployment >
  * (matita) > Versione: Nuova versione > Esegui il deployment (l'URL resta).
- *
- * RAPPORTI DI SERVIZIO: i rapporti di servizio scritti nella dashboard
- * vengono inviati anche al "MODULO RAPPORTO DI SERVIZIO" (Google Moduli).
- * Nome, ID Discord, matricola e qualifica arrivano da questo foglio, non da
- * chi scrive. Serve che chi pubblica lo script sia editor del modulo e che
- * dopo l'aggiornamento esegua di nuovo "prova" per autorizzare Google Moduli.
  */
 
 const SHEET_PERSONALE = "Gestione Personale PDS";
@@ -40,7 +34,6 @@ const SHEET_LOG = "Registro Dashboard";
 const OWNER_ID = "1387684968536477756";
 const HIGH_RANK = /questore|dirigente|prefetto|capo della polizia/i;
 const TICKS = ["Prima", "Seconda", "Terza", "Quarta"];
-const FORM_RAPPORTO_ID = "1CGcFvVOVO2gfpik25VdGyqe6jqvm-c3HVMlVfBWDeSI";
 
 function doGet() {
   return out({ ok: true, service: "IPRP Dashboard" });
@@ -66,10 +59,6 @@ function doPost(e) {
     }
     if (req.action === "tick") return out(tick(req, user));
     if (req.action === "funzione") return out(toggleFunzione(req, user));
-    if (req.action === "schemaRapporto") return out(schemaRapporto());
-    if (req.action === "rapporto") return out(inviaRapporto(req, user));
-    if (req.action === "risposteRapporti") return out(risposteRapporti(req, user));
-    if (req.action === "settimanaRapporti") return out(settimanaRapporti(req));
     return out({ ok: false, error: "unknown_action" });
   } catch (err) {
     return out({ ok: false, error: String((err && err.message) || err) });
@@ -312,227 +301,8 @@ function logRow(user, azione, agente) {
   sh.appendRow([new Date(), user.nome, azione, agente]);
 }
 
-// --- modulo "RAPPORTO DI SERVIZIO" --------------------------------------
-
-// Solo lettere e numeri, minuscole: le domande del modulo hanno emoji e
-// simboli davanti ("🧑‍✈️│Nome e Cognome:").
-const plain = (s) =>
-  String(s || "")
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim();
-
-// A quale dato della dashboard corrisponde una domanda del modulo.
-function campoDi(title) {
-  const t = plain(title);
-  if (t.indexOf("nome") >= 0 && t.indexOf("cognome") >= 0) return "nome";
-  if (t.indexOf("discord") >= 0) return "discordId";
-  if (t.indexOf("matricola") >= 0) return "matricola";
-  if (t.indexOf("qualifica") >= 0 || t.indexOf("grado") >= 0) return "qualifica";
-  if (t.indexOf("desk") >= 0) return "desk";
-  if (t.indexOf("data") >= 0) return "data";
-  if (t.indexOf("inizio") >= 0) return "inizio";
-  if (t.indexOf("fine") >= 0) return "fine";
-  if (t.indexOf("eventi") >= 0 || t.indexOf("descrizione") >= 0) return "eventi";
-  return null;
-}
-
-function choicesOf(item) {
-  const T = FormApp.ItemType;
-  const type = item.getType();
-  if (type === T.LIST) return item.asListItem().getChoices().map((c) => c.getValue());
-  if (type === T.MULTIPLE_CHOICE) return item.asMultipleChoiceItem().getChoices().map((c) => c.getValue());
-  if (type === T.CHECKBOX) return item.asCheckboxItem().getChoices().map((c) => c.getValue());
-  return null;
-}
-
-function isRequired(item) {
-  try {
-    const T = FormApp.ItemType;
-    const map = {};
-    map[T.TEXT] = "asTextItem";
-    map[T.PARAGRAPH_TEXT] = "asParagraphTextItem";
-    map[T.DATE] = "asDateItem";
-    map[T.TIME] = "asTimeItem";
-    map[T.LIST] = "asListItem";
-    map[T.MULTIPLE_CHOICE] = "asMultipleChoiceItem";
-    map[T.CHECKBOX] = "asCheckboxItem";
-    const fn = map[item.getType()];
-    return fn ? item[fn]().isRequired() : false;
-  } catch (err) {
-    return false;
-  }
-}
-
-// Le domande del modulo, per disegnare i campi giusti nella dashboard.
-function schemaRapporto() {
-  const form = FormApp.openById(FORM_RAPPORTO_ID);
-  const items = form
-    .getItems()
-    .map((it) => ({ title: it.getTitle(), type: String(it.getType()), campo: campoDi(it.getTitle()), required: isRequired(it), choices: choicesOf(it) }))
-    .filter((it) => it.campo);
-  return { ok: true, title: form.getTitle(), items: items };
-}
-
-function sceltaPiuVicina(choices, value) {
-  const v = plain(value);
-  if (!v) return null;
-  let best = null;
-  choices.forEach((c) => {
-    const p = plain(c);
-    if (p === v) best = c;
-    else if (!best && (p.indexOf(v) === 0 || v.indexOf(p) === 0)) best = c;
-  });
-  return best;
-}
-
-function inviaRapporto(req, user) {
-  const p = personale().byId[user.id];
-  const dati = {
-    nome: p.nome,
-    discordId: user.id,
-    matricola: p.matricola,
-    qualifica: p.qualifica,
-    data: String(req.data || ""),
-    inizio: String(req.inizio || ""),
-    fine: String(req.fine || ""),
-    desk: String(req.desk || "").slice(0, 200),
-    eventi: String(req.eventi || "").slice(0, 12000),
-  };
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(dati.data)) return { ok: false, error: "data_non_valida" };
-  if (!dati.eventi.trim()) return { ok: false, error: "eventi_mancanti" };
-
-  const T = FormApp.ItemType;
-  const form = FormApp.openById(FORM_RAPPORTO_ID);
-  const response = form.createResponse();
-  const hm = (v) => {
-    const m = /^(\d{1,2}):(\d{2})/.exec(v);
-    return m ? [Number(m[1]), Number(m[2])] : null;
-  };
-
-  for (const item of form.getItems()) {
-    const campo = campoDi(item.getTitle());
-    if (!campo) continue;
-    const value = dati[campo];
-    const type = item.getType();
-    let r = null;
-    if (type === T.TEXT) {
-      if (value) r = item.asTextItem().createResponse(String(value));
-    } else if (type === T.PARAGRAPH_TEXT) {
-      if (value) r = item.asParagraphTextItem().createResponse(String(value));
-    } else if (type === T.DATE) {
-      const d = dati.data.split("-").map(Number);
-      r = item.asDateItem().createResponse(new Date(d[0], d[1] - 1, d[2], 12, 0, 0));
-    } else if (type === T.TIME) {
-      const t = hm(value);
-      if (t) r = item.asTimeItem().createResponse(t[0], t[1]);
-    } else if (type === T.LIST || type === T.MULTIPLE_CHOICE) {
-      const scelta = sceltaPiuVicina(choicesOf(item), value);
-      if (scelta) r = type === T.LIST ? item.asListItem().createResponse(scelta) : item.asMultipleChoiceItem().createResponse(scelta);
-      else if (campo === "qualifica") return { ok: false, error: "qualifica_non_nel_modulo", qualifica: value };
-    } else if (type === T.CHECKBOX) {
-      const scelta = sceltaPiuVicina(choicesOf(item), value);
-      if (scelta) r = item.asCheckboxItem().createResponse([scelta]);
-    }
-    if (r) response.withItemResponse(r);
-    else if (isRequired(item)) return { ok: false, error: "campo_mancante", campo: item.getTitle() };
-  }
-
-  response.submit();
-  logRow(user, "Rapporto di servizio inviato al modulo", dati.data);
-  return { ok: true };
-}
-
-// Risposte arrivate al modulo (anche quelle compilate direttamente su Google
-// Moduli): la dirigenza le vede tutte, gli altri solo le proprie.
-function risposteRapporti(req, user) {
-  const form = FormApp.openById(FORM_RAPPORTO_ID);
-  const limit = Math.min(Number(req.limit) || 200, 500);
-  const all = form.getResponses();
-  const rows = [];
-  for (let i = all.length - 1; i >= 0 && rows.length < limit; i--) {
-    const resp = all[i];
-    const r = { id: resp.getId(), at: resp.getTimestamp().toISOString() };
-    resp.getItemResponses().forEach((ir) => {
-      const campo = campoDi(ir.getItem().getTitle());
-      if (!campo) return;
-      let v = ir.getResponse();
-      if (Array.isArray(v)) v = v.join(", ");
-      r[campo] = String(v == null ? "" : v);
-    });
-    const id = String(r.discordId || "").replace(/\D/g, "");
-    if (!user.manager && id !== user.id) continue;
-    r.discordId = id;
-    rows.push(r);
-  }
-  return { ok: true, total: all.length, rows: rows };
-}
-
-// Rapporti di servizio di tutti gli operatori nei 7 giorni da "from"
-// (lunedì, AAAA-MM-GG): quanti per giorno e quante ore. Solo numeri, nessun
-// dato personale, quindi visibile a tutto il personale. In cache 5 minuti.
-function settimanaRapporti(req) {
-  const from = String(req.from || "");
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(from)) return { ok: false, error: "data_non_valida" };
-  const cache = CacheService.getScriptCache();
-  const key = "sett_" + from;
-  const hit = cache.get(key);
-  if (hit) return JSON.parse(hit);
-
-  const p = from.split("-").map(Number);
-  const start = new Date(p[0], p[1] - 1, p[2]);
-  const days = [];
-  for (let i = 0; i < 7; i++) {
-    const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
-    days.push(Utilities.formatDate(d, Session.getScriptTimeZone(), "yyyy-MM-dd"));
-  }
-  const idx = {};
-  days.forEach((d, i) => (idx[d] = i));
-  const out = days.map((d) => ({ date: d, reports: 0, minutes: 0 }));
-  const operators = {};
-  const toMin = (v) => {
-    const m = /^(\d{1,2}):(\d{2})/.exec(String(v || ""));
-    return m ? Number(m[1]) * 60 + Number(m[2]) : null;
-  };
-
-  // i rapporti si inviano anche giorni dopo il servizio: margine di 7 giorni
-  const since = new Date(start.getFullYear(), start.getMonth(), start.getDate() - 7);
-  const responses = FormApp.openById(FORM_RAPPORTO_ID).getResponses(since);
-  responses.forEach((resp) => {
-    const r = {};
-    resp.getItemResponses().forEach((ir) => {
-      const campo = campoDi(ir.getItem().getTitle());
-      if (campo) r[campo] = ir.getResponse();
-    });
-    const day = /^\d{4}-\d{2}-\d{2}/.test(String(r.data || ""))
-      ? String(r.data).slice(0, 10)
-      : Utilities.formatDate(resp.getTimestamp(), Session.getScriptTimeZone(), "yyyy-MM-dd");
-    if (!(day in idx)) return;
-    const a = toMin(r.inizio);
-    const b = toMin(r.fine);
-    const slot = out[idx[day]];
-    slot.reports++;
-    if (a !== null && b !== null) slot.minutes += b >= a ? b - a : b + 1440 - a;
-    const who = String(r.discordId || r.nome || "").trim();
-    if (who) operators[who] = true;
-  });
-
-  const result = {
-    ok: true,
-    days: out,
-    totalReports: out.reduce((n, d) => n + d.reports, 0),
-    totalMinutes: out.reduce((n, d) => n + d.minutes, 0),
-    operators: Object.keys(operators).length,
-  };
-  cache.put(key, JSON.stringify(result), 300);
-  return result;
-}
-
 // Da eseguire una volta dall'editor per autorizzare lo script.
 function prova() {
-  console.log("Modulo rapporti: " + FormApp.openById(FORM_RAPPORTO_ID).getTitle());
   const b = board();
   console.log("Righe nel Vaglio Promozioni: " + b.rows.length);
   console.log("Personale letto: " + Object.keys(personale().byId).length);

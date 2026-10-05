@@ -7,3 +7,4 @@ npm-debug.log*
 .env.local
 .vercel
 public/apps-script-dashboard.txt
+public/apps-script-modulo-rapporti.txt

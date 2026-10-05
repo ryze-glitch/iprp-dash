@@ -9186,6 +9186,20 @@ body:has(.ui-v2) {
 }
 
 /* risposte del Modulo Rapporto di Servizio */
+.form-connect-wrap {
+  margin-bottom: 14px;
+}
+
+.form-connect-wrap > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted, inherit);
+  margin-bottom: 10px;
+}
 .form-responses-head {
   display: flex;
   align-items: center;

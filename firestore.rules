@@ -593,6 +593,18 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // Rapporti: collegamento al MODULO RAPPORTO DI SERVIZIO (URL dell'app
+    // web dello script del modulo). Lo imposta il responsabile.
+    match /reportConfig/main {
+      allow read: if true;
+      allow create, update: if isHrOwner(request.resource.data.updatedBy)
+        && request.resource.data.keys().hasOnly(["webAppUrl", "updatedBy", "updatedAt"])
+        && request.resource.data.webAppUrl is string
+        && request.resource.data.webAppUrl.matches('^https://script[.]google[.]com/macros/s/[A-Za-z0-9_-]+/exec$')
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if false;
+    }
+
     // Avvisi su Discord: li configura il responsabile.
     match /notifyConfig/main {
       allow read: if true;

@@ -36,7 +36,8 @@ import { useAgentPhoto, useRoleMeta } from "../useLiveDoc";
 import { openView } from "../useView";
 import { OPEN_SEARCH } from "../search/CommandPalette";
 import { useUnreadMail } from "../sections/mail/useMail";
-import { callSheet, usePromoConfig } from "../sections/promotions/useSheet";
+import { callSheet } from "../sections/promotions/useSheet";
+import { useReportForm } from "../sections/reports/useReportForm";
 
 const GIORNI_BREVI = ["Lun", "Mar", "Mer", "Gio", "Ven", "Sab", "Dom"];
 
@@ -105,8 +106,8 @@ export default function HomeOverview({ profile, onSync, syncing, onManagePhotos 
   const hearings = useCollection("hearings", [where("convocati", "array-contains", me)], [me], { sort: null });
   const { inbox, unread } = useUnreadMail(me);
   const { items: news } = useNotifications(profile);
-  const promoConfig = usePromoConfig();
-  const sheetUrl = promoConfig?.webAppUrl || "";
+  const formConfig = useReportForm();
+  const sheetUrl = formConfig?.webAppUrl || "";
   const [dept, setDept] = useState(null);
 
   // rapporti di servizio di tutti gli operatori, dal Modulo Rapporto di Servizio
