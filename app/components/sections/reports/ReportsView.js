@@ -18,6 +18,19 @@ import Markdown from "../../ui/Markdown";
 import RichText from "../../ui/RichText";
 import { useCollection } from "../../ui/useCollection";
 import { sendMail } from "../mail/useMail";
+import { SHEET_ERRORS, callSheet, usePromoConfig } from "../promotions/useSheet";
+
+// Il "Rapporto di servizio" va anche nel MODULO RAPPORTO DI SERVIZIO
+// (Google Moduli), tramite lo script del foglio (apps-script/Dashboard.gs).
+const SERVICE_TYPE = "Rapporto di servizio";
+const FORM_ERRORS = {
+  ...SHEET_ERRORS,
+  data_non_valida: "la data del servizio non è valida",
+  eventi_mancanti: "manca la descrizione degli eventi",
+  campo_mancante: "il modulo chiede un campo obbligatorio che manca",
+  qualifica_non_nel_modulo: "la tua qualifica non è tra le scelte del modulo",
+  unknown_action: "lo script del foglio va aggiornato all'ultima versione",
+};
 
 export const REPORT_TYPES = [
   "Rapporto di servizio",
@@ -45,19 +58,39 @@ function Editor({ profile, roster, report, onClose }) {
   const [place, setPlace] = useState(report?.place || "");
   const [involved, setInvolved] = useState(report?.involved || []);
   const [body, setBody] = useState(report?.body || "");
+  const [start, setStart] = useState(report?.start || "");
+  const [end, setEnd] = useState(report?.end || "");
+  const [desk, setDesk] = useState(report?.desk || "");
   const [status, setStatus] = useState(null);
+  const [schema, setSchema] = useState(null);
+  const promoConfig = usePromoConfig();
+  const formUrl = promoConfig?.webAppUrl || "";
+  const isService = type === SERVICE_TYPE;
+  const deskItem = schema?.items?.find((it) => it.campo === "desk") || null;
+
+  // domande del modulo (per le scelte della fascia desk)
+  useEffect(() => {
+    if (!isService || !formUrl || !profile.accessToken || schema) return;
+    callSheet(formUrl, profile.accessToken, { action: "schemaRapporto" }).then((r) => setSchema(r.ok ? r : { items: [] }));
+  }, [isService, formUrl, profile.accessToken, schema]);
 
   async function save() {
-    if (!title.trim()) return setStatus({ kind: "error", text: "Scrivi un titolo." });
+    const finalTitle = title.trim() || (isService ? `Servizio del ${fmtDay(date)}` : "");
+    if (!finalTitle) return setStatus({ kind: "error", text: "Scrivi un titolo." });
+    if (isService && (!start || !end)) return setStatus({ kind: "error", text: "Indica l'orario di inizio e di fine servizio." });
+    if (isService && deskItem?.required && !desk) return setStatus({ kind: "error", text: "Indica la fascia oraria del servizio desk." });
     if (!body.trim()) return setStatus({ kind: "error", text: "Il rapporto è vuoto." });
     setStatus({ kind: "busy", text: "Invio in corso…" });
     const data = {
       type,
-      title: title.trim().slice(0, 120),
+      title: finalTitle.slice(0, 120),
       date,
       place: place.trim().slice(0, 120),
       involved,
       body: body.trim().slice(0, 12000),
+      start: isService ? start : "",
+      end: isService ? end : "",
+      desk: isService ? desk.slice(0, 60) : "",
       status: "submitted",
       updatedAt: serverTimestamp(),
     };
@@ -83,7 +116,19 @@ function Editor({ profile, roster, report, onClose }) {
         view: "rapporti",
         discord: false,
       });
-      onClose(editing ? "Rapporto corretto e inviato di nuovo in revisione." : "Rapporto inviato in revisione.");
+      let note = "";
+      if (isService && !editing) {
+        if (!formUrl || !profile.accessToken) {
+          note = " Il modulo Google non è ancora collegato: inviato solo nella dashboard.";
+        } else {
+          setStatus({ kind: "busy", text: "Invio al Modulo Rapporto di Servizio…" });
+          const r = await callSheet(formUrl, profile.accessToken, { action: "rapporto", data: date, inizio: start, fine: end, desk, eventi: data.body });
+          note = r.ok
+            ? " Inviato anche nel Modulo Rapporto di Servizio."
+            : ` Non è stato possibile inviarlo al Modulo Rapporto di Servizio (${FORM_ERRORS[r.error] || r.error || "errore"}): compilalo a mano.`;
+        }
+      }
+      onClose((editing ? "Rapporto corretto e inviato di nuovo in revisione." : "Rapporto inviato in revisione.") + note);
     } catch {
       setStatus({ kind: "error", text: "Invio non riuscito. Riprova tra poco." });
     }
@@ -101,12 +146,46 @@ function Editor({ profile, roster, report, onClose }) {
               ))}
             </select>
           </Field>
-          <Field label="Data dei fatti">
+          <Field label={isService ? "Data del servizio" : "Data dei fatti"}>
             <input type="date" value={date} max={isoDay()} onChange={(e) => setDate(e.target.value)} />
           </Field>
         </div>
-        <Field label="Titolo">
-          <input maxLength={120} placeholder="es. Arresto per rapina in via Roma" value={title} onChange={(e) => setTitle(e.target.value)} />
+        {isService ? (
+          <div className="grid-3">
+            <Field label="Inizio servizio">
+              <input type="time" value={start} onChange={(e) => setStart(e.target.value)} />
+            </Field>
+            <Field label="Fine servizio">
+              <input type="time" value={end} onChange={(e) => setEnd(e.target.value)} />
+            </Field>
+            <Field label={`Fascia servizio desk${deskItem?.required ? "" : " (facoltativa)"}`}>
+              {deskItem?.choices?.length ? (
+                <select value={desk} onChange={(e) => setDesk(e.target.value)}>
+                  <option value="">Nessuna</option>
+                  {deskItem.choices.map((c) => (
+                    <option key={c}>{c}</option>
+                  ))}
+                </select>
+              ) : (
+                <input maxLength={60} placeholder="es. 16:57–17:41" value={desk} onChange={(e) => setDesk(e.target.value)} />
+              )}
+            </Field>
+          </div>
+        ) : null}
+        {isService && !editing ? (
+          <p className="hr-hint">
+            {formUrl
+              ? "Quando lo invii, il rapporto va anche nel Modulo Rapporto di Servizio con nome, matricola e qualifica presi dal foglio del personale."
+              : "Il collegamento al Modulo Rapporto di Servizio non è ancora attivo: il rapporto resta nella dashboard."}
+          </p>
+        ) : null}
+        <Field label={isService ? "Titolo (facoltativo)" : "Titolo"}>
+          <input
+            maxLength={120}
+            placeholder={isService ? `Servizio del ${fmtDay(date)}` : "es. Arresto per rapina in via Roma"}
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+          />
         </Field>
         <Field label="Luogo">
           <input maxLength={120} value={place} onChange={(e) => setPlace(e.target.value)} />
@@ -115,12 +194,16 @@ function Editor({ profile, roster, report, onClose }) {
           <AgentMultiPicker roster={(roster || []).filter((a) => a.id !== profile.discordId)} value={involved} onChange={setInvolved} />
         </Field>
         <RichText
-          label="Descrizione dei fatti"
+          label={isService ? "Elenco e descrizione dettagliata degli eventi" : "Descrizione dei fatti"}
           value={body}
           onChange={setBody}
           rows={12}
           max={12000}
-          placeholder="Ricostruisci i fatti in ordine: orario, persone, azioni svolte, esito."
+          placeholder={
+            isService
+              ? "[16:46] Entro in servizio\n[16:57] Apro il desk\n[17:41] Esco dal servizio"
+              : "Ricostruisci i fatti in ordine: orario, persone, azioni svolte, esito."
+          }
         />
         <Status status={status} />
         <div className="hr-actions">

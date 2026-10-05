@@ -302,12 +302,15 @@ service cloud.firestore {
         && textOk(d.place, 0, 120)
         && uniqueList(d.involved, 50)
         && textOk(d.body, 1, 12000)
-        && d.revision is int;
+        && d.revision is int
+        && (!("start" in d) || d.start == "" || isTime(d.start))
+        && (!("end" in d) || d.end == "" || isTime(d.end))
+        && (!("desk" in d) || textOk(d.desk, 0, 60));
     }
 
     match /reports/{id} {
       allow read: if true;
-      allow create: if request.resource.data.keys().hasOnly(["by", "nome", "matricola", "qualifica", "type", "title", "date", "place", "involved", "body", "status", "revision", "createdAt", "updatedAt"])
+      allow create: if request.resource.data.keys().hasOnly(["by", "nome", "matricola", "qualifica", "type", "title", "date", "place", "involved", "body", "start", "end", "desk", "status", "revision", "createdAt", "updatedAt"])
         && inRoster(request.resource.data.by)
         && reportShapeOk(request.resource.data)
         && request.resource.data.status == "submitted"
@@ -324,7 +327,7 @@ service cloud.firestore {
           && textOk(request.resource.data.reviewNote, 0, 1000)
           && request.resource.data.reviewedAt == request.time)
         || (resource.data.status == "revise"
-          && onlyChanged(["type", "title", "date", "place", "involved", "body", "status", "revision", "updatedAt"])
+          && onlyChanged(["type", "title", "date", "place", "involved", "body", "start", "end", "desk", "status", "revision", "updatedAt"])
           && request.resource.data.status == "submitted"
           && request.resource.data.revision == resource.data.revision + 1
           && request.resource.data.updatedAt == request.time));
