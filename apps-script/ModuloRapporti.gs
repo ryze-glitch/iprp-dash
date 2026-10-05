@@ -48,7 +48,7 @@
 
 // Versione di questo file: la dashboard avvisa se lo script del modulo è
 // più vecchio (tenere uguale a FORM_SCRIPT_VERSION in useReportForm.js).
-var DR_VERSIONE = "2026-10-05.10";
+var DR_VERSIONE = "2026-10-05.11";
 var DR_FORM_ID = "1CGcFvVOVO2gfpik25VdGyqe6jqvm-c3HVMlVfBWDeSI";
 var DR_FIREBASE_PROJECT = "dash-pds";
 var DR_OWNER_ID = "1387684968536477756";
@@ -310,7 +310,6 @@ function drInvia(req, user) {
   }
 
   var sent = response.submit();
-  drSvuotaCache();
   // Il trigger del modulo non parte per le risposte inviate da script:
   // la pubblicazione su Discord la facciamo qui, con lo stesso codice.
   var discord = false;
@@ -379,16 +378,11 @@ function drSvuotaCache() {
   CacheService.getScriptCache().put("drver", String(new Date().getTime()), 21600);
 }
 
-// Letture usate dalla dashboard: revisione (tutte le risposte, 0) e
-// grafico in home (ultimi 7 giorni + 7 di margine). Il trigger le prepara
-// in anticipo, così chi apre la dashboard le trova già pronte.
-var DR_FINESTRE = [0, 15];
-
+// Rilettura completa (per modifiche o cancellazioni fatte nel modulo): la
+// fa il trigger orario installato da provaDashboard.
 function drAggiornaCache() {
   drSvuotaCache();
-  DR_FINESTRE.forEach(function (d) {
-    drRows(d);
-  });
+  drRows(0);
 }
 
 // Trigger: a ogni risposta del modulo e, per sicurezza, ogni ora.
@@ -402,44 +396,76 @@ function drInstallaTrigger() {
   if (!presenti[String(ScriptApp.EventType.CLOCK)]) ScriptApp.newTrigger("drAggiornaCache").timeBased().everyHours(1).create();
 }
 
-// Risposte degli ultimi "days" giorni (0 = tutte), dalla più recente.
-function drRows(days) {
-  var key = drCacheKey(days);
-  var cached = drCacheGet(key);
-  if (cached) return cached;
-  var rows = drRiprova(function () {
-    return drLeggiRisposte(days);
-  });
-  drCachePut(key, rows);
-  return rows;
-}
+// Tutte le risposte, dalla più recente, tenute in cache. A ogni richiesta
+// (al massimo ogni 20 secondi) si chiedono a Google solo quelle arrivate
+// dopo l'ultima già letta: un rapporto nuovo compare subito senza rileggere
+// tutto il modulo e senza dipendere dai trigger.
+var DR_CONTROLLO_MS = 20000;
 
-function drLeggiRisposte(days) {
-
-  var form = drForm();
+function drCampiModulo(form) {
   var campi = {};
   form.getItems().forEach(function (it) {
     var campo = drCampo(it.getTitle());
     if (campo) campi[it.getId()] = campo;
   });
-  var list = days ? form.getResponses(new Date(new Date().getTime() - days * 86400000)) : form.getResponses();
-  var rows = [];
-  for (var i = list.length - 1; i >= 0; i--) {
-    var resp = list[i];
-    var r = { id: resp.getId(), at: resp.getTimestamp().toISOString() };
-    if (!days) r.n = i + 1; // numero progressivo del rapporto nel modulo
-    var irs = resp.getItemResponses();
-    for (var j = 0; j < irs.length; j++) {
-      var campo = campi[irs[j].getItem().getId()];
-      if (!campo) continue;
-      var v = irs[j].getResponse();
-      if (Array.isArray(v)) v = v.join(", ");
-      r[campo] = String(v == null ? "" : v);
-    }
-    r.discordId = String(r.discordId || "").replace(/\D/g, "");
-    rows.push(r);
+  return campi;
+}
+
+function drRiga(resp, campi, n) {
+  var r = { id: resp.getId(), at: resp.getTimestamp().toISOString(), n: n };
+  var irs = resp.getItemResponses();
+  for (var j = 0; j < irs.length; j++) {
+    var campo = campi[irs[j].getItem().getId()];
+    if (!campo) continue;
+    var v = irs[j].getResponse();
+    if (Array.isArray(v)) v = v.join(", ");
+    r[campo] = String(v == null ? "" : v);
   }
+  r.discordId = String(r.discordId || "").replace(/\D/g, "");
+  return r;
+}
+
+function drTutte() {
+  var key = drCacheKey(0);
+  var stato = drCacheGet(key);
+  var ora = new Date().getTime();
+  if (stato && stato.rows && ora - stato.checkedAt < DR_CONTROLLO_MS) return stato.rows;
+  var rows = drRiprova(function () {
+    var form = drForm();
+    var campi = drCampiModulo(form);
+    if (stato && stato.rows) {
+      var vecchie = stato.rows;
+      var ultimo = vecchie.length ? new Date(vecchie[0].at) : new Date(0);
+      var visti = {};
+      vecchie.slice(0, 200).forEach(function (r) {
+        visti[r.id] = true;
+      });
+      var n = vecchie.length ? vecchie[0].n || vecchie.length : 0;
+      var nuove = [];
+      form.getResponses(ultimo).forEach(function (resp) {
+        if (visti[resp.getId()]) return;
+        n++;
+        nuove.unshift(drRiga(resp, campi, n));
+      });
+      return nuove.concat(vecchie);
+    }
+    var list = form.getResponses();
+    var out = [];
+    for (var i = list.length - 1; i >= 0; i--) out.push(drRiga(list[i], campi, i + 1));
+    return out;
+  });
+  drCachePut(key, { rows: rows, checkedAt: ora });
   return rows;
+}
+
+// Risposte degli ultimi "days" giorni (0 = tutte), dalla più recente.
+function drRows(days) {
+  var all = drTutte();
+  if (!days) return all;
+  var limite = new Date().getTime() - days * 86400000;
+  return all.filter(function (r) {
+    return new Date(r.at).getTime() >= limite;
+  });
 }
 
 function drGiorni(v, def) {
