@@ -10712,3 +10712,18 @@ button.gx-chip {
 .dc-footer {
   white-space: pre-line;
 }
+
+.st-kind {
+  margin: -4px 0 6px;
+  font-size: 13px;
+  color: var(--ink-dim);
+}
+
+.st-kind b {
+  color: var(--ink);
+}
+
+.st-shifts textarea {
+  width: 100%;
+  resize: vertical;
+}

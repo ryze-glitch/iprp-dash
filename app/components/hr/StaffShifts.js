@@ -6,7 +6,7 @@ import { CalendarClock, Clock, Send, Trash2 } from "lucide-react";
 import { db } from "@/lib/firebaseClient";
 import { logAction } from "@/lib/audit";
 import { addDays, fmtDay, isoDay } from "@/lib/dates";
-import { HR_OWNER_ID, SHIFT_THREAD_ID, WEBHOOK_AVATAR, WEBHOOK_USERNAME, buildShiftEmbed, fmtDuration, shiftMinutes, webhookMessageUrl } from "@/lib/hr";
+import { HR_OWNER_ID, SHIFT_REPORT_MAX, SHIFT_THREAD_ID, SHIFT_TITLES, WEBHOOK_AVATAR, WEBHOOK_USERNAME, buildShiftEmbed, fmtDuration, shiftMinutes, shiftTipo, webhookMessageUrl } from "@/lib/hr";
 import { Badge, EmptyState, Field, Status } from "../ui/Kit";
 import { useCollection } from "../ui/useCollection";
 import EmbedPreview from "./EmbedPreview";
@@ -21,11 +21,14 @@ export default function StaffShifts({ profile }) {
   const [date, setDate] = useState(isoDay());
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
+  const [rapporto, setRapporto] = useState("");
+  const tipo = shiftTipo(profile.roleIds);
   const [status, setStatus] = useState(null);
+  const [openId, setOpenId] = useState(null);
   const shifts = useCollection("staffShifts", [orderBy("createdAt", "desc"), limit(200)], [], { sort: null });
 
   const minutes = shiftMinutes(start, end);
-  const form = { discordId: me, matricola: profile.matricola, date, start, end };
+  const form = { discordId: me, matricola: profile.matricola, date, start, end, tipo, rapporto };
   const embed = buildShiftEmbed(form);
 
   const live = (shifts || []).filter((s) => !s.deleted);
@@ -47,6 +50,7 @@ export default function StaffShifts({ profile }) {
     if (!start || !end) return setStatus({ kind: "error", text: "Indica l'orario di inizio e di fine." });
     if (!minutes) return setStatus({ kind: "error", text: "Inizio e fine coincidono." });
     if (date > isoDay()) return setStatus({ kind: "error", text: "La data non può essere nel futuro." });
+    if (tipo === "addetti" && !rapporto.trim()) return setStatus({ kind: "error", text: "Scrivi il Rapporto Addetti." });
     if (config === null) return setStatus({ kind: "error", text: "Configurazione in caricamento: riprova tra un attimo." });
     const webhook = config?.equipWebhook;
     if (!webhook) return setStatus({ kind: "error", text: "Webhook non configurato: chiedi al responsabile di impostarlo in Gestione accessi." });
@@ -81,12 +85,15 @@ export default function StaffShifts({ profile }) {
         start,
         end,
         minutes,
+        tipo,
+        rapporto: tipo === "addetti" ? rapporto.trim().slice(0, SHIFT_REPORT_MAX) : "",
         messageId: /^\d{5,25}$/.test(messageId) ? messageId : "",
         createdAt: serverTimestamp(),
       });
       logAction(profile, "risorse-umane", `Turno di servizio ${fmtDay(date)} ${start}–${end}`, { detail: fmtDuration(minutes) });
       setStart("");
       setEnd("");
+      setRapporto("");
       setStatus({ kind: "ok", text: `Turno registrato e pubblicato su Discord (${fmtDuration(minutes)}).` });
     } catch {
       setStatus({ kind: "error", text: "Pubblicato su Discord ma non salvato nella dashboard: riprova più tardi." });
@@ -110,6 +117,10 @@ export default function StaffShifts({ profile }) {
           <CalendarClock size={16} strokeWidth={1.9} />
           Registra il turno
         </h3>
+        <p className="st-kind">
+          Compili il <b>{SHIFT_TITLES[tipo]}</b>
+          {tipo === "addetti" ? " con il Rapporto Addetti." : " (senza rapporto)."}
+        </p>
         <div className="grid-3">
           <Field label="Data">
             <input type="date" max={isoDay()} value={date} onChange={(e) => setDate(e.target.value)} />
@@ -121,6 +132,17 @@ export default function StaffShifts({ profile }) {
             <input type="time" value={end} onChange={(e) => setEnd(e.target.value)} />
           </Field>
         </div>
+        {tipo === "addetti" ? (
+          <Field label="📝 Rapporto Addetti">
+            <textarea
+              rows={6}
+              maxLength={SHIFT_REPORT_MAX}
+              placeholder="Attività svolte durante il turno: colloqui, consegne, verifiche…"
+              value={rapporto}
+              onChange={(e) => setRapporto(e.target.value)}
+            />
+          </Field>
+        ) : null}
         <p className="st-total">
           <Clock size={14} strokeWidth={2} />
           Ore totali: <b>{fmtDuration(minutes)}</b>
@@ -180,7 +202,9 @@ export default function StaffShifts({ profile }) {
               <li key={s.id} className="rec-card">
                 <div className="rec-card-head">
                   <div>
-                    <span className="rec-code">Turno odierno · {fmtDay(s.date)}</span>
+                    <span className="rec-code">
+                      {SHIFT_TITLES[s.tipo] || "Turno di Servizio"} · {fmtDay(s.date)}
+                    </span>
                     <strong>{s.nome}</strong>
                   </div>
                   <Badge tone="ok">{fmtDuration(s.minutes)}</Badge>
@@ -191,12 +215,18 @@ export default function StaffShifts({ profile }) {
                     {s.start}–{s.end}
                   </span>
                   {s.messageId ? <span>su Discord</span> : null}
+                  {s.rapporto ? (
+                    <button type="button" className="link-btn" onClick={() => setOpenId(openId === s.id ? null : s.id)}>
+                      📝 {openId === s.id ? "Nascondi rapporto" : "Rapporto"}
+                    </button>
+                  ) : null}
                   {owner ? (
                     <button type="button" className="link-btn is-danger" onClick={() => remove(s)}>
                       <Trash2 size={12} strokeWidth={2} /> Elimina
                     </button>
                   ) : null}
                 </div>
+                {openId === s.id ? <pre className="form-response-body">{s.rapporto}</pre> : null}
               </li>
             ))}
           </ul>
