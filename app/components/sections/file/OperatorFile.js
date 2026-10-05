@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import { addDoc, collection, doc, serverTimestamp, updateDoc, where } from "firebase/firestore";
-import { Award, CalendarDays, Printer, TrendingUp, ClipboardList, FileText, Gavel, Medal, Package, ShieldAlert, StickyNote, Undo2 } from "lucide-react";
+import { Award, CalendarDays, ChevronDown, ChevronRight, Printer, TrendingUp, ClipboardList, FileText, Gavel, Mail, Medal, Package, ShieldAlert, StickyNote, Undo2 } from "lucide-react";
 import { db } from "@/lib/firebaseClient";
 import { logAction } from "@/lib/audit";
 import { daysBetween, fmtDay, fmtTimestamp, isoDay } from "@/lib/dates";
@@ -72,19 +73,6 @@ function NoteForm({ profile, agent }) {
         </button>
       </div>
     </div>
-  );
-}
-
-function Card({ Icon, title, count, children }) {
-  return (
-    <section className="hr-card file-card">
-      <h3>
-        <Icon size={16} strokeWidth={1.9} />
-        {title}
-        {count !== undefined ? <span className="count-pill">{count}</span> : null}
-      </h3>
-      {children}
-    </section>
   );
 }
 
@@ -184,12 +172,248 @@ export default function OperatorFile({ profile, roster, param }) {
     return <EmptyState icon={FileText} title="Agente non trovato" text="Non risulta nell'organico attuale." />;
   }
 
+  const nextShift = (shifts || [])
+    .filter((x) => !x.cancelled && x.date >= today)
+    .sort((a, b) => a.date.localeCompare(b.date) || (a.start || "").localeCompare(b.start || ""))[0];
+  const own = id === me;
+
+  const noteList = notes && notes.length ? (
+    <ul className="file-list">
+      {notes.map((n) => {
+        const k = NOTE_KINDS[n.kind] || NOTE_KINDS.Nota;
+        return (
+          <li key={n.id} className={n.revoked ? "is-revoked" : undefined}>
+            <div className="file-list-head">
+              <Badge tone={n.revoked ? "muted" : k.tone}>
+                <k.Icon size={11} strokeWidth={2.2} />
+                {n.kind}
+                {n.revoked ? " · revocato" : ""}
+              </Badge>
+              <small>
+                {n.byNome} · {fmtTimestamp(n.createdAt)}
+              </small>
+              {manager && !n.revoked && !own ? (
+                <button type="button" className="link-btn" onClick={() => revoke(n)}>
+                  <Undo2 size={12} strokeWidth={2} />
+                  Revoca
+                </button>
+              ) : null}
+            </div>
+            <p>{n.text}</p>
+          </li>
+        );
+      })}
+    </ul>
+  ) : (
+    <p className="hr-hint">Nessuna nota di servizio.</p>
+  );
+
+  const rows = [
+    {
+      key: "rapporti",
+      Icon: FileText,
+      label: "Rapporti",
+      right: `${approvedReports}/${(reports || []).length} approvati`,
+      body:
+        reports && reports.length ? (
+          <ul className="file-list">
+            {reports.slice(0, 8).map((r) => {
+              const st = REPORT_STATUS[r.status] || REPORT_STATUS.submitted;
+              return (
+                <li key={r.id}>
+                  <div className="file-list-head">
+                    <strong>{r.title}</strong>
+                    <Badge tone={st.tone}>{st.label}</Badge>
+                  </div>
+                  <small>
+                    {reportCode(r)} · {r.type} · {fmtDay(r.date)}
+                  </small>
+                </li>
+              );
+            })}
+          </ul>
+        ) : (
+          <p className="hr-hint">Nessun rapporto.</p>
+        ),
+    },
+    {
+      key: "turni",
+      Icon: CalendarDays,
+      label: "Ultimi turni",
+      right: `${doneShifts} svolti`,
+      body:
+        shifts && shifts.length ? (
+          <ul className="file-list">
+            {shifts
+              .filter((x) => !x.cancelled)
+              .sort((a, b) => b.date.localeCompare(a.date))
+              .slice(0, 8)
+              .map((x) => (
+                <li key={x.id}>
+                  <strong>
+                    {x.type}
+                    {x.title ? ` · ${x.title}` : ""}
+                  </strong>
+                  <small>
+                    {fmtDay(x.date, { weekday: true })} · {x.start}–{x.end}
+                  </small>
+                </li>
+              ))}
+          </ul>
+        ) : (
+          <p className="hr-hint">Nessun turno.</p>
+        ),
+    },
+    {
+      key: "udienze",
+      Icon: Gavel,
+      label: "Udienze",
+      right: `${(hearings || []).length}`,
+      body:
+        hearings && hearings.length ? (
+          <ul className="file-list">
+            {hearings
+              .slice()
+              .sort((a, b) => b.date.localeCompare(a.date))
+              .slice(0, 8)
+              .map((h) => (
+                <li key={h.id}>
+                  <strong>
+                    {h.type} · {h.defendant}
+                  </strong>
+                  <small>
+                    {fmtDay(h.date)} · {h.status === "held" ? "conclusa" : h.status === "cancelled" ? "annullata" : "in programma"}
+                    {(h.confirmed || []).includes(id) ? " · presenza confermata" : ""}
+                  </small>
+                </li>
+              ))}
+          </ul>
+        ) : (
+          <p className="hr-hint">Nessuna convocazione.</p>
+        ),
+    },
+    {
+      key: "cert",
+      Icon: Award,
+      label: "Certificazioni",
+      right: `${(certs || []).length}`,
+      body:
+        certs && certs.length ? (
+          <ul className="file-list">
+            {certs.map((c) => (
+              <li key={c.id}>
+                <strong>{c.title}</strong>
+                <small>
+                  {c.category} · {fmtDay(c.date)} · Istruttore {c.instructorNome}
+                </small>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="hr-hint">Nessuna certificazione conseguita.</p>
+        ),
+    },
+    {
+      key: "permessi",
+      Icon: ClipboardList,
+      label: "Permessi",
+      right: `${leaveDays} giorni nel ${year}`,
+      body:
+        leave && leave.length ? (
+          <ul className="file-list">
+            {leave.slice(0, 8).map((r) => {
+              const st = LEAVE_STATUS[r.status] || LEAVE_STATUS.pending;
+              return (
+                <li key={r.id}>
+                  <div className="file-list-head">
+                    <strong>{r.type}</strong>
+                    <Badge tone={st.tone}>{st.label}</Badge>
+                  </div>
+                  <small>
+                    {fmtDay(r.from)} → {fmtDay(r.to)}
+                  </small>
+                </li>
+              );
+            })}
+          </ul>
+        ) : (
+          <p className="hr-hint">Nessuna richiesta.</p>
+        ),
+    },
+    {
+      key: "equip",
+      Icon: Package,
+      label: "Equipaggiamento ricevuto",
+      right: `${(equipment || []).length}`,
+      body:
+        equipment && equipment.length ? (
+          <ul className="file-list">
+            {equipment.slice(0, 8).map((e) => (
+              <li key={e.id}>
+                <div className="file-list-head">
+                  <strong>Consegna #{e.number}</strong>
+                  <small>{euro(e.totale || 0)}</small>
+                </div>
+                <small>
+                  {fmtTimestamp(e.createdAt)}
+                  {e.categoria ? ` · ${e.categoria}` : ""} · {(e.items || []).map((it) => `${it.quantita}× ${it.oggetto}`).join(", ") || "—"}
+                </small>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="hr-hint">Nessuna consegna registrata.</p>
+        ),
+    },
+    {
+      key: "promo",
+      Icon: TrendingUp,
+      label: "Promozioni",
+      right: promo ? `${Object.values(promo.ticks || {}).filter(Boolean).length}/${Object.keys(promo.ticks || {}).length}` : "",
+      body: !sheet.configured ? (
+        <p className="hr-hint">Foglio del personale non ancora collegato.</p>
+      ) : promo ? (
+        <div className="file-promo">
+          <dl>
+            <div>
+              <dt>Ultima promozione</dt>
+              <dd>{promo.ultima || "—"}</dd>
+            </div>
+            <div>
+              <dt>Giorni passati</dt>
+              <dd>{promo.giorni}</dd>
+            </div>
+            <div>
+              <dt>Stato</dt>
+              <dd>{promo.stato || "—"}</dd>
+            </div>
+          </dl>
+          <div className="file-promo-ticks">
+            {Object.entries(promo.ticks).map(([k, v]) => (
+              <Badge key={k} tone={v ? "ok" : "muted"}>
+                {v ? "✓ " : ""}
+                {k}
+              </Badge>
+            ))}
+          </div>
+          {promo.vaglio ? <p className="rec-card-note">{promo.vaglio}</p> : null}
+        </div>
+      ) : sheet.error ? (
+        <p className="hr-hint">{SHEET_ERRORS[sheet.error] || "Foglio non raggiungibile."}</p>
+      ) : sheet.data ? (
+        <p className="hr-hint">Non presente nel Vaglio Promozioni.</p>
+      ) : (
+        <p className="hr-hint">Lettura del foglio…</p>
+      ),
+    },
+  ];
+
   return (
-    <div className="section">
+    <div className="section fv2">
       {manager ? (
         <div className="section-toolbar file-search">
           <AgentSearch roster={roster} placeholder="Apri il fascicolo di un altro agente" onPick={(a) => openView("fascicolo", a.id)} />
-          {id !== me ? (
+          {!own ? (
             <button type="button" className="btn-ghost is-small" onClick={() => openView("fascicolo")}>
               Torna al mio fascicolo
             </button>
@@ -197,246 +421,115 @@ export default function OperatorFile({ profile, roster, param }) {
         </div>
       ) : null}
 
-      <div className="file-head">
-        <button type="button" className="btn-ghost is-small file-print" onClick={printFile}>
-          <Printer size={13} strokeWidth={2} />
-          Stampa / PDF
-        </button>
-        <div className="file-portrait">{photo ? <img src={photo} alt="" /> : <span>{initials(agent.nome)}</span>}</div>
-        <div className="file-id">
-          <span className="rec-code">Fascicolo Operatore</span>
-          <h2>{agent.nome}</h2>
-          <RankLine qualifica={agent.qualifica} />
-          <dl>
+      <div className="fv2-grid">
+        <div className="fv2-col">
+          <header className="fv2-head">
+            <span className={`fv2-portrait${photo ? " has-photo" : ""}`}>{photo ? <img src={photo} alt="" /> : initials(agent.nome)}</span>
+            <div className="fv2-id">
+              <div className="fv2-name">
+                <h2>{agent.nome}</h2>
+                <RankLine qualifica={agent.qualifica} className="fv2-badge" />
+              </div>
+              <small>
+                {agent.matricola || "—"} · ID {agent.id}
+              </small>
+            </div>
+            <button type="button" className="fv2-outline" onClick={printFile}>
+              <Printer size={16} strokeWidth={1.9} />
+              Stampa
+            </button>
+          </header>
+
+          <section className="fv2-dark">
             <div>
-              <dt>Matricola</dt>
-              <dd>{agent.matricola || "—"}</dd>
+              <small>Turni svolti</small>
+              <strong>{shifts === null ? "…" : doneShifts}</strong>
+              <span>
+                {nextShift
+                  ? `Prossimo turno ${fmtDay(nextShift.date, { weekday: true })} alle ${nextShift.start}`
+                  : own
+                    ? "Nessun turno in programma"
+                    : "Nessun turno in programma per questo agente"}
+              </span>
+            </div>
+            {own ? (
+              <button type="button" onClick={() => openView("turni")}>
+                Turni <ChevronRight size={16} strokeWidth={2.2} />
+              </button>
+            ) : (
+              <button type="button" onClick={() => openView("posta", `to:${agent.id}`)}>
+                <Mail size={15} strokeWidth={2.2} /> Scrivi
+              </button>
+            )}
+          </section>
+
+          <div className="fv2-stats">
+            <div>
+              <strong>{reports === null ? "…" : approvedReports}</strong>
+              <span>Rapporti approvati</span>
             </div>
             <div>
-              <dt>Qualifica</dt>
-              <dd>{rankLabel(agent.qualifica)}</dd>
+              <strong>{(certs || []).length}</strong>
+              <span>Certificazioni</span>
             </div>
             <div>
-              <dt>ID Discord</dt>
-              <dd className="mono">{agent.id}</dd>
+              <strong>
+                {encomi}
+                <em>/</em>
+                {richiami}
+              </strong>
+              <span>Encomi / Richiami</span>
             </div>
-          </dl>
+          </div>
+
+          <p className="fv2-label">Note di servizio</p>
+          <section className="fv2-box fv2-notes">
+            {manager && !own ? <NoteForm profile={profile} agent={agent} /> : null}
+            {noteList}
+          </section>
+        </div>
+
+        <div className="fv2-col">
+          <p className="fv2-label">Il fascicolo</p>
+          <FileRows rows={rows} />
         </div>
       </div>
-
-      <div className="stat-grid file-stats">
-        {kpis.map(([value, label]) => (
-          <div className="stat-tile" key={label}>
-            <div className="stat-tile-value">{value}</div>
-            <div className="stat-tile-label">{label}</div>
-          </div>
-        ))}
-      </div>
-
-      <div className="file-grid">
-        <Card Icon={Medal} title="Note di servizio" count={activeNotes.length}>
-          {manager && id !== me ? <NoteForm profile={profile} agent={agent} /> : null}
-          {notes && notes.length ? (
-            <ul className="file-list">
-              {notes.map((n) => {
-                const k = NOTE_KINDS[n.kind] || NOTE_KINDS.Nota;
-                return (
-                  <li key={n.id} className={n.revoked ? "is-revoked" : undefined}>
-                    <div className="file-list-head">
-                      <Badge tone={n.revoked ? "muted" : k.tone}>
-                        <k.Icon size={11} strokeWidth={2.2} />
-                        {n.kind}
-                        {n.revoked ? " · revocato" : ""}
-                      </Badge>
-                      <small>
-                        {n.byNome} · {fmtTimestamp(n.createdAt)}
-                      </small>
-                      {manager && !n.revoked && id !== me ? (
-                        <button type="button" className="link-btn" onClick={() => revoke(n)}>
-                          <Undo2 size={12} strokeWidth={2} />
-                          Revoca
-                        </button>
-                      ) : null}
-                    </div>
-                    <p>{n.text}</p>
-                  </li>
-                );
-              })}
-            </ul>
-          ) : (
-            <p className="hr-hint">Nessuna nota di servizio.</p>
-          )}
-        </Card>
-
-        <Card Icon={TrendingUp} title="Promozioni">
-          {!sheet.configured ? (
-            <p className="hr-hint">Foglio del personale non ancora collegato.</p>
-          ) : promo ? (
-            <div className="file-promo">
-              <dl>
-                <div>
-                  <dt>Ultima promozione</dt>
-                  <dd>{promo.ultima || "—"}</dd>
-                </div>
-                <div>
-                  <dt>Giorni passati</dt>
-                  <dd>{promo.giorni}</dd>
-                </div>
-                <div>
-                  <dt>Stato</dt>
-                  <dd>{promo.stato || "—"}</dd>
-                </div>
-              </dl>
-              <div className="file-promo-ticks">
-                {Object.entries(promo.ticks).map(([k, v]) => (
-                  <Badge key={k} tone={v ? "ok" : "muted"}>
-                    {v ? "✓ " : ""}
-                    {k}
-                  </Badge>
-                ))}
-              </div>
-              {promo.vaglio ? <p className="rec-card-note">{promo.vaglio}</p> : null}
-            </div>
-          ) : sheet.error ? (
-            <p className="hr-hint">{SHEET_ERRORS[sheet.error] || "Foglio non raggiungibile."}</p>
-          ) : sheet.data ? (
-            <p className="hr-hint">Non presente nel Vaglio Promozioni.</p>
-          ) : (
-            <p className="hr-hint">Lettura del foglio…</p>
-          )}
-        </Card>
-
-        <Card Icon={Award} title="Certificazioni" count={(certs || []).length}>
-          {certs && certs.length ? (
-            <ul className="file-list">
-              {certs.map((c) => (
-                <li key={c.id}>
-                  <strong>{c.title}</strong>
-                  <small>
-                    {c.category} · {fmtDay(c.date)} · Istruttore {c.instructorNome}
-                  </small>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="hr-hint">Nessuna certificazione conseguita.</p>
-          )}
-        </Card>
-
-        <Card Icon={FileText} title="Rapporti" count={(reports || []).length}>
-          {reports && reports.length ? (
-            <ul className="file-list">
-              {reports.slice(0, 6).map((r) => {
-                const st = REPORT_STATUS[r.status] || REPORT_STATUS.submitted;
-                return (
-                  <li key={r.id}>
-                    <div className="file-list-head">
-                      <strong>{r.title}</strong>
-                      <Badge tone={st.tone}>{st.label}</Badge>
-                    </div>
-                    <small>
-                      {reportCode(r)} · {r.type} · {fmtDay(r.date)}
-                    </small>
-                  </li>
-                );
-              })}
-            </ul>
-          ) : (
-            <p className="hr-hint">Nessun rapporto.</p>
-          )}
-        </Card>
-
-        <Card Icon={Gavel} title="Udienze" count={(hearings || []).length}>
-          {hearings && hearings.length ? (
-            <ul className="file-list">
-              {hearings
-                .slice()
-                .sort((a, b) => b.date.localeCompare(a.date))
-                .slice(0, 6)
-                .map((h) => (
-                  <li key={h.id}>
-                    <strong>
-                      {h.type} · {h.defendant}
-                    </strong>
-                    <small>
-                      {fmtDay(h.date)} · {h.status === "held" ? "conclusa" : h.status === "cancelled" ? "annullata" : "in programma"}
-                      {(h.confirmed || []).includes(id) ? " · presenza confermata" : ""}
-                    </small>
-                  </li>
-                ))}
-            </ul>
-          ) : (
-            <p className="hr-hint">Nessuna convocazione.</p>
-          )}
-        </Card>
-
-        <Card Icon={ClipboardList} title="Permessi" count={(leave || []).length}>
-          {leave && leave.length ? (
-            <ul className="file-list">
-              {leave.slice(0, 6).map((r) => {
-                const st = LEAVE_STATUS[r.status] || LEAVE_STATUS.pending;
-                return (
-                  <li key={r.id}>
-                    <div className="file-list-head">
-                      <strong>{r.type}</strong>
-                      <Badge tone={st.tone}>{st.label}</Badge>
-                    </div>
-                    <small>
-                      {fmtDay(r.from)} → {fmtDay(r.to)}
-                    </small>
-                  </li>
-                );
-              })}
-            </ul>
-          ) : (
-            <p className="hr-hint">Nessuna richiesta.</p>
-          )}
-        </Card>
-
-        <Card Icon={Package} title="Equipaggiamento ricevuto" count={(equipment || []).length}>
-          {equipment && equipment.length ? (
-            <ul className="file-list">
-              {equipment.slice(0, 6).map((e) => (
-                <li key={e.id}>
-                  <div className="file-list-head">
-                    <strong>Consegna #{e.number}</strong>
-                    <small>{euro(e.totale || 0)}</small>
-                  </div>
-                  <small>
-                    {fmtTimestamp(e.createdAt)}{e.categoria ? ` · ${e.categoria}` : ""} · {(e.items || []).map((it) => `${it.quantita}× ${it.oggetto}`).join(", ") || "—"}
-                  </small>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="hr-hint">Nessuna consegna registrata.</p>
-          )}
-        </Card>
-
-        <Card Icon={CalendarDays} title="Ultimi turni" count={doneShifts}>
-          {shifts && shifts.length ? (
-            <ul className="file-list">
-              {shifts
-                .filter((s) => !s.cancelled)
-                .sort((a, b) => b.date.localeCompare(a.date))
-                .slice(0, 6)
-                .map((s) => (
-                  <li key={s.id}>
-                    <strong>
-                      {s.type}
-                      {s.title ? ` · ${s.title}` : ""}
-                    </strong>
-                    <small>
-                      {fmtDay(s.date, { weekday: true })} · {s.start}–{s.end}
-                    </small>
-                  </li>
-                ))}
-            </ul>
-          ) : (
-            <p className="hr-hint">Nessun turno.</p>
-          )}
-        </Card>
-      </div>
     </div>
+  );
+}
+
+// Elenco a righe come nel profilo: icona, voce, valore a destra; la riga
+// si apre e mostra il dettaglio.
+function FileRows({ rows }) {
+  const [open, setOpen] = useState(null);
+  return (
+    <ul className="fv2-box fv2-rows">
+      {rows.map(({ key, Icon, label, right, body }) => {
+        const isOpen = open === key;
+        return (
+          <li key={key} className={isOpen ? "is-open" : undefined}>
+            <button type="button" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : key)}>
+              <Icon size={20} strokeWidth={1.8} />
+              <span className="fv2-row-label">{label}</span>
+              {right ? <span className="fv2-row-right">{right}</span> : null}
+              <ChevronDown size={17} strokeWidth={2} className="fv2-chev" />
+            </button>
+            <AnimatePresence initial={false}>
+              {isOpen ? (
+                <motion.div
+                  className="fv2-row-body"
+                  initial={{ height: 0, opacity: 0 }}
+                  animate={{ height: "auto", opacity: 1 }}
+                  exit={{ height: 0, opacity: 0 }}
+                  transition={{ duration: 0.22, ease: [0.2, 0, 0, 1] }}
+                >
+                  <div>{body}</div>
+                </motion.div>
+              ) : null}
+            </AnimatePresence>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
