@@ -12,7 +12,7 @@ function EmbedField({ name, value }) {
 }
 
 // Rapporto di servizio con la grafica dell'embed che arriva su Discord.
-export default function ServiceEmbed({ nome, matricola, qualifica, discordId, data, inizio, fine, desk, eventi, at, compact = false, aside = null }) {
+export default function ServiceEmbed({ nome, matricola, qualifica, discordId, data, inizio, fine, desk, eventi, at, number = null, compact = false, aside = null }) {
   const g = gradoInfo(qualifica);
   const mat = matricola ? (/^pds-/i.test(matricola) ? matricola : `PDS-${matricola}`) : "";
   const when = at ? new Date(at).toLocaleString("it-IT", { dateStyle: "short", timeStyle: "short" }) : "";
@@ -26,7 +26,10 @@ export default function ServiceEmbed({ nome, matricola, qualifica, discordId, da
         </span>
         {aside ? <div className="sr-embed-aside">{aside}</div> : null}
       </div>
-      <h4 className="sr-embed-title">RAPPORTO DI SERVIZIO</h4>
+      <div className="sr-embed-titlerow">
+        <h4 className="sr-embed-title">RAPPORTO DI SERVIZIO</h4>
+        {number ? <span className="sr-num">N° {number}</span> : null}
+      </div>
       <div className="sr-embed-desc">
         <strong>📝 Elenco e Descrizione Dettagliata degli Eventi Accaduti durante il Servizio:</strong>
         <p>{String(eventi || "").trim() || "Nessun evento riportato."}</p>

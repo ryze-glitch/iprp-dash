@@ -37,6 +37,9 @@ const FORM_ERRORS = {
   campo_mancante: "il modulo chiede un campo obbligatorio che manca",
   qualifica_non_nel_modulo: "la tua qualifica non è tra le scelte del modulo",
   unknown_action: "lo script del modulo va aggiornato all'ultima versione",
+  non_autorizzato: "non puoi cambiare questa valutazione",
+  gia_modificata: "la valutazione è già stata modificata una volta",
+  tempo_scaduto: "sono passati più di 15 minuti dalla revisione",
   bot_mancante: "il bot di Discord non è ancora configurato nello script del modulo (DR_BOT_TOKEN)",
   bot_senza_accesso: "il bot non vede il canale dei rapporti: invitalo nel server e dagli i permessi",
   non_revisore: "Discord non ti riconosce come Addetto o Funzionario",
@@ -50,15 +53,22 @@ const FORM_ERRORS = {
 
 // Errori dello script che bloccano la revisione: gli altri (bot non
 // configurato, messaggio non trovato…) salvano lo stesso l'esito.
-const REVIEW_BLOCKING = ["non_revisore", "proprio_rapporto", "valutazione_non_valida", "unauthorized"];
+const REVIEW_BLOCKING = ["non_revisore", "proprio_rapporto", "valutazione_non_valida", "unauthorized", "non_autorizzato", "gia_modificata", "tempo_scaduto"];
+
+// Chi ha revisionato può correggere la valutazione una sola volta entro 15
+// minuti; il responsabile può annullarla sempre (regole in firestore.rules).
+const EDIT_WINDOW = 15 * 60000;
+const tsMs = (t) => t?.toMillis?.() || 0;
+const msgIdOf = (url) => (/\/(\d{15,21})$/.exec(url || "") || [])[1] || "";
+const REVIEWED = ["approved", "revise", "rejected"];
 
 // Valutazione + note: la usano i rapporti della dashboard e quelli del modulo.
-function ReviewPanel({ busy, onSubmit }) {
-  const [rating, setRating] = useState("");
-  const [note, setNote] = useState("");
+function ReviewPanel({ busy, onSubmit, initial = null, onCancel = null }) {
+  const [rating, setRating] = useState(initial?.rating || "");
+  const [note, setNote] = useState(initial?.note || "");
   return (
     <div className="rv-panel">
-      <p className="rv-title">Valutazione</p>
+      <p className="rv-title">{initial ? "Modifica la valutazione (una sola volta)" : "Valutazione"}</p>
       <div className="rv-options" role="radiogroup" aria-label="Valutazione">
         {RATINGS.map((r) => (
           <button
@@ -76,22 +86,35 @@ function ReviewPanel({ busy, onSubmit }) {
       </div>
       <textarea rows={3} maxLength={1000} placeholder="Note aggiuntive (facoltative)" value={note} onChange={(e) => setNote(e.target.value)} />
       <div className="hr-actions">
+        {onCancel ? (
+          <button type="button" className="btn-ghost" disabled={busy} onClick={onCancel}>
+            Annulla
+          </button>
+        ) : null}
         <button type="button" className="btn-accent" disabled={busy || !rating} onClick={() => onSubmit(ratingOf(rating), note.trim())}>
           <Check size={14} strokeWidth={2.2} />
-          Invia revisione
+          {initial ? "Salva modifica" : "Invia revisione"}
         </button>
       </div>
     </div>
   );
 }
 
-function ReviewNote({ by, at, rating, note, url }) {
+function ReviewNote({ by, at, rating, note, url, edited = false, canEdit = false, canAnnul = false, busy = false, onEdit, onAnnul }) {
   const r = ratingOf(rating);
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!canEdit) return undefined;
+    const t = setInterval(() => setNow(Date.now()), 15000);
+    return () => clearInterval(t);
+  }, [canEdit]);
+  const left = canEdit ? Math.max(0, tsMs(at) + EDIT_WINDOW - now) : 0;
   return (
     <div className="rec-card-note">
       {r ? (
         <p className="rv-result">
           <span aria-hidden="true">{r.emoji}</span> {r.label}
+          {edited ? <em className="rv-edited"> · modificata</em> : null}
         </p>
       ) : null}
       <strong>{by}</strong> · {fmtTimestamp(at)}
@@ -99,11 +122,27 @@ function ReviewNote({ by, at, rating, note, url }) {
         <>
           {" · "}
           <a href={url} target="_blank" rel="noreferrer">
-            risposta su Discord
+            su Discord
           </a>
         </>
       ) : null}
       {note ? <p>{note}</p> : null}
+      {(canEdit && left > 0) || canAnnul ? (
+        <div className="rv-actions">
+          {canEdit && left > 0 ? (
+            <button type="button" className="btn-ghost is-small" disabled={busy} onClick={onEdit}>
+              <FilePen size={13} strokeWidth={2} />
+              Modifica valutazione · ancora {Math.ceil(left / 60000)} min
+            </button>
+          ) : null}
+          {canAnnul ? (
+            <button type="button" className="btn-ghost is-small is-danger" disabled={busy} onClick={onAnnul}>
+              <RotateCcw size={13} strokeWidth={2} />
+              Annulla valutazione
+            </button>
+          ) : null}
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -334,6 +373,8 @@ function Detail({ report: r, profile, reviewer, nameOf, onClose, onEdit }) {
         reviewedBy: me,
         reviewedNome: profile.nome,
         reviewNote: note.slice(0, 1000),
+        discordUrl: discordUrl.slice(0, 200),
+        reviewEdits: 0,
         reviewedAt: serverTimestamp(),
       });
       logAction(profile, "rapporti", `Rapporto ${reportCode(r)} di ${r.nome}: ${rating.label}`, { detail: r.title, view: "rapporti", param: r.id });
@@ -350,6 +391,66 @@ function Detail({ report: r, profile, reviewer, nameOf, onClose, onEdit }) {
       setStatus({ kind: "error", text: "Operazione non riuscita." });
     }
   }
+
+  const [editingReview, setEditingReview] = useState(false);
+  const match = { discordId: r.by, data: r.date, inizio: r.start, fine: r.end };
+  const onDiscord = r.type === SERVICE_TYPE && formUrl;
+
+  async function editReview(rating, note) {
+    setStatus({ kind: "busy", text: "Salvataggio della modifica…" });
+    let discordUrl = r.discordUrl || "";
+    let warn = "";
+    if (onDiscord) {
+      const res = await callSheet(formUrl, profile.accessToken, { action: "revisione", modifica: true, reviewDoc: `reports/${r.id}`, messageId: msgIdOf(r.discordUrl), valutazione: rating.key, note, match });
+      if (!res.ok && REVIEW_BLOCKING.includes(res.error)) return setStatus({ kind: "error", text: `Modifica non salvata: ${FORM_ERRORS[res.error] || res.error}.` });
+      if (res.ok) discordUrl = res.url || discordUrl;
+      else warn = FORM_ERRORS[res.error] || res.error || "errore";
+    }
+    try {
+      await updateDoc(doc(db, "reports", r.id), {
+        status: rating.status,
+        rating: rating.key,
+        reviewNote: note.slice(0, 1000),
+        discordUrl: discordUrl.slice(0, 200),
+        reviewEdits: 1,
+        reviewEditedBy: me,
+        reviewEditedAt: serverTimestamp(),
+      });
+      logAction(profile, "rapporti", `Modificata la valutazione di ${reportCode(r)}: ${rating.label}`, { detail: r.title, view: "rapporti", param: r.id });
+      onClose(warn ? `Valutazione modificata, ma su Discord non è stata aggiornata: ${warn}.` : "Valutazione modificata.");
+    } catch {
+      setStatus({ kind: "error", text: "Modifica non riuscita: è possibile una sola volta entro 15 minuti." });
+    }
+  }
+
+  async function annulReview() {
+    if (!window.confirm("Annullare la valutazione? Il rapporto torna da revisionare.")) return;
+    setStatus({ kind: "busy", text: "Annullamento…" });
+    let warn = "";
+    if (onDiscord) {
+      const res = await callSheet(formUrl, profile.accessToken, { action: "annullaRevisione", messageId: msgIdOf(r.discordUrl), match });
+      if (!res.ok && REVIEW_BLOCKING.includes(res.error)) return setStatus({ kind: "error", text: `Annullamento non riuscito: ${FORM_ERRORS[res.error] || res.error}.` });
+      if (!res.ok) warn = FORM_ERRORS[res.error] || res.error || "errore";
+    }
+    try {
+      await updateDoc(doc(db, "reports", r.id), {
+        status: "submitted",
+        rating: "",
+        reviewNote: "",
+        discordUrl: "",
+        reviewEdits: 0,
+        annulledBy: me,
+        annulledAt: serverTimestamp(),
+      });
+      logAction(profile, "rapporti", `Annullata la valutazione di ${reportCode(r)}`, { detail: r.title, view: "rapporti", param: r.id });
+      onClose(warn ? `Valutazione annullata, ma su Discord non è stato possibile: ${warn}.` : "Valutazione annullata: il rapporto è di nuovo da revisionare.");
+    } catch {
+      setStatus({ kind: "error", text: "Annullamento non riuscito." });
+    }
+  }
+
+  const reviewed = REVIEWED.includes(r.status);
+  const annulled = r.status === "submitted" && tsMs(r.annulledAt) >= tsMs(r.reviewedAt) && tsMs(r.annulledAt) > 0;
 
   return (
     <Dialog title={r.title} kicker={`${reportCode(r)} · ${r.type}`} onClose={onClose} wide>
@@ -373,7 +474,24 @@ function Detail({ report: r, profile, reviewer, nameOf, onClose, onEdit }) {
           </p>
         ) : null}
         {r.type === SERVICE_TYPE ? <ServiceEmbed {...reportProps(r)} /> : <Markdown className="report-body" text={r.body} />}
-        {r.reviewedNome ? <ReviewNote by={r.reviewedNome} at={r.reviewedAt} rating={r.rating} note={r.reviewNote} /> : null}
+        {r.reviewedNome && !annulled ? (
+          <ReviewNote
+            by={r.reviewedNome}
+            at={r.reviewedAt}
+            rating={r.rating}
+            note={r.reviewNote}
+            url={r.discordUrl}
+            edited={r.reviewEdits > 0}
+            canEdit={reviewed && r.reviewedBy === me && !(r.reviewEdits > 0) && !editingReview}
+            canAnnul={reviewed && me === HR_OWNER_ID}
+            busy={status?.kind === "busy"}
+            onEdit={() => setEditingReview(true)}
+            onAnnul={annulReview}
+          />
+        ) : null}
+        {editingReview ? (
+          <ReviewPanel busy={status?.kind === "busy"} initial={{ rating: r.rating, note: r.reviewNote }} onCancel={() => setEditingReview(false)} onSubmit={editReview} />
+        ) : null}
         {reviewer && r.status === "submitted" && r.by !== me ? <ReviewPanel busy={status?.kind === "busy"} onSubmit={review} /> : null}
         <div className="hr-actions">
           <button
@@ -526,13 +644,13 @@ const formProps = (f) => ({
 // di servizio hanno la grafica dell'embed di Discord.
 function Feed({ items, onOpen, showAuthor = true }) {
   return (
-    <ul className="rec-list">
+    <ul className="rec-list rec-grid">
       {items.map((it) => {
         const badge = statusBadge(it.status, it.kind === "form" ? it.review?.rating : it.r.rating);
         if (it.kind === "form" || it.r.type === SERVICE_TYPE) {
           return (
             <li key={it.id} className="sr-item" onClick={() => onOpen(it.id)}>
-              <ServiceEmbed compact {...(it.kind === "form" ? formProps(it.f) : reportProps(it.r))} aside={badge} />
+              <ServiceEmbed compact number={it.n || null} {...(it.kind === "form" ? formProps(it.f) : reportProps(it.r))} aside={badge} />
             </li>
           );
         }
@@ -603,6 +721,56 @@ function FormDetail({ item, profile, reviewer, inRoster, formUrl, onClose, onRed
     }
   }
 
+  const [editingReview, setEditingReview] = useState(false);
+
+  async function editReview(rating, note) {
+    setStatus({ kind: "busy", text: "Salvataggio della modifica…" });
+    const res = await callSheet(formUrl, profile.accessToken, {
+      action: "revisione",
+      modifica: true,
+      responseId: f.id,
+      reviewDoc: `formReviews/${f.id}`,
+      messageId: msgIdOf(review.discordUrl),
+      valutazione: rating.key,
+      note,
+    });
+    if (!res.ok && REVIEW_BLOCKING.includes(res.error)) return setStatus({ kind: "error", text: `Modifica non salvata: ${FORM_ERRORS[res.error] || res.error}.` });
+    const warn = res.ok ? "" : FORM_ERRORS[res.error] || res.error || "errore";
+    try {
+      await setDoc(doc(db, "formReviews", f.id), {
+        status: rating.status,
+        rating: rating.key,
+        author: review.author || "",
+        reviewedBy: review.reviewedBy,
+        reviewedNome: review.reviewedNome,
+        reviewNote: note.slice(0, 1000),
+        discordUrl: String((res.ok && res.url) || review.discordUrl || "").slice(0, 200),
+        reviewedAt: review.reviewedAt,
+        edits: 1,
+        editedAt: serverTimestamp(),
+      });
+      logAction(profile, "rapporti", `Modificata la valutazione del rapporto di ${f.nome || "?"}: ${rating.label}`, { detail: `Servizio del ${dataServizio(f.data)}`, view: "rapporti" });
+      onClose(warn ? `Valutazione modificata, ma su Discord non è stata aggiornata: ${warn}.` : "Valutazione modificata anche su Discord.");
+    } catch {
+      setStatus({ kind: "error", text: "Modifica non riuscita: è possibile una sola volta entro 15 minuti." });
+    }
+  }
+
+  async function annulReview() {
+    if (!window.confirm("Annullare la valutazione? Il rapporto torna da revisionare.")) return;
+    setStatus({ kind: "busy", text: "Annullamento…" });
+    const res = await callSheet(formUrl, profile.accessToken, { action: "annullaRevisione", responseId: f.id, messageId: msgIdOf(review.discordUrl) });
+    if (!res.ok && REVIEW_BLOCKING.includes(res.error)) return setStatus({ kind: "error", text: `Annullamento non riuscito: ${FORM_ERRORS[res.error] || res.error}.` });
+    const warn = res.ok ? "" : FORM_ERRORS[res.error] || res.error || "errore";
+    try {
+      await setDoc(doc(db, "formReviews", f.id), { status: "annulled", author: review.author || "", annulledBy: me, annulledAt: serverTimestamp() });
+      logAction(profile, "rapporti", `Annullata la valutazione del rapporto di ${f.nome || "?"}`, { detail: `Servizio del ${dataServizio(f.data)}`, view: "rapporti" });
+      onClose(warn ? `Valutazione annullata, ma su Discord non è stato possibile: ${warn}.` : "Valutazione annullata: il rapporto è di nuovo da revisionare.");
+    } catch {
+      setStatus({ kind: "error", text: "Annullamento non riuscito." });
+    }
+  }
+
   return (
     <Dialog title={`Rapporto di servizio · ${f.nome || "—"}`} kicker="Modulo Rapporto di Servizio" onClose={onClose} wide>
       <div className="report">
@@ -611,7 +779,24 @@ function FormDetail({ item, profile, reviewer, inRoster, formUrl, onClose, onRed
           <span>Inviato il {new Date(f.at).toLocaleString("it-IT", { dateStyle: "short", timeStyle: "short" })}</span>
         </div>
         <ServiceEmbed {...formProps(f)} />
-        {review ? <ReviewNote by={review.reviewedNome} at={review.reviewedAt} rating={review.rating} note={review.reviewNote} url={review.discordUrl} /> : null}
+        {review ? (
+          <ReviewNote
+            by={review.reviewedNome}
+            at={review.reviewedAt}
+            rating={review.rating}
+            note={review.reviewNote}
+            url={review.discordUrl}
+            edited={review.edits > 0}
+            canEdit={review.reviewedBy === me && !(review.edits > 0) && !editingReview}
+            canAnnul={me === HR_OWNER_ID}
+            busy={status?.kind === "busy"}
+            onEdit={() => setEditingReview(true)}
+            onAnnul={annulReview}
+          />
+        ) : null}
+        {editingReview && review ? (
+          <ReviewPanel busy={status?.kind === "busy"} initial={{ rating: review.rating, note: review.reviewNote }} onCancel={() => setEditingReview(false)} onSubmit={editReview} />
+        ) : null}
         {reviewer && item.status === "submitted" && f.discordId !== me ? <ReviewPanel busy={status?.kind === "busy"} onSubmit={decide} /> : null}
         <div className="hr-actions">
           <button
@@ -670,7 +855,6 @@ export default function ReportsView({ profile, roster, param }) {
   }, [param]);
 
   const mine = useCollection("reports", [where("by", "==", me)], [me], { sort: "updatedAt" });
-  const involved = useCollection("reports", [where("involved", "array-contains", me)], [me], { sort: "updatedAt" });
   const all = useCollection("reports", [], [], { enabled: manager, sort: "updatedAt" });
   const reviews = useCollection("formReviews", [], [], { sort: null });
   const form = useFormReports(profile);
@@ -678,7 +862,21 @@ export default function ReportsView({ profile, roster, param }) {
   const byId = useMemo(() => new Map((roster || []).map((a) => [a.id, a])), [roster]);
   const nameOf = (id) => byId.get(id)?.nome || "Agente";
 
-  const dbItem = (r) => ({ kind: "db", id: r.id, r, status: r.status, by: r.by, at: millis(r.updatedAt) });
+  // numero progressivo del modulo anche per i rapporti scritti in dashboard
+  const formNumber = useMemo(() => {
+    const m = new Map();
+    for (const f of form.rows || []) if (f.n) m.set(`${f.discordId}|${String(f.data || "").slice(0, 10)}|${f.inizio}|${f.fine}`, f.n);
+    return m;
+  }, [form.rows]);
+  const dbItem = (r) => ({
+    kind: "db",
+    id: r.id,
+    r,
+    status: r.status,
+    by: r.by,
+    at: millis(r.createdAt) || millis(r.updatedAt),
+    n: r.type === SERVICE_TYPE ? formNumber.get(`${r.by}|${r.date}|${r.start}|${r.end}`) || null : null,
+  });
   // I rapporti di servizio scritti nella dashboard finiscono anche nel modulo:
   // lì si riconoscono da agente, giorno e orari e non si mostrano due volte.
   const formItems = useMemo(() => {
@@ -689,15 +887,15 @@ export default function ReportsView({ profile, roster, param }) {
     return (form.rows || [])
       .filter((f) => !known.has(`${f.discordId}|${String(f.data || "").slice(0, 10)}|${f.inizio}|${f.fine}`))
       .map((f) => {
-        const review = rev.get(f.id) || null;
-        return { kind: "form", id: `f_${f.id}`, f, review, status: review?.status || "submitted", by: f.discordId, at: Date.parse(f.at) || 0 };
+        const raw = rev.get(f.id) || null;
+        const review = raw && raw.status !== "annulled" ? raw : null;
+        return { kind: "form", id: `f_${f.id}`, f, review, status: review?.status || "submitted", by: f.discordId, at: Date.parse(f.at) || 0, n: f.n || null };
       });
   }, [form.rows, reviews, all, mine]);
 
   const sources = {
     queue: all && [...all.filter((r) => r.status === "submitted" && r.by !== me).map(dbItem), ...formItems.filter((i) => i.status === "submitted" && i.by !== me)],
     mine: mine && [...mine.map(dbItem), ...formItems.filter((i) => i.by === me)],
-    involved: involved && involved.map(dbItem),
     archive: all && [...all.map(dbItem), ...formItems],
   };
   const source = sources[tab];
@@ -708,27 +906,36 @@ export default function ReportsView({ profile, roster, param }) {
       it.kind === "form"
         ? `${it.f.nome} ${it.f.matricola} ${it.f.qualifica} ${it.f.eventi} ${it.f.data} rapporto di servizio`
         : `${it.r.title} ${it.r.nome} ${it.r.type} ${it.r.place} ${reportCode(it.r)} ${it.r.type === SERVICE_TYPE ? it.r.body : ""}`;
-    return source.filter((it) => !t || text(it).toLowerCase().includes(t)).sort((a, b) => b.at - a.at);
-  }, [source, q]);
+    // da revisionare: in ordine di numerazione (il primo arrivato prima);
+    // negli altri elenchi i più recenti in alto
+    // (il numero del modulo segue l'ordine di invio)
+    const order = tab === "queue" ? (a, b) => a.at - b.at || (a.n || 0) - (b.n || 0) : (a, b) => b.at - a.at || (b.n || 0) - (a.n || 0);
+    return source.filter((it) => !t || text(it).toLowerCase().includes(t)).sort(order);
+  }, [source, q, tab]);
 
-  const current = [...(all || []), ...(mine || []), ...(involved || [])].find((r) => r.id === openId);
+  const current = [...(all || []), ...(mine || [])].find((r) => r.id === openId);
   const currentForm = formItems.find((i) => i.id === openId);
   const queueCount = (sources.queue || []).length;
-  const myRevise = (mine || []).filter((r) => r.status === "revise").length + formItems.filter((i) => i.by === me && i.status === "revise").length;
-
-  const tabs = [
-    ...(manager ? [{ key: "queue", label: "Da revisionare", Icon: Inbox, count: reviewer ? queueCount : 0 }] : []),
-    { key: "mine", label: "I miei rapporti", Icon: FileText, count: myRevise },
-    { key: "involved", label: "Mi coinvolgono", Icon: Users },
-    ...(manager ? [{ key: "archive", label: "Archivio", Icon: Library }] : []),
-  ];
-  const withForm = tab !== "involved";
+  // chi revisiona: Da revisionare + Archivio; gli altri vedono solo i propri
+  const tabs = manager
+    ? [
+        { key: "queue", label: "Da revisionare", Icon: Inbox, count: reviewer ? queueCount : 0 },
+        { key: "archive", label: "Archivio", Icon: Library },
+      ]
+    : [];
+  const withForm = true;
   const formPending = withForm && form.configured && !form.rows && !form.error;
 
   return (
     <div className="section">
       <div className="section-toolbar">
         <div className="tabs" role="tablist">
+          {!tabs.length ? (
+            <span className="tab is-active">
+              <FileText size={13} strokeWidth={2} />
+              I tuoi rapporti
+            </span>
+          ) : null}
           {tabs.map(({ key, label, Icon, count }) => (
             <button key={key} className={`tab${tab === key ? " is-active" : ""}`} role="tab" aria-selected={tab === key} onClick={() => setTab(key)}>
               <Icon size={13} strokeWidth={2} />
@@ -839,7 +1046,7 @@ export default function ReportsView({ profile, roster, param }) {
               setEditor(null);
               if (msg) {
                 setFlash(msg);
-                setTab("mine");
+                setTab(manager ? "archive" : "mine");
                 form.reload();
               }
             }}

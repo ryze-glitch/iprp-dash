@@ -53,6 +53,7 @@ var DR_HIGH_RANK = /questore|dirigente|prefetto|capo della polizia/i;
 // direttamente al messaggio del rapporto e a controllare i ruoli veri del
 // server. Revisionano solo Addetti e Funzionari.
 var DR_CANALE_RAPPORTI = "1437502325093568602";
+var DR_GUILD = "960929150808506368";
 var DR_RUOLI_REVISORI = ["992000985381740544", "1063132285752332338"]; // Addetto, Funzionario
 var DR_VALUTAZIONI = {
   eccellente: "😍   -  Rapporto Eccellente",
@@ -80,6 +81,7 @@ function doPost(e) {
     if (req.action === "risposteRapporti") return drOut(drRisposte(req, user));
     if (req.action === "settimanaRapporti") return drOut(drSettimana(req));
     if (req.action === "revisione") return drOut(drRevisione(req, user));
+    if (req.action === "annullaRevisione") return drOut(drAnnullaRevisione(req, user));
     return drOut({ ok: false, error: "unknown_action" });
   } catch (err) {
     return drOut({ ok: false, error: String((err && err.message) || err) });
@@ -384,6 +386,7 @@ function drRows(days) {
   for (var i = list.length - 1; i >= 0; i--) {
     var resp = list[i];
     var r = { id: resp.getId(), at: resp.getTimestamp().toISOString() };
+    if (!days) r.n = i + 1; // numero progressivo del rapporto nel modulo
     var irs = resp.getItemResponses();
     for (var j = 0; j < irs.length; j++) {
       var campo = campi[irs[j].getItem().getId()];
@@ -559,65 +562,181 @@ function drIsStaffDashboard(id) {
   return Boolean(f.active && f.active.booleanValue);
 }
 
+// ID del messaggio Discord di ogni rapporto, salvato quando viene
+// pubblicato (serve il worker con ?wait=true, che restituisce il messaggio).
+// Da chiamare in sendToDiscord subito dopo l'invio al worker.
+function drSalvaMessaggio(e, response) {
+  try {
+    if (!e || !e.response || !response) return;
+    var m = JSON.parse(response.getContentText() || "null");
+    if (m && m.id) PropertiesService.getScriptProperties().setProperty("drmsg_" + e.response.getId(), String(m.id));
+  } catch (err) {
+    // il worker non restituisce il messaggio: niente link nella revisione
+  }
+}
+
+function drLinkRapporto(row) {
+  var id = PropertiesService.getScriptProperties().getProperty("drmsg_" + row.id);
+  return id ? "https://discord.com/channels/" + DR_GUILD + "/" + DR_CANALE_RAPPORTI + "/" + id : "";
+}
+
+function drOrari(row) {
+  var parti = [(row.n ? "N° " + row.n + " · " : "") + "Servizio del " + drDataIt(row.data)];
+  if (row.inizio || row.fine) parti.push((row.inizio || "?") + " – " + (row.fine || "?"));
+  var a = drMin(row.inizio);
+  var b = drMin(row.fine);
+  if (a !== null && b !== null) {
+    var m = b >= a ? b - a : b + 1440 - a;
+    parti.push(Math.floor(m / 60) + "h " + (m % 60) + "m");
+  }
+  return parti.join(" · ");
+}
+
+function drDataIt(v) {
+  var m = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(String(v || ""));
+  return m ? ("0" + m[3]).slice(-2) + "/" + ("0" + m[2]).slice(-2) + "/" + m[1] : String(v || "—");
+}
+
 function drTestoRevisione(user, row, testo, noteIn) {
   var note = String(noteIn || "").trim().slice(0, 1500) || "Nessuna";
   var ora = Utilities.formatDate(new Date(row.at), Session.getScriptTimeZone() || "Europe/Rome", "HH:mm");
   var autore = row.discordId ? "<@" + row.discordId + ">" : row.nome || "—";
+  var link = drLinkRapporto(row);
+  var orari = drOrari(row);
   return (
+    "> **Rapporto:** " + (link ? "[" + orari + "](" + link + ")" : orari) + "\n" +
     "> **Revisionato Da:** <@" + user.id + ">\n" +
     "> **Valutazione:** " + testo + "\n" +
     "> **Note Aggiuntive:** " + note.split("\n").join("\n> ") + "\n\n" +
-    "-# **Rapporto Redatto da " + autore + " alle Ore " + ora + "**"
+    "-# **Rapporto Redatto Da:** " + autore + " **del:** " + drDataIt(row.data) + " **alle Ore:** " + ora
   );
 }
 
 function drRevisione(req, user) {
   var testo = DR_VALUTAZIONI[req.valutazione];
   if (!testo) return { ok: false, error: "valutazione_non_valida" };
-  if (!drBotToken()) return drRevisioneWorker(req, user, testo);
-  var guild = drGuildId();
-  if (!guild) return { ok: false, error: "bot_senza_accesso" };
-  if (!drIsRevisore(user.id, guild)) return { ok: false, error: "non_revisore" };
+  if (!drPuoPubblicare()) return { ok: false, error: "worker_mancante" };
+  if (!drIsRevisoreOra(user.id)) return { ok: false, error: "non_revisore" };
   var row = drRigaRapporto(req);
   if (!row) return { ok: false, error: "rapporto_non_trovato" };
   if (row.discordId === user.id) return { ok: false, error: "proprio_rapporto" };
-  var msg = drTrovaMessaggio(row);
-  if (!msg) return { ok: false, error: "messaggio_non_trovato" };
 
-  var content = drTestoRevisione(user, row, testo, req.note);
-  var sent = drDiscord("post", "/channels/" + DR_CANALE_RAPPORTI + "/messages", {
-    content: content,
-    message_reference: { message_id: msg.id, channel_id: DR_CANALE_RAPPORTI, fail_if_not_exists: false },
-    allowed_mentions: { users: [user.id].concat(row.discordId ? [row.discordId] : []) },
-  });
-  if (sent.code !== 200 || !sent.data) return { ok: false, error: "discord_errore", status: sent.code };
-  return { ok: true, responseId: row.id, url: "https://discord.com/channels/" + guild + "/" + DR_CANALE_RAPPORTI + "/" + sent.data.id };
+  var modifica = Boolean(req.modifica);
+  if (modifica) {
+    var stato = drStatoRevisione(req.reviewDoc);
+    if (!stato || stato.reviewedBy !== user.id) return { ok: false, error: "non_autorizzato" };
+    if (stato.edits > 0) return { ok: false, error: "gia_modificata" };
+    if (!stato.at || new Date().getTime() - stato.at > DR_FINESTRA_MODIFICA) return { ok: false, error: "tempo_scaduto" };
+  }
+
+  var content = drTestoRevisione(user, row, testo, req.note) + (modifica ? "\n-# ✏️ Valutazione modificata" : "");
+  var mentions = { users: [user.id].concat(row.discordId ? [row.discordId] : []) };
+  var messageId = drSnowflakeValido(req.messageId);
+  var inviato = modifica && messageId
+    ? drPubblica("modifica", messageId, { content: content, allowed_mentions: mentions })
+    : drPubblica("nuovo", "", { content: content, allowed_mentions: mentions }, drMessaggioRapporto(row));
+  if (!inviato.ok) return { ok: false, error: "discord_errore", status: inviato.status };
+  return { ok: true, responseId: row.id, url: drLinkMessaggio(inviato.id), reportUrl: drLinkRapporto(row) };
 }
 
-// Pubblicazione con il worker Cloudflare dei rapporti (stesso nome e
-// avatar). I webhook di Discord non possono "rispondere" a un messaggio: la
-// valutazione arriva nel canale subito sotto, con autore e ora del rapporto.
-function drRevisioneWorker(req, user, testo) {
-  if (typeof CLOUDFLARE_WORKER_URL === "undefined" || !CLOUDFLARE_WORKER_URL) return { ok: false, error: "worker_mancante" };
-  if (!drIsStaffDashboard(user.id)) return { ok: false, error: "non_revisore" };
+// Annullamento: solo il responsabile. Cancella il messaggio della
+// valutazione (worker aggiornato o bot); altrimenti pubblica l'avviso.
+function drAnnullaRevisione(req, user) {
+  if (user.id !== DR_OWNER_ID) return { ok: false, error: "non_autorizzato" };
+  if (!drPuoPubblicare()) return { ok: false, error: "worker_mancante" };
   var row = drRigaRapporto(req);
-  if (!row) return { ok: false, error: "rapporto_non_trovato" };
-  if (row.discordId === user.id) return { ok: false, error: "proprio_rapporto" };
-  var payload = {
-    username: "Polizia di Stato [Rapporti]",
-    content: drTestoRevisione(user, row, testo, req.note),
-    allowed_mentions: { users: [user.id].concat(row.discordId ? [row.discordId] : []) },
+  var autore = row && row.discordId ? "<@" + row.discordId + ">" : (row && row.nome) || "—";
+  var avviso =
+    "> 🗑️ **Valutazione annullata** da <@" + user.id + ">\n" +
+    (row ? "> **Rapporto:** " + drOrari(row) + "\n\n-# **Rapporto Redatto Da:** " + autore + " **del:** " + drDataIt(row.data) : "");
+  var messageId = drSnowflakeValido(req.messageId);
+  var res = messageId
+    ? drPubblica("elimina", messageId, { content: avviso, allowed_mentions: { users: [] } })
+    : drPubblica("nuovo", "", { content: avviso, allowed_mentions: { users: [] } });
+  if (!res.ok) return { ok: false, error: "discord_errore", status: res.status };
+  return { ok: true, deleted: Boolean(messageId && !res.id) };
+}
+
+var DR_FINESTRA_MODIFICA = 15 * 60000;
+
+function drPuoPubblicare() {
+  return Boolean(drBotToken()) || (typeof CLOUDFLARE_WORKER_URL !== "undefined" && Boolean(CLOUDFLARE_WORKER_URL));
+}
+
+// Con il bot: ruoli veri del server. Senza: staffAccess della dashboard.
+function drIsRevisoreOra(id) {
+  if (!drBotToken()) return drIsStaffDashboard(id);
+  var guild = drGuildId();
+  return guild ? drIsRevisore(id, guild) : false;
+}
+
+function drSnowflakeValido(v) {
+  var s = String(v || "");
+  return /^\d{15,21}$/.test(s) ? s : "";
+}
+
+function drLinkMessaggio(id) {
+  return id ? "https://discord.com/channels/" + DR_GUILD + "/" + DR_CANALE_RAPPORTI + "/" + id : "";
+}
+
+// ID del messaggio del rapporto: salvato all'invio o, con il bot, cercato.
+function drMessaggioRapporto(row) {
+  var noto = PropertiesService.getScriptProperties().getProperty("drmsg_" + row.id);
+  if (noto) return noto;
+  if (!drBotToken()) return "";
+  var m = drTrovaMessaggio(row);
+  return m ? m.id : "";
+}
+
+// Stato della revisione salvato nella dashboard (formReviews/… o reports/…).
+function drStatoRevisione(path) {
+  var p = String(path || "");
+  if (!/^(formReviews|reports)\/[A-Za-z0-9_-]{1,200}$/.test(p)) return null;
+  var res = UrlFetchApp.fetch("https://firestore.googleapis.com/v1/projects/" + DR_FIREBASE_PROJECT + "/databases/(default)/documents/" + p, { muteHttpExceptions: true });
+  if (res.getResponseCode() !== 200) return null;
+  var f = JSON.parse(res.getContentText()).fields || {};
+  var str = function (k) {
+    return (f[k] && f[k].stringValue) || "";
   };
+  var num = function (k) {
+    return f[k] ? Number(f[k].integerValue || f[k].doubleValue || 0) : 0;
+  };
+  var at = f.reviewedAt && f.reviewedAt.timestampValue ? new Date(f.reviewedAt.timestampValue).getTime() : 0;
+  return { reviewedBy: str("reviewedBy"), edits: num("edits") + num("reviewEdits"), at: at, status: str("status") };
+}
+
+// Pubblica, modifica o cancella su Discord: con il bot se c'è il token,
+// altrimenti con il worker dei rapporti (azione e id nell'indirizzo; un
+// worker vecchio li ignora e pubblica il testo come messaggio nuovo).
+function drPubblica(azione, messageId, body, rispondiA) {
+  var payload = {};
+  for (var k in body) payload[k] = body[k];
+  if (drBotToken()) {
+    var path = "/channels/" + DR_CANALE_RAPPORTI + "/messages";
+    var r;
+    if (azione === "modifica") r = drDiscord("patch", path + "/" + messageId, payload);
+    else if (azione === "elimina") r = drDiscord("delete", path + "/" + messageId);
+    else {
+      if (rispondiA) payload.message_reference = { message_id: rispondiA, channel_id: DR_CANALE_RAPPORTI, fail_if_not_exists: false };
+      r = drDiscord("post", path, payload);
+    }
+    var okBot = r.code >= 200 && r.code < 300;
+    return { ok: okBot, status: r.code, id: okBot && r.data && r.data.id ? String(r.data.id) : "" };
+  }
+  payload.username = "Polizia di Stato [Rapporti]";
   if (typeof DEFAULT_LOGO !== "undefined") payload.avatar_url = DEFAULT_LOGO;
-  var res = UrlFetchApp.fetch(CLOUDFLARE_WORKER_URL, {
-    method: "post",
-    contentType: "application/json",
-    payload: JSON.stringify(payload),
-    muteHttpExceptions: true,
-  });
+  var url = CLOUDFLARE_WORKER_URL;
+  if (azione !== "nuovo") url += (url.indexOf("?") >= 0 ? "&" : "?") + "azione=" + azione + "&id=" + messageId;
+  var res = UrlFetchApp.fetch(url, { method: "post", contentType: "application/json", payload: JSON.stringify(payload), muteHttpExceptions: true });
   var code = res.getResponseCode();
-  if (code < 200 || code >= 300) return { ok: false, error: "discord_errore", status: code, detail: String(res.getContentText()).slice(0, 200) };
-  return { ok: true, responseId: row.id, via: "worker", url: "" };
+  var data = null;
+  try {
+    data = JSON.parse(res.getContentText() || "null");
+  } catch (err) {
+    data = null;
+  }
+  var ok = code >= 200 && code < 300;
+  return { ok: ok, status: code, id: ok && data && data.id ? String(data.id) : "" };
 }
 
 // Da eseguire una volta dall'editor per autorizzare lo script.
@@ -645,4 +764,8 @@ function provaDashboard() {
   console.log("Roster dashboard raggiungibile: " + Boolean(drRoster(DR_OWNER_ID)));
   if (!drBotToken()) console.log("Revisioni su Discord: tramite il worker dei rapporti (" + (typeof CLOUDFLARE_WORKER_URL !== "undefined" ? "trovato" : "NON trovato") + ")");
   else console.log("Revisioni su Discord: " + (drGuildId() ? "il bot vede il canale dei rapporti" : "il bot NON vede il canale dei rapporti (invitalo e dagli i permessi)"));
+  var salvati = Object.keys(PropertiesService.getScriptProperties().getProperties()).filter(function (k) {
+    return k.indexOf("drmsg_") === 0;
+  }).length;
+  console.log("Rapporti con il link al messaggio Discord: " + salvati + (salvati ? "" : " (il worker deve usare ?wait=true, vedi istruzioni)"));
 }

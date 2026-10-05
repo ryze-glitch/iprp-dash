@@ -337,14 +337,40 @@ service cloud.firestore {
         && request.resource.data.updatedAt == request.time;
       allow update: if reportShapeOk(request.resource.data) && (
         (resource.data.status == "submitted"
-          && onlyChanged(["status", "rating", "reviewedBy", "reviewedNome", "reviewNote", "reviewedAt"])
+          && onlyChanged(["status", "rating", "reviewedBy", "reviewedNome", "reviewNote", "reviewedAt", "discordUrl", "reviewEdits"])
           && request.resource.data.status in ["approved", "revise", "rejected"]
-          && request.resource.data.get("rating", "") in ["", "eccellente", "corretto", "parziale", "errato"]
+          && ratingOk(request.resource.data.get("rating", ""))
+          && request.resource.data.get("reviewEdits", 0) == 0
+          && request.resource.data.get("discordUrl", "") is string
+          && request.resource.data.get("discordUrl", "").size() <= 200
           && isStaff(request.resource.data.reviewedBy)
           && request.resource.data.reviewedBy != resource.data.by
           && request.resource.data.reviewedNome is string
           && textOk(request.resource.data.reviewNote, 0, 1000)
           && request.resource.data.reviewedAt == request.time)
+        // una sola modifica della valutazione, stesso revisore, entro 15 minuti
+        || (resource.data.status in ["approved", "revise", "rejected"]
+          && onlyChanged(["status", "rating", "reviewNote", "discordUrl", "reviewEdits", "reviewEditedBy", "reviewEditedAt"])
+          && request.resource.data.status in ["approved", "revise", "rejected"]
+          && ratingOk(request.resource.data.get("rating", ""))
+          && request.resource.data.reviewEditedBy == resource.data.reviewedBy
+          && resource.data.get("reviewEdits", 0) == 0
+          && request.resource.data.reviewEdits == 1
+          && request.time < resource.data.reviewedAt + duration.value(15, "m")
+          && request.resource.data.get("discordUrl", "") is string
+          && request.resource.data.get("discordUrl", "").size() <= 200
+          && textOk(request.resource.data.reviewNote, 0, 1000)
+          && request.resource.data.reviewEditedAt == request.time)
+        // annullamento della valutazione: solo il responsabile
+        || (resource.data.status in ["approved", "revise", "rejected"]
+          && onlyChanged(["status", "rating", "reviewNote", "discordUrl", "reviewEdits", "annulledBy", "annulledAt"])
+          && request.resource.data.status == "submitted"
+          && request.resource.data.rating == ""
+          && request.resource.data.reviewNote == ""
+          && request.resource.data.discordUrl == ""
+          && request.resource.data.reviewEdits == 0
+          && isHrOwner(request.resource.data.annulledBy)
+          && request.resource.data.annulledAt == request.time)
         || (resource.data.status == "revise"
           && onlyChanged(["type", "title", "date", "place", "involved", "body", "start", "end", "desk", "status", "revision", "updatedAt"])
           && request.resource.data.status == "submitted"
@@ -355,21 +381,52 @@ service cloud.firestore {
 
     // Revisione delle risposte del Modulo Rapporto di Servizio (id della
     // risposta Google): la decidono Addetti e Funzionari, mai sul proprio.
+    function ratingOk(v) {
+      return v in ["", "eccellente", "corretto", "parziale", "errato"];
+    }
+
+    function formReviewOk(d) {
+      return d.status in ["approved", "revise", "rejected"]
+        && ratingOk(d.get("rating", ""))
+        && d.get("discordUrl", "") is string
+        && d.get("discordUrl", "").size() <= 200
+        && d.author is string
+        && d.author.size() <= 25
+        && isStaff(d.reviewedBy)
+        && d.reviewedBy != d.author
+        && d.reviewedNome is string
+        && textOk(d.reviewNote, 0, 1000);
+    }
+
     match /formReviews/{id} {
       allow read: if true;
-      allow create, update: if id.size() <= 200
+      // prima revisione (o nuova dopo un annullamento)
+      allow create: if id.size() <= 200
         && request.resource.data.keys().hasOnly(["status", "rating", "author", "reviewedBy", "reviewedNome", "reviewNote", "discordUrl", "reviewedAt"])
-        && request.resource.data.status in ["approved", "revise", "rejected"]
-        && request.resource.data.get("rating", "") in ["", "eccellente", "corretto", "parziale", "errato"]
-        && request.resource.data.get("discordUrl", "") is string
-        && request.resource.data.get("discordUrl", "").size() <= 200
-        && request.resource.data.author is string
-        && request.resource.data.author.size() <= 25
-        && isStaff(request.resource.data.reviewedBy)
-        && request.resource.data.reviewedBy != request.resource.data.author
-        && request.resource.data.reviewedNome is string
-        && textOk(request.resource.data.reviewNote, 0, 1000)
+        && formReviewOk(request.resource.data)
         && request.resource.data.reviewedAt == request.time;
+      allow update: if (resource.data.status == "annulled"
+          && request.resource.data.keys().hasOnly(["status", "rating", "author", "reviewedBy", "reviewedNome", "reviewNote", "discordUrl", "reviewedAt"])
+          && formReviewOk(request.resource.data)
+          && request.resource.data.reviewedAt == request.time)
+        // una sola modifica, dallo stesso revisore, entro 15 minuti
+        || (resource.data.status in ["approved", "revise", "rejected"]
+          && request.resource.data.keys().hasOnly(["status", "rating", "author", "reviewedBy", "reviewedNome", "reviewNote", "discordUrl", "reviewedAt", "edits", "editedAt"])
+          && formReviewOk(request.resource.data)
+          && request.resource.data.reviewedBy == resource.data.reviewedBy
+          && request.resource.data.author == resource.data.author
+          && request.resource.data.reviewedAt == resource.data.reviewedAt
+          && resource.data.get("edits", 0) == 0
+          && request.resource.data.edits == 1
+          && request.time < resource.data.reviewedAt + duration.value(15, "m")
+          && request.resource.data.editedAt == request.time)
+        // annullamento: solo il responsabile, in qualsiasi momento
+        || (resource.data.status in ["approved", "revise", "rejected"]
+          && request.resource.data.keys().hasOnly(["status", "author", "annulledBy", "annulledAt"])
+          && request.resource.data.status == "annulled"
+          && request.resource.data.author == resource.data.author
+          && isHrOwner(request.resource.data.annulledBy)
+          && request.resource.data.annulledAt == request.time);
       allow delete: if false;
     }
 
