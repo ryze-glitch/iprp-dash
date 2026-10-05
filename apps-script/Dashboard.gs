@@ -68,6 +68,7 @@ function doPost(e) {
     if (req.action === "funzione") return out(toggleFunzione(req, user));
     if (req.action === "schemaRapporto") return out(schemaRapporto());
     if (req.action === "rapporto") return out(inviaRapporto(req, user));
+    if (req.action === "risposteRapporti") return out(risposteRapporti(req, user));
     return out({ ok: false, error: "unknown_action" });
   } catch (err) {
     return out({ ok: false, error: String((err && err.message) || err) });
@@ -441,6 +442,31 @@ function inviaRapporto(req, user) {
   response.submit();
   logRow(user, "Rapporto di servizio inviato al modulo", dati.data);
   return { ok: true };
+}
+
+// Risposte arrivate al modulo (anche quelle compilate direttamente su Google
+// Moduli): la dirigenza le vede tutte, gli altri solo le proprie.
+function risposteRapporti(req, user) {
+  const form = FormApp.openById(FORM_RAPPORTO_ID);
+  const limit = Math.min(Number(req.limit) || 200, 500);
+  const all = form.getResponses();
+  const rows = [];
+  for (let i = all.length - 1; i >= 0 && rows.length < limit; i--) {
+    const resp = all[i];
+    const r = { id: resp.getId(), at: resp.getTimestamp().toISOString() };
+    resp.getItemResponses().forEach((ir) => {
+      const campo = campoDi(ir.getItem().getTitle());
+      if (!campo) return;
+      let v = ir.getResponse();
+      if (Array.isArray(v)) v = v.join(", ");
+      r[campo] = String(v == null ? "" : v);
+    });
+    const id = String(r.discordId || "").replace(/\D/g, "");
+    if (!user.manager && id !== user.id) continue;
+    r.discordId = id;
+    rows.push(r);
+  }
+  return { ok: true, total: all.length, rows: rows };
 }
 
 // Da eseguire una volta dall'editor per autorizzare lo script.

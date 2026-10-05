@@ -9177,3 +9177,24 @@ body:has(.ui-v2) {
     padding-left: 0;
   }
 }
+
+/* risposte del Modulo Rapporto di Servizio */
+.form-responses-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.form-response-body {
+  margin: 12px 0 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

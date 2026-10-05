@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { addDoc, collection, doc, serverTimestamp, updateDoc, where } from "firebase/firestore";
-import { Check, FilePen, Printer, FileText, Inbox, Library, MapPin, Plus, RotateCcw, Search, Users, X } from "lucide-react";
+import { Check, ClipboardList, FilePen, Printer, FileText, Inbox, Library, MapPin, Plus, RefreshCw, RotateCcw, Search, Users, X } from "lucide-react";
 import { db } from "@/lib/firebaseClient";
 import { logAction } from "@/lib/audit";
 import { fmtDay, fmtTimestamp, isoDay } from "@/lib/dates";
@@ -364,6 +364,75 @@ function ReportList({ list, nameOf, onOpen, showAuthor = true }) {
   );
 }
 
+// Risposte del MODULO RAPPORTO DI SERVIZIO, anche quelle compilate
+// direttamente su Google Moduli (lette dallo script del foglio).
+function FormResponses({ profile, manager, q }) {
+  const config = usePromoConfig();
+  const url = config?.webAppUrl || "";
+  const [state, setState] = useState({ loading: true, rows: null, error: null, total: 0 });
+  const [open, setOpen] = useState(null);
+
+  const load = () => {
+    if (!url || !profile.accessToken) return setState({ loading: false, rows: null, error: url ? "unauthorized" : "not_configured", total: 0 });
+    setState((s) => ({ ...s, loading: true }));
+    callSheet(url, profile.accessToken, { action: "risposteRapporti" }).then((r) =>
+      setState(r.ok ? { loading: false, rows: r.rows, error: null, total: r.total } : { loading: false, rows: null, error: r.error || "network", total: 0 })
+    );
+  };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(load, [url, profile.accessToken]);
+
+  if (config === null) return <p className="tb-empty">Caricamento…</p>;
+  if (state.error === "not_configured") {
+    return <EmptyState icon={ClipboardList} title="Modulo non collegato" text="Collega lo script del foglio del personale (Promozioni › Collegamento) per vedere qui le risposte del Modulo Rapporto di Servizio." />;
+  }
+  const t = q.trim().toLowerCase();
+  const rows = (state.rows || []).filter((r) => !t || `${r.nome} ${r.matricola} ${r.eventi} ${r.data}`.toLowerCase().includes(t));
+
+  return (
+    <div className="form-responses">
+      <div className="form-responses-head">
+        <p className="hr-hint">
+          {state.loading
+            ? "Lettura delle risposte del Modulo Rapporto di Servizio…"
+            : state.error
+              ? `Il modulo non risponde: ${FORM_ERRORS[state.error] || state.error}.`
+              : `${manager ? "Tutte le risposte" : "Le tue risposte"} al Modulo Rapporto di Servizio, comprese quelle compilate direttamente su Google Moduli${manager ? ` (${state.total} in totale)` : ""}.`}
+        </p>
+        <button type="button" className="btn-ghost is-small" onClick={load} disabled={state.loading}>
+          <RefreshCw size={13} strokeWidth={2} />
+          Aggiorna
+        </button>
+      </div>
+      {state.rows && !rows.length ? <EmptyState icon={ClipboardList} title={q ? "Nessun risultato" : "Nessuna risposta"} /> : null}
+      <ul className="rec-list">
+        {rows.map((r) => (
+          <li key={r.id} className="rec-card is-clickable" onClick={() => setOpen(open === r.id ? null : r.id)}>
+            <div className="rec-card-head">
+              <div>
+                <span className="rec-code">Modulo Rapporto di Servizio</span>
+                <strong>
+                  {r.nome || "—"}
+                  {r.matricola ? ` · ${r.matricola}` : ""}
+                </strong>
+              </div>
+              <Badge tone="info">Modulo Google</Badge>
+            </div>
+            <div className="rec-card-meta">
+              <span>Servizio del {r.data ? fmtDay(r.data.slice(0, 10)) : "—"}</span>
+              {r.inizio || r.fine ? <span>{`${r.inizio || "?"}–${r.fine || "?"}`}</span> : null}
+              {r.desk ? <span>Desk {r.desk}</span> : null}
+              {r.qualifica ? <span>{r.qualifica}</span> : null}
+              <span>Inviato il {new Date(r.at).toLocaleString("it-IT", { dateStyle: "short", timeStyle: "short" })}</span>
+            </div>
+            {open === r.id ? <pre className="form-response-body">{r.eventi || "—"}</pre> : null}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 export default function ReportsView({ profile, roster, param }) {
   const me = profile.discordId;
   const manager = isManager(profile);
@@ -396,6 +465,7 @@ export default function ReportsView({ profile, roster, param }) {
     ...(manager ? [{ key: "queue", label: "Da revisionare", Icon: Inbox, count: queue.length }] : []),
     { key: "mine", label: "I miei rapporti", Icon: FileText, count: (mine || []).filter((r) => r.status === "revise").length },
     { key: "involved", label: "Mi coinvolgono", Icon: Users },
+    { key: "modulo", label: "Modulo Google", Icon: ClipboardList },
     ...(manager ? [{ key: "archive", label: "Archivio", Icon: Library }] : []),
   ];
 
@@ -423,7 +493,9 @@ export default function ReportsView({ profile, roster, param }) {
 
       <AnimatePresence mode="wait" initial={false}>
         <motion.div key={tab} {...stepSwap}>
-          {list === null ? (
+          {tab === "modulo" ? (
+            <FormResponses profile={profile} manager={manager} q={q} />
+          ) : list === null ? (
             <p className="tb-empty">Caricamento…</p>
           ) : list.length === 0 ? (
             <EmptyState

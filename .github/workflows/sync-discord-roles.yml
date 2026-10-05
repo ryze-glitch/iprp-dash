@@ -3,7 +3,8 @@ name: Sync Discord roles to Firestore
 on:
   workflow_dispatch: {}
   schedule:
-    - cron: "17 */6 * * *"
+    # ogni ora: chi perde il ruolo su Discord perde l'accesso entro un'ora
+    - cron: "17 * * * *"
 
 jobs:
   sync:
