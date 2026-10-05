@@ -334,6 +334,23 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // Revisione delle risposte del Modulo Rapporto di Servizio (id della
+    // risposta Google): la decide la dirigenza, mai sul proprio rapporto.
+    match /formReviews/{id} {
+      allow read: if true;
+      allow create, update: if id.size() <= 200
+        && request.resource.data.keys().hasOnly(["status", "author", "reviewedBy", "reviewedNome", "reviewNote", "reviewedAt"])
+        && request.resource.data.status in ["approved", "revise", "rejected"]
+        && request.resource.data.author is string
+        && request.resource.data.author.size() <= 25
+        && isManager(request.resource.data.reviewedBy)
+        && request.resource.data.reviewedBy != request.resource.data.author
+        && request.resource.data.reviewedNome is string
+        && textOk(request.resource.data.reviewNote, 0, 1000)
+        && request.resource.data.reviewedAt == request.time;
+      allow delete: if false;
+    }
+
     // Udienze: le fissa la dirigenza, i testi convocati confermano.
     function hearingShapeOk(d) {
       return isDay(d.date) && isTime(d.time)

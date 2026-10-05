@@ -20,7 +20,9 @@ import { useCollection } from "../../ui/useCollection";
 import { sendMail } from "../mail/useMail";
 import { HR_OWNER_ID } from "@/lib/hr";
 import { SHEET_ERRORS, WEBAPP_RE, callSheet } from "../promotions/useSheet";
-import { useReportForm } from "./useReportForm";
+import { useFormReports, useReportForm } from "./useReportForm";
+import ServiceEmbed from "./ServiceEmbed";
+import { dataServizio, deskLabel, oreTotali } from "@/lib/reportEmbed";
 
 // Il "Rapporto di servizio" va anche nel MODULO RAPPORTO DI SERVIZIO
 // (Google Moduli), tramite lo script del modulo (apps-script/ModuloRapporti.gs).
@@ -53,17 +55,18 @@ export const REPORT_STATUS = {
 
 export const reportCode = (r) => `R-${r.id.slice(0, 6).toUpperCase()}`;
 
-function Editor({ profile, roster, report, onClose }) {
+function Editor({ profile, roster, report, prefill, onClose }) {
   const editing = Boolean(report);
-  const [type, setType] = useState(report?.type || REPORT_TYPES[0]);
-  const [title, setTitle] = useState(report?.title || "");
-  const [date, setDate] = useState(report?.date || isoDay());
-  const [place, setPlace] = useState(report?.place || "");
-  const [involved, setInvolved] = useState(report?.involved || []);
-  const [body, setBody] = useState(report?.body || "");
-  const [start, setStart] = useState(report?.start || "");
-  const [end, setEnd] = useState(report?.end || "");
-  const [desk, setDesk] = useState(report?.desk || "");
+  const init = report || prefill || {};
+  const [type, setType] = useState(init.type || REPORT_TYPES[0]);
+  const [title, setTitle] = useState(init.title || "");
+  const [date, setDate] = useState(init.date || isoDay());
+  const [place, setPlace] = useState(init.place || "");
+  const [involved, setInvolved] = useState(init.involved || []);
+  const [body, setBody] = useState(init.body || "");
+  const [start, setStart] = useState(init.start || "");
+  const [end, setEnd] = useState(init.end || "");
+  const [desk, setDesk] = useState(init.desk || "");
   const [status, setStatus] = useState(null);
   const [schema, setSchema] = useState(null);
   const formConfig = useReportForm();
@@ -277,7 +280,7 @@ function Detail({ report: r, profile, manager, nameOf, onClose, onEdit }) {
             <Users size={13} strokeWidth={1.9} /> Coinvolti: {r.involved.map(nameOf).join(", ")}
           </p>
         ) : null}
-        <Markdown className="report-body" text={r.body} />
+        {r.type === SERVICE_TYPE ? <ServiceEmbed {...reportProps(r)} /> : <Markdown className="report-body" text={r.body} />}
         {r.reviewedNome ? (
           <div className="rec-card-note">
             <strong>{r.reviewedNome}</strong> · {fmtTimestamp(r.reviewedAt)}
@@ -337,35 +340,6 @@ function Detail({ report: r, profile, manager, nameOf, onClose, onEdit }) {
   );
 }
 
-function ReportList({ list, nameOf, onOpen, showAuthor = true }) {
-  return (
-    <ul className="rec-list">
-      {list.map((r) => {
-        const st = REPORT_STATUS[r.status] || REPORT_STATUS.submitted;
-        return (
-          <li key={r.id} className="rec-card is-clickable" onClick={() => onOpen(r.id)}>
-            <div className="rec-card-head">
-              <div>
-                <span className="rec-code">
-                  {reportCode(r)} · {r.type}
-                </span>
-                <strong>{r.title}</strong>
-              </div>
-              <Badge tone={st.tone}>{st.label}</Badge>
-            </div>
-            <div className="rec-card-meta">
-              {showAuthor ? <span>{r.nome}</span> : null}
-              <span>{fmtDay(r.date)}</span>
-              {r.place ? <span>{r.place}</span> : null}
-              {r.involved?.length ? <span>+{r.involved.length} coinvolti</span> : null}
-              <span>Aggiornato il {fmtTimestamp(r.updatedAt)}</span>
-            </div>
-          </li>
-        );
-      })}
-    </ul>
-  );
-}
 
 const FORM_EDIT_URL = "https://docs.google.com/forms/d/1CGcFvVOVO2gfpik25VdGyqe6jqvm-c3HVMlVfBWDeSI/edit";
 
@@ -451,92 +425,185 @@ function FormConnect({ profile, current }) {
   );
 }
 
-// Risposte del MODULO RAPPORTO DI SERVIZIO, anche quelle compilate
-// direttamente su Google Moduli (lette dallo script del modulo).
-function FormResponses({ profile, manager, q }) {
-  const config = useReportForm();
-  const url = config?.webAppUrl || "";
-  const [state, setState] = useState({ loading: true, rows: null, error: null, total: 0 });
-  const [open, setOpen] = useState(null);
 
-  const load = () => {
-    if (!url || !profile.accessToken) return setState({ loading: false, rows: null, error: url ? "unauthorized" : "not_configured", total: 0 });
-    setState((s) => ({ ...s, loading: true }));
-    callSheet(url, profile.accessToken, { action: "risposteRapporti" }).then((r) =>
-      setState(r.ok ? { loading: false, rows: r.rows, error: null, total: r.total } : { loading: false, rows: null, error: r.error || "network", total: 0 })
-    );
-  };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(load, [url, profile.accessToken]);
+const reportProps = (r) => ({
+  nome: r.nome,
+  matricola: r.matricola,
+  qualifica: r.qualifica,
+  discordId: r.by,
+  data: r.date,
+  inizio: r.start,
+  fine: r.end,
+  desk: r.desk,
+  eventi: r.body,
+  at: r.updatedAt?.toMillis?.() || null,
+});
 
-  const owner = profile.discordId === HR_OWNER_ID;
-  if (config === null) return <p className="tb-empty">Caricamento…</p>;
-  if (state.error === "not_configured") {
-    return owner ? (
-      <FormConnect profile={profile} current="" />
-    ) : (
-      <EmptyState icon={ClipboardList} title="Modulo non collegato" text="Il responsabile deve ancora collegare il Modulo Rapporto di Servizio alla dashboard." />
-    );
-  }
-  const t = q.trim().toLowerCase();
-  const rows = (state.rows || []).filter((r) => !t || `${r.nome} ${r.matricola} ${r.eventi} ${r.data}`.toLowerCase().includes(t));
+const formProps = (f) => ({
+  nome: f.nome,
+  matricola: f.matricola,
+  qualifica: f.qualifica,
+  discordId: f.discordId,
+  data: f.data,
+  inizio: f.inizio,
+  fine: f.fine,
+  desk: f.desk,
+  eventi: f.eventi,
+  at: Date.parse(f.at) || null,
+});
 
+// Elenco unico: rapporti della dashboard e risposte del modulo. I rapporti
+// di servizio hanno la grafica dell'embed di Discord.
+function Feed({ items, onOpen, showAuthor = true }) {
   return (
-    <div className="form-responses">
-      {owner ? (
-        <details className="form-connect-wrap">
-          <summary>
-            <Link2 size={13} strokeWidth={2} />
-            Collegamento modulo
-          </summary>
-          <FormConnect profile={profile} current={url} />
-        </details>
-      ) : null}
-      <div className="form-responses-head">
-        <p className="hr-hint">
-          {state.loading
-            ? "Lettura delle risposte del Modulo Rapporto di Servizio…"
-            : state.error
-              ? `Il modulo non risponde: ${FORM_ERRORS[state.error] || state.error}.`
-              : `${manager ? "Tutte le risposte" : "Le tue risposte"} al Modulo Rapporto di Servizio, comprese quelle compilate direttamente su Google Moduli${manager ? ` (${state.total} in totale)` : ""}.`}
-        </p>
-        <button type="button" className="btn-ghost is-small" onClick={load} disabled={state.loading}>
-          <RefreshCw size={13} strokeWidth={2} />
-          Aggiorna
-        </button>
-      </div>
-      {state.rows && !rows.length ? <EmptyState icon={ClipboardList} title={q ? "Nessun risultato" : "Nessuna risposta"} /> : null}
-      <ul className="rec-list">
-        {rows.map((r) => (
-          <li key={r.id} className="rec-card is-clickable" onClick={() => setOpen(open === r.id ? null : r.id)}>
+    <ul className="rec-list">
+      {items.map((it) => {
+        const st = REPORT_STATUS[it.status] || REPORT_STATUS.submitted;
+        const badge = <Badge tone={st.tone}>{st.label}</Badge>;
+        if (it.kind === "form" || it.r.type === SERVICE_TYPE) {
+          return (
+            <li key={it.id} className="sr-item" onClick={() => onOpen(it.id)}>
+              <ServiceEmbed compact {...(it.kind === "form" ? formProps(it.f) : reportProps(it.r))} aside={badge} />
+            </li>
+          );
+        }
+        const r = it.r;
+        return (
+          <li key={it.id} className="rec-card is-clickable" onClick={() => onOpen(it.id)}>
             <div className="rec-card-head">
               <div>
-                <span className="rec-code">Modulo Rapporto di Servizio</span>
-                <strong>
-                  {r.nome || "—"}
-                  {r.matricola ? ` · ${r.matricola}` : ""}
-                </strong>
+                <span className="rec-code">
+                  {reportCode(r)} · {r.type}
+                </span>
+                <strong>{r.title}</strong>
               </div>
-              <Badge tone="info">Modulo Google</Badge>
+              {badge}
             </div>
             <div className="rec-card-meta">
-              <span>Servizio del {r.data ? fmtDay(r.data.slice(0, 10)) : "—"}</span>
-              {r.inizio || r.fine ? <span>{`${r.inizio || "?"}–${r.fine || "?"}`}</span> : null}
-              {r.desk ? <span>Desk {r.desk}</span> : null}
-              {r.qualifica ? <span>{r.qualifica}</span> : null}
-              <span>Inviato il {new Date(r.at).toLocaleString("it-IT", { dateStyle: "short", timeStyle: "short" })}</span>
+              {showAuthor ? <span>{r.nome}</span> : null}
+              <span>{fmtDay(r.date)}</span>
+              {r.place ? <span>{r.place}</span> : null}
+              {r.involved?.length ? <span>+{r.involved.length} coinvolti</span> : null}
+              <span>Aggiornato il {fmtTimestamp(r.updatedAt)}</span>
             </div>
-            {open === r.id ? <pre className="form-response-body">{r.eventi || "—"}</pre> : null}
           </li>
-        ))}
-      </ul>
-    </div>
+        );
+      })}
+    </ul>
   );
 }
+
+// Risposta del modulo (anche compilata a mano su Google Moduli): la
+// revisione resta nella dashboard (formReviews/{id della risposta}).
+function FormDetail({ item, profile, manager, inRoster, onClose, onRedo }) {
+  const { f, review } = item;
+  const me = profile.discordId;
+  const [note, setNote] = useState("");
+  const [status, setStatus] = useState(null);
+  const st = REPORT_STATUS[item.status] || REPORT_STATUS.submitted;
+
+  async function decide(next) {
+    if (next !== "approved" && !note.trim()) return setStatus({ kind: "error", text: "Scrivi una nota per spiegare cosa correggere." });
+    setStatus({ kind: "busy", text: "Salvataggio…" });
+    try {
+      await setDoc(doc(db, "formReviews", f.id), {
+        status: next,
+        author: f.discordId || "",
+        reviewedBy: me,
+        reviewedNome: profile.nome,
+        reviewNote: note.trim().slice(0, 1000),
+        reviewedAt: serverTimestamp(),
+      });
+      const label = { approved: "approvato", revise: "da correggere", rejected: "respinto" }[next];
+      logAction(profile, "rapporti", `Rapporto di servizio (modulo) di ${f.nome || "?"}: ${label}`, { detail: `Servizio del ${dataServizio(f.data)}`, view: "rapporti" });
+      if (f.discordId && inRoster(f.discordId)) {
+        sendMail(
+          profile,
+          [f.discordId],
+          `Rapporto di servizio ${label}`,
+          `Il tuo rapporto di servizio del **${dataServizio(f.data)}** (Modulo Rapporto di Servizio) è stato **${label}**.${note.trim() ? `\n\n> ${note.trim()}` : ""}${
+            next === "revise" ? "\n\nAprilo in *Revisione Rapporti* e usa “Compila di nuovo” per inviarlo corretto." : ""
+          }`
+        );
+      }
+      onClose();
+    } catch {
+      setStatus({ kind: "error", text: "Operazione non riuscita." });
+    }
+  }
+
+  return (
+    <Dialog title={`Rapporto di servizio · ${f.nome || "—"}`} kicker="Modulo Rapporto di Servizio" onClose={onClose} wide>
+      <div className="report">
+        <div className="report-meta">
+          <Badge tone={st.tone}>{st.label}</Badge>
+          <span>Inviato il {new Date(f.at).toLocaleString("it-IT", { dateStyle: "short", timeStyle: "short" })}</span>
+        </div>
+        <ServiceEmbed {...formProps(f)} />
+        {review ? (
+          <div className="rec-card-note">
+            <strong>{review.reviewedNome}</strong> · {fmtTimestamp(review.reviewedAt)}
+            {review.reviewNote ? <p>{review.reviewNote}</p> : null}
+          </div>
+        ) : null}
+        {manager && item.status === "submitted" && f.discordId !== me ? (
+          <div className="rec-review">
+            <input placeholder="Nota per l'autore (obbligatoria se respingi o chiedi correzioni)" maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} />
+            <button type="button" className="btn-ghost is-danger" disabled={status?.kind === "busy"} onClick={() => decide("rejected")}>
+              <X size={14} strokeWidth={2.2} />
+              Respingi
+            </button>
+            <button type="button" className="btn-ghost" disabled={status?.kind === "busy"} onClick={() => decide("revise")}>
+              <RotateCcw size={14} strokeWidth={2.2} />
+              Da correggere
+            </button>
+            <button type="button" className="btn-accent" disabled={status?.kind === "busy"} onClick={() => decide("approved")}>
+              <Check size={14} strokeWidth={2.2} />
+              Approva
+            </button>
+          </div>
+        ) : null}
+        <div className="hr-actions">
+          <button
+            type="button"
+            className="btn-ghost is-small"
+            onClick={() =>
+              printHtml(
+                `Rapporto di servizio ${f.nome || ""} ${dataServizio(f.data)}`,
+                `<p class="meta"><span>Polizia di Stato · IPRP XI</span><span>Modulo Rapporto di Servizio</span></p><h1>Rapporto di servizio</h1><p class="meta"><span>Redatto da ${esc(f.nome || "—")}${
+                  f.matricola ? ` (${esc(f.matricola)}${f.qualifica ? `, ${esc(f.qualifica)}` : ""})` : ""
+                }</span><span>Servizio del ${esc(dataServizio(f.data))}</span><span>${esc(f.inizio || "?")}–${esc(f.fine || "?")} · ${esc(oreTotali(f.inizio, f.fine))}</span><span>Desk: ${esc(
+                  deskLabel(f.desk)
+                )}</span><span>Stato: ${esc(st.label)}</span></p><div class="box" style="white-space:pre-wrap">${esc(f.eventi || "")}</div>${
+                  review ? `<p class="meta"><span>Revisionato da ${esc(review.reviewedNome)} il ${esc(fmtTimestamp(review.reviewedAt))}</span></p>${review.reviewNote ? `<p><i>${esc(review.reviewNote)}</i></p>` : ""}` : ""
+                }`
+              )
+            }
+          >
+            <Printer size={13} strokeWidth={2} />
+            Stampa / PDF
+          </button>
+        </div>
+        {f.discordId === me && item.status === "revise" ? (
+          <div className="hr-actions">
+            <button type="button" className="btn-accent" onClick={() => onRedo(f)}>
+              <FilePen size={14} strokeWidth={2} />
+              Compila di nuovo
+            </button>
+          </div>
+        ) : null}
+        <Status status={status} />
+      </div>
+    </Dialog>
+  );
+}
+
+const millis = (t) => t?.toMillis?.() || 0;
 
 export default function ReportsView({ profile, roster, param }) {
   const me = profile.discordId;
   const manager = isManager(profile);
+  const owner = me === HR_OWNER_ID;
   const [tab, setTab] = useState(manager ? "queue" : "mine");
   const [q, setQ] = useState("");
   const [openId, setOpenId] = useState(null);
@@ -550,25 +617,57 @@ export default function ReportsView({ profile, roster, param }) {
   const mine = useCollection("reports", [where("by", "==", me)], [me], { sort: "updatedAt" });
   const involved = useCollection("reports", [where("involved", "array-contains", me)], [me], { sort: "updatedAt" });
   const all = useCollection("reports", [], [], { enabled: manager, sort: "updatedAt" });
+  const reviews = useCollection("formReviews", [], [], { sort: null });
+  const form = useFormReports(profile);
 
   const byId = useMemo(() => new Map((roster || []).map((a) => [a.id, a])), [roster]);
   const nameOf = (id) => byId.get(id)?.nome || "Agente";
-  const queue = (all || []).filter((r) => r.status === "submitted" && r.by !== me);
-  const source = { mine, involved, queue: all && queue, archive: all }[tab];
+
+  const dbItem = (r) => ({ kind: "db", id: r.id, r, status: r.status, by: r.by, at: millis(r.updatedAt) });
+  // I rapporti di servizio scritti nella dashboard finiscono anche nel modulo:
+  // lì si riconoscono da agente, giorno e orari e non si mostrano due volte.
+  const formItems = useMemo(() => {
+    const known = new Set(
+      [...(all || []), ...(mine || [])].filter((r) => r.type === SERVICE_TYPE).map((r) => `${r.by}|${r.date}|${r.start}|${r.end}`)
+    );
+    const rev = new Map((reviews || []).map((r) => [r.id, r]));
+    return (form.rows || [])
+      .filter((f) => !known.has(`${f.discordId}|${String(f.data || "").slice(0, 10)}|${f.inizio}|${f.fine}`))
+      .map((f) => {
+        const review = rev.get(f.id) || null;
+        return { kind: "form", id: `f_${f.id}`, f, review, status: review?.status || "submitted", by: f.discordId, at: Date.parse(f.at) || 0 };
+      });
+  }, [form.rows, reviews, all, mine]);
+
+  const sources = {
+    queue: all && [...all.filter((r) => r.status === "submitted" && r.by !== me).map(dbItem), ...formItems.filter((i) => i.status === "submitted" && i.by !== me)],
+    mine: mine && [...mine.map(dbItem), ...formItems.filter((i) => i.by === me)],
+    involved: involved && involved.map(dbItem),
+    archive: all && [...all.map(dbItem), ...formItems],
+  };
+  const source = sources[tab];
   const list = useMemo(() => {
-    const t = q.trim().toLowerCase();
     if (!source) return null;
-    return source.filter((r) => !t || `${r.title} ${r.nome} ${r.type} ${r.place} ${reportCode(r)}`.toLowerCase().includes(t));
+    const t = q.trim().toLowerCase();
+    const text = (it) =>
+      it.kind === "form"
+        ? `${it.f.nome} ${it.f.matricola} ${it.f.qualifica} ${it.f.eventi} ${it.f.data} rapporto di servizio`
+        : `${it.r.title} ${it.r.nome} ${it.r.type} ${it.r.place} ${reportCode(it.r)} ${it.r.type === SERVICE_TYPE ? it.r.body : ""}`;
+    return source.filter((it) => !t || text(it).toLowerCase().includes(t)).sort((a, b) => b.at - a.at);
   }, [source, q]);
+
   const current = [...(all || []), ...(mine || []), ...(involved || [])].find((r) => r.id === openId);
+  const currentForm = formItems.find((i) => i.id === openId);
+  const queueCount = (sources.queue || []).length;
+  const myRevise = (mine || []).filter((r) => r.status === "revise").length + formItems.filter((i) => i.by === me && i.status === "revise").length;
 
   const tabs = [
-    ...(manager ? [{ key: "queue", label: "Da revisionare", Icon: Inbox, count: queue.length }] : []),
-    { key: "mine", label: "I miei rapporti", Icon: FileText, count: (mine || []).filter((r) => r.status === "revise").length },
+    ...(manager ? [{ key: "queue", label: "Da revisionare", Icon: Inbox, count: queueCount }] : []),
+    { key: "mine", label: "I miei rapporti", Icon: FileText, count: myRevise },
     { key: "involved", label: "Mi coinvolgono", Icon: Users },
-    { key: "modulo", label: "Modulo Google", Icon: ClipboardList },
     ...(manager ? [{ key: "archive", label: "Archivio", Icon: Library }] : []),
   ];
+  const withForm = tab !== "involved";
 
   return (
     <div className="section">
@@ -589,14 +688,28 @@ export default function ReportsView({ profile, roster, param }) {
       {flash ? <p className="hr-status is-ok">{flash}</p> : null}
       <label className="search-box is-wide">
         <Search size={14} strokeWidth={1.9} />
-        <input type="search" placeholder="Cerca per titolo, agente, luogo o codice" value={q} onChange={(e) => setQ(e.target.value)} />
+        <input type="search" placeholder="Cerca per agente, matricola, testo, luogo o codice" value={q} onChange={(e) => setQ(e.target.value)} />
       </label>
+      {withForm && form.configured ? (
+        <div className="form-sync">
+          <ClipboardList size={13} strokeWidth={2} />
+          <span>
+            {form.loading && !form.rows
+              ? "Lettura del Modulo Rapporto di Servizio…"
+              : form.error
+                ? `Modulo Rapporto di Servizio non raggiungibile: ${FORM_ERRORS[form.error] || form.error}.`
+                : `Comprese le risposte del Modulo Rapporto di Servizio${manager && form.total ? ` (${form.total} in totale)` : ""}.`}
+          </span>
+          <button type="button" className="link-btn" onClick={form.reload} disabled={form.loading}>
+            <RefreshCw size={12} strokeWidth={2} className={form.loading ? "is-spinning" : undefined} />
+            Aggiorna
+          </button>
+        </div>
+      ) : null}
 
       <AnimatePresence mode="wait" initial={false}>
         <motion.div key={tab} {...stepSwap}>
-          {tab === "modulo" ? (
-            <FormResponses profile={profile} manager={manager} q={q} />
-          ) : list === null ? (
+          {list === null ? (
             <p className="tb-empty">Caricamento…</p>
           ) : list.length === 0 ? (
             <EmptyState
@@ -605,10 +718,20 @@ export default function ReportsView({ profile, roster, param }) {
               text={tab === "mine" && !q ? "Scrivi il primo con “Nuovo rapporto”." : undefined}
             />
           ) : (
-            <ReportList list={list} nameOf={nameOf} onOpen={setOpenId} showAuthor={tab !== "mine"} />
+            <Feed items={list} onOpen={setOpenId} showAuthor={tab !== "mine"} />
           )}
         </motion.div>
       </AnimatePresence>
+
+      {owner && form.configured !== null ? (
+        <details className="form-connect-wrap" open={!form.configured}>
+          <summary>
+            <Link2 size={13} strokeWidth={2} />
+            Collegamento al Modulo Rapporto di Servizio
+          </summary>
+          <FormConnect profile={profile} current={form.url} />
+        </details>
+      ) : null}
 
       <AnimatePresence>
         {current ? (
@@ -625,17 +748,33 @@ export default function ReportsView({ profile, roster, param }) {
             }}
           />
         ) : null}
+        {currentForm ? (
+          <FormDetail
+            key="form-detail"
+            item={currentForm}
+            profile={profile}
+            manager={manager}
+            inRoster={(id) => byId.has(id)}
+            onClose={() => setOpenId(null)}
+            onRedo={(f) => {
+              setOpenId(null);
+              setEditor({ prefill: { type: SERVICE_TYPE, date: String(f.data || "").slice(0, 10), start: f.inizio, end: f.fine, desk: f.desk, body: f.eventi } });
+            }}
+          />
+        ) : null}
         {editor ? (
           <Editor
             key="editor"
             profile={profile}
             roster={roster}
             report={editor.report}
+            prefill={editor.prefill}
             onClose={(msg) => {
               setEditor(null);
               if (msg) {
                 setFlash(msg);
                 setTab("mine");
+                form.reload();
               }
             }}
           />
