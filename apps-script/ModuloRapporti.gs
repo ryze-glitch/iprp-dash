@@ -30,11 +30,12 @@
  * dashboard: nessuno può compilare a nome di un altro. La dirigenza vede
  * tutte le risposte, gli altri solo le proprie.
  *
- * REVISIONI SU DISCORD: crea un bot (discord.com/developers > New
- * Application > Bot > Reset Token), invitalo nel server con i permessi
- * Visualizza canale, Leggi cronologia, Invia messaggi nel canale dei
- * rapporti, poi metti il token in Impostazioni progetto > Proprietà dello
- * script > DR_BOT_TOKEN. Il bot risponde al messaggio del rapporto.
+ * REVISIONI SU DISCORD: partono dal worker dei rapporti, nessuna
+ * configurazione. Facoltativo, per la risposta "agganciata" al messaggio:
+ * crea un bot (discord.com/developers > New Application > Bot > Reset
+ * Token), invitalo nel server con i permessi Visualizza canale, Leggi
+ * cronologia, Invia messaggi nel canale dei rapporti e metti il token in
+ * Impostazioni progetto > Proprietà dello script > DR_BOT_TOKEN.
  *
  * Se aggiorni questo file: Esegui il deployment > Gestisci deployment >
  * (matita) > Versione: Nuova versione > Esegui il deployment (l'URL resta).
@@ -45,10 +46,12 @@ var DR_FIREBASE_PROJECT = "dash-pds";
 var DR_OWNER_ID = "1387684968536477756";
 var DR_HIGH_RANK = /questore|dirigente|prefetto|capo della polizia/i;
 
-// Revisione: il bot risponde al messaggio del rapporto nel canale dei
-// rapporti. Il token del bot va in Impostazioni progetto > Proprietà dello
-// script, con nome DR_BOT_TOKEN (mai nel codice). Revisionano solo Addetti
-// e Funzionari, controllati con i ruoli veri del server Discord.
+// Revisione: la valutazione va nel canale dei rapporti tramite lo stesso
+// worker Cloudflare dei rapporti (CLOUDFLARE_WORKER_URL, nel codice del
+// modulo). Se in Impostazioni progetto > Proprietà dello script c'è anche
+// DR_BOT_TOKEN (token di un bot, mai nel codice), è il bot a rispondere
+// direttamente al messaggio del rapporto e a controllare i ruoli veri del
+// server. Revisionano solo Addetti e Funzionari.
 var DR_CANALE_RAPPORTI = "1437502325093568602";
 var DR_RUOLI_REVISORI = ["992000985381740544", "1063132285752332338"]; // Addetto, Funzionario
 var DR_VALUTAZIONI = {
@@ -545,10 +548,33 @@ function drRigaRapporto(req) {
   return null;
 }
 
+// Senza bot: Addetto/Funzionario secondo la dashboard (staffAccess, scritto
+// all'accesso dai ruoli Discord).
+function drIsStaffDashboard(id) {
+  if (id === DR_OWNER_ID) return true;
+  var url = "https://firestore.googleapis.com/v1/projects/" + DR_FIREBASE_PROJECT + "/databases/(default)/documents/staffAccess/" + encodeURIComponent(id);
+  var res = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
+  if (res.getResponseCode() !== 200) return false;
+  var f = JSON.parse(res.getContentText()).fields || {};
+  return Boolean(f.active && f.active.booleanValue);
+}
+
+function drTestoRevisione(user, row, testo, noteIn) {
+  var note = String(noteIn || "").trim().slice(0, 1500) || "Nessuna";
+  var ora = Utilities.formatDate(new Date(row.at), Session.getScriptTimeZone() || "Europe/Rome", "HH:mm");
+  var autore = row.discordId ? "<@" + row.discordId + ">" : row.nome || "—";
+  return (
+    "> **Revisionato Da:** <@" + user.id + ">\n" +
+    "> **Valutazione:** " + testo + "\n" +
+    "> **Note Aggiuntive:** " + note.split("\n").join("\n> ") + "\n\n" +
+    "-# **Rapporto Redatto da " + autore + " alle Ore " + ora + "**"
+  );
+}
+
 function drRevisione(req, user) {
   var testo = DR_VALUTAZIONI[req.valutazione];
   if (!testo) return { ok: false, error: "valutazione_non_valida" };
-  if (!drBotToken()) return { ok: false, error: "bot_mancante" };
+  if (!drBotToken()) return drRevisioneWorker(req, user, testo);
   var guild = drGuildId();
   if (!guild) return { ok: false, error: "bot_senza_accesso" };
   if (!drIsRevisore(user.id, guild)) return { ok: false, error: "non_revisore" };
@@ -558,14 +584,7 @@ function drRevisione(req, user) {
   var msg = drTrovaMessaggio(row);
   if (!msg) return { ok: false, error: "messaggio_non_trovato" };
 
-  var note = String(req.note || "").trim().slice(0, 1500) || "Nessuna";
-  var ora = Utilities.formatDate(new Date(row.at), Session.getScriptTimeZone() || "Europe/Rome", "HH:mm");
-  var autore = row.discordId ? "<@" + row.discordId + ">" : row.nome || "—";
-  var content =
-    "> **Revisionato Da:** <@" + user.id + ">\n" +
-    "> **Valutazione:** " + testo + "\n" +
-    "> **Note Aggiuntive:** " + note.split("\n").join("\n> ") + "\n\n" +
-    "-# **Rapporto Redatto da " + autore + " alle Ore " + ora + "**";
+  var content = drTestoRevisione(user, row, testo, req.note);
   var sent = drDiscord("post", "/channels/" + DR_CANALE_RAPPORTI + "/messages", {
     content: content,
     message_reference: { message_id: msg.id, channel_id: DR_CANALE_RAPPORTI, fail_if_not_exists: false },
@@ -573,6 +592,32 @@ function drRevisione(req, user) {
   });
   if (sent.code !== 200 || !sent.data) return { ok: false, error: "discord_errore", status: sent.code };
   return { ok: true, responseId: row.id, url: "https://discord.com/channels/" + guild + "/" + DR_CANALE_RAPPORTI + "/" + sent.data.id };
+}
+
+// Pubblicazione con il worker Cloudflare dei rapporti (stesso nome e
+// avatar). I webhook di Discord non possono "rispondere" a un messaggio: la
+// valutazione arriva nel canale subito sotto, con autore e ora del rapporto.
+function drRevisioneWorker(req, user, testo) {
+  if (typeof CLOUDFLARE_WORKER_URL === "undefined" || !CLOUDFLARE_WORKER_URL) return { ok: false, error: "worker_mancante" };
+  if (!drIsStaffDashboard(user.id)) return { ok: false, error: "non_revisore" };
+  var row = drRigaRapporto(req);
+  if (!row) return { ok: false, error: "rapporto_non_trovato" };
+  if (row.discordId === user.id) return { ok: false, error: "proprio_rapporto" };
+  var payload = {
+    username: "Polizia di Stato [Rapporti]",
+    content: drTestoRevisione(user, row, testo, req.note),
+    allowed_mentions: { users: [user.id].concat(row.discordId ? [row.discordId] : []) },
+  };
+  if (typeof DEFAULT_LOGO !== "undefined") payload.avatar_url = DEFAULT_LOGO;
+  var res = UrlFetchApp.fetch(CLOUDFLARE_WORKER_URL, {
+    method: "post",
+    contentType: "application/json",
+    payload: JSON.stringify(payload),
+    muteHttpExceptions: true,
+  });
+  var code = res.getResponseCode();
+  if (code < 200 || code >= 300) return { ok: false, error: "discord_errore", status: code, detail: String(res.getContentText()).slice(0, 200) };
+  return { ok: true, responseId: row.id, via: "worker", url: "" };
 }
 
 // Da eseguire una volta dall'editor per autorizzare lo script.
@@ -598,6 +643,6 @@ function provaDashboard() {
   console.log("Aggiornamento automatico attivo (a ogni risposta e ogni ora)");
   UrlFetchApp.fetch("https://discord.com/api/v10/gateway", { muteHttpExceptions: true });
   console.log("Roster dashboard raggiungibile: " + Boolean(drRoster(DR_OWNER_ID)));
-  if (!drBotToken()) console.log("Revisioni su Discord: manca la proprietà DR_BOT_TOKEN");
+  if (!drBotToken()) console.log("Revisioni su Discord: tramite il worker dei rapporti (" + (typeof CLOUDFLARE_WORKER_URL !== "undefined" ? "trovato" : "NON trovato") + ")");
   else console.log("Revisioni su Discord: " + (drGuildId() ? "il bot vede il canale dei rapporti" : "il bot NON vede il canale dei rapporti (invitalo e dagli i permessi)"));
 }

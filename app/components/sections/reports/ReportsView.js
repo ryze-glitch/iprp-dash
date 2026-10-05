@@ -43,7 +43,8 @@ const FORM_ERRORS = {
   proprio_rapporto: "non puoi revisionare un tuo rapporto",
   rapporto_non_trovato: "il rapporto non è nel Modulo Rapporto di Servizio",
   messaggio_non_trovato: "non ho trovato il messaggio del rapporto nel canale Discord",
-  discord_errore: "Discord ha rifiutato la risposta",
+  discord_errore: "Discord (o il worker dei rapporti) ha rifiutato il messaggio",
+  worker_mancante: "nello script del modulo manca CLOUDFLARE_WORKER_URL",
   valutazione_non_valida: "valutazione non valida",
 };
 
@@ -596,7 +597,7 @@ function FormDetail({ item, profile, reviewer, inRoster, formUrl, onClose, onRed
           }`
         );
       }
-      onClose(warn ? `Revisione salvata, ma la risposta su Discord non è partita: ${warn}.` : "Revisione salvata e pubblicata su Discord come risposta al rapporto.");
+      onClose(warn ? `Revisione salvata, ma la risposta su Discord non è partita: ${warn}.` : "Revisione salvata e pubblicata nel canale dei rapporti su Discord.");
     } catch {
       setStatus({ kind: "error", text: "Operazione non riuscita." });
     }
