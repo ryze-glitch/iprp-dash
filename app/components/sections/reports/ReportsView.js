@@ -778,7 +778,7 @@ function FormDetail({ item, profile, reviewer, inRoster, formUrl, onClose, onRed
           {statusBadge(item.status, review?.rating)}
           <span>Inviato il {new Date(f.at).toLocaleString("it-IT", { dateStyle: "short", timeStyle: "short" })}</span>
         </div>
-        <ServiceEmbed {...formProps(f)} />
+        <ServiceEmbed {...formProps(f)} number={f.n || null} />
         {review ? (
           <ReviewNote
             by={review.reviewedNome}

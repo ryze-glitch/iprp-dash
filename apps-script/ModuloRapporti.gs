@@ -48,7 +48,7 @@
 
 // Versione di questo file: la dashboard avvisa se lo script del modulo è
 // più vecchio (tenere uguale a FORM_SCRIPT_VERSION in useReportForm.js).
-var DR_VERSIONE = "2026-10-05.12";
+var DR_VERSIONE = "2026-10-06.1";
 var DR_FORM_ID = "1CGcFvVOVO2gfpik25VdGyqe6jqvm-c3HVMlVfBWDeSI";
 var DR_FIREBASE_PROJECT = "dash-pds";
 var DR_OWNER_ID = "1387684968536477756";
@@ -668,19 +668,56 @@ function drDataIt(v) {
   return m ? ("0" + m[3]).slice(-2) + "/" + ("0" + m[2]).slice(-2) + "/" + m[1] : String(v || "—");
 }
 
-function drTestoRevisione(user, row, testo, noteIn) {
+// Correzione come embed: valutazione, note, chi ha redatto il rapporto e
+// l'ID del rapporto (N°) nel titolo, così si riconosce a colpo d'occhio.
+var DR_COLORI = { eccellente: 0xf1c40f, corretto: 0x2ecc71, parziale: 0xe67e22, errato: 0xe74c3c };
+var DR_STEMMA = "https://i.imgur.com/GrpzQKN.png";
+
+function drEmbedRevisione(user, row, valutazione, noteIn, modificata) {
   var note = String(noteIn || "").trim().slice(0, 1500) || "Nessuna";
   var ora = Utilities.formatDate(new Date(row.at), Session.getScriptTimeZone() || "Europe/Rome", "HH:mm");
   var autore = row.discordId ? "<@" + row.discordId + ">" : row.nome || "—";
   var link = drLinkRapporto(row);
   var data = drDataIt(row.data);
-  return (
-    "> **Revisionato Da:** <@" + user.id + ">\n" +
-    "> **Valutazione:** " + testo + "\n" +
-    "> **Note Aggiuntive:** " + note.split("\n").join("\n> ") + "\n\n" +
-    // con l'ID del messaggio la data porta dritto al rapporto
-    "-# **Rapporto Redatto Da:** " + autore + " **del:** " + (link ? "[" + data + "](" + link + ")" : data) + " **alle Ore:** " + ora
-  );
+  var id = row.n ? "N° " + row.n : "";
+  var righe = [
+    "**Revisionato Da:** <@" + user.id + ">",
+    "**Valutazione:** " + DR_VALUTAZIONI[valutazione],
+    "**Note Aggiuntive:** " + note,
+    "",
+    "**Rapporto Redatto Da:** " + autore + " **del:** " + (link ? "[" + data + "](" + link + ")" : data) + " **alle Ore:** " + ora,
+  ];
+  return {
+    color: DR_COLORI[valutazione] || 0x3498db,
+    author: { name: "Revisione Rapporti - IPRP XI", icon_url: DR_STEMMA },
+    title: "REVISIONE RAPPORTO DI SERVIZIO" + (id ? "  │  " + id : ""),
+    description: righe.join("\n").slice(0, 4000),
+    thumbnail: { url: DR_STEMMA },
+    footer: {
+      text: (id ? "ID Rapporto: " + id + "  │  " : "") + drOrari(row).replace(/^N° \d+ · /, "") + (modificata ? "  │  ✏️ Valutazione modificata" : ""),
+      icon_url: DR_STEMMA,
+    },
+    timestamp: new Date().toISOString(),
+  };
+}
+
+// ID del rapporto (numero progressivo nel modulo) per il titolo del
+// messaggio su Discord. Lo usa sendToDiscord.
+function drNumeroRapporto(responseId) {
+  try {
+    var trova = function (rows) {
+      for (var i = 0; i < rows.length && i < 50; i++) if (rows[i].id === responseId) return rows[i].n || "";
+      return "";
+    };
+    var n = trova(drTutte());
+    if (!n) {
+      CacheService.getScriptCache().put("drforza", "1", 600);
+      n = trova(drTutte());
+    }
+    return n ? "N° " + n : "";
+  } catch (err) {
+    return "";
+  }
 }
 
 function drRevisione(req, user) {
@@ -700,14 +737,17 @@ function drRevisione(req, user) {
     if (!stato.at || new Date().getTime() - stato.at > DR_FINESTRA_MODIFICA) return { ok: false, error: "tempo_scaduto" };
   }
 
-  var content = drTestoRevisione(user, row, testo, req.note) + (modifica ? "\n-# ✏️ Valutazione modificata" : "");
-  var mentions = { users: [user.id].concat(row.discordId ? [row.discordId] : []) };
+  var corpo = {
+    content: row.discordId ? "<@" + row.discordId + ">" : "",
+    embeds: [drEmbedRevisione(user, row, req.valutazione, req.note, modifica)],
+    allowed_mentions: { users: row.discordId ? [row.discordId] : [] },
+  };
   var messageId = drSnowflakeValido(req.messageId);
   // la modifica del messaggio si fa con il webhook dello script o il bot;
   // con il solo worker la valutazione corretta arriva come messaggio nuovo
   var inviato = modifica && messageId && (drBotToken() || drWebhook())
-    ? drPubblica("modifica", messageId, { content: content, allowed_mentions: mentions })
-    : drPubblica("nuovo", "", { content: content, allowed_mentions: mentions }, drMessaggioRapporto(row));
+    ? drPubblica("modifica", messageId, corpo)
+    : drPubblica("nuovo", "", corpo, drMessaggioRapporto(row));
   if (!inviato.ok) return { ok: false, error: "discord_errore", status: inviato.status };
   drAnnotaRapporto(row, testo.replace(/\s+-\s+/, " ") + " · <@" + user.id + ">" + (modifica ? " (modificata)" : ""));
   return { ok: true, responseId: row.id, url: drLinkMessaggio(inviato.id || messageId), reportUrl: drLinkRapporto(row) };
