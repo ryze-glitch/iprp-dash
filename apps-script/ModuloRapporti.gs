@@ -48,7 +48,7 @@
 
 // Versione di questo file: la dashboard avvisa se lo script del modulo è
 // più vecchio (tenere uguale a FORM_SCRIPT_VERSION in useReportForm.js).
-var DR_VERSIONE = "2026-10-05.9";
+var DR_VERSIONE = "2026-10-05.10";
 var DR_FORM_ID = "1CGcFvVOVO2gfpik25VdGyqe6jqvm-c3HVMlVfBWDeSI";
 var DR_FIREBASE_PROJECT = "dash-pds";
 var DR_OWNER_ID = "1387684968536477756";
@@ -642,13 +642,13 @@ function drTestoRevisione(user, row, testo, noteIn) {
   var ora = Utilities.formatDate(new Date(row.at), Session.getScriptTimeZone() || "Europe/Rome", "HH:mm");
   var autore = row.discordId ? "<@" + row.discordId + ">" : row.nome || "—";
   var link = drLinkRapporto(row);
-  var orari = drOrari(row);
+  var data = drDataIt(row.data);
   return (
-    "> **Rapporto:** " + (link ? "[" + orari + "](" + link + ")" : orari) + "\n" +
     "> **Revisionato Da:** <@" + user.id + ">\n" +
     "> **Valutazione:** " + testo + "\n" +
     "> **Note Aggiuntive:** " + note.split("\n").join("\n> ") + "\n\n" +
-    "-# **Rapporto Redatto Da:** " + autore + " **del:** " + drDataIt(row.data) + " **alle Ore:** " + ora
+    // con l'ID del messaggio la data porta dritto al rapporto
+    "-# **Rapporto Redatto Da:** " + autore + " **del:** " + (link ? "[" + data + "](" + link + ")" : data) + " **alle Ore:** " + ora
   );
 }
 
