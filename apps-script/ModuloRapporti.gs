@@ -48,7 +48,7 @@
 
 // Versione di questo file: la dashboard avvisa se lo script del modulo è
 // più vecchio (tenere uguale a FORM_SCRIPT_VERSION in useReportForm.js).
-var DR_VERSIONE = "2026-10-05.7";
+var DR_VERSIONE = "2026-10-05.8";
 var DR_FORM_ID = "1CGcFvVOVO2gfpik25VdGyqe6jqvm-c3HVMlVfBWDeSI";
 var DR_FIREBASE_PROJECT = "dash-pds";
 var DR_OWNER_ID = "1387684968536477756";
@@ -217,17 +217,41 @@ function drScelta(choices, value) {
   return best;
 }
 
+// Google Moduli a volte risponde "Failed to retrieve form data. Please wait
+// and try again." quando riceve molte richieste di fila: si riprova da soli
+// qualche volta prima di arrendersi.
+function drRiprova(fn) {
+  var ultimo;
+  for (var i = 0; i < 4; i++) {
+    try {
+      return fn();
+    } catch (err) {
+      ultimo = err;
+      Utilities.sleep(1500 * (i + 1));
+    }
+  }
+  throw ultimo;
+}
+
+// Domande del modulo: cambiano raramente, restano in cache 6 ore.
 function drSchema() {
-  var form = drForm();
-  var items = form
-    .getItems()
-    .map(function (it) {
-      return { title: it.getTitle(), type: String(it.getType()), campo: drCampo(it.getTitle()), required: drRequired(it), choices: drChoices(it) };
-    })
-    .filter(function (it) {
-      return it.campo;
-    });
-  return { ok: true, title: form.getTitle(), items: items };
+  var cache = CacheService.getScriptCache();
+  var hit = cache.get("drschema");
+  if (hit) return JSON.parse(hit);
+  var out = drRiprova(function () {
+    var form = drForm();
+    var items = form
+      .getItems()
+      .map(function (it) {
+        return { title: it.getTitle(), type: String(it.getType()), campo: drCampo(it.getTitle()), required: drRequired(it), choices: drChoices(it) };
+      })
+      .filter(function (it) {
+        return it.campo;
+      });
+    return { ok: true, title: form.getTitle(), items: items };
+  });
+  cache.put("drschema", JSON.stringify(out), 21600);
+  return out;
 }
 
 // --- invio di un rapporto dalla dashboard -----------------------------
@@ -382,6 +406,14 @@ function drRows(days) {
   var key = drCacheKey(days);
   var cached = drCacheGet(key);
   if (cached) return cached;
+  var rows = drRiprova(function () {
+    return drLeggiRisposte(days);
+  });
+  drCachePut(key, rows);
+  return rows;
+}
+
+function drLeggiRisposte(days) {
 
   var form = drForm();
   var campi = {};
@@ -406,7 +438,6 @@ function drRows(days) {
     r.discordId = String(r.discordId || "").replace(/\D/g, "");
     rows.push(r);
   }
-  drCachePut(key, rows);
   return rows;
 }
 
@@ -843,7 +874,7 @@ function drAnnotaRapporto(row, testo) {
 function provaDashboard() {
   var form = drForm();
   console.log("Versione dello script: " + DR_VERSIONE);
-  console.log("Modulo: " + form.getTitle() + " · risposte: " + form.getResponses().length);
+  console.log("Modulo: " + form.getTitle());
   console.log("Salvataggio ID dei messaggi in sendToDiscord: " + (String(sendToDiscord).indexOf("drSalvaMessaggio") >= 0 ? "attivo" : "MANCA la riga drSalvaMessaggio"));
   console.log(
     "Domande riconosciute: " +
@@ -856,7 +887,7 @@ function provaDashboard() {
   console.log("sendToDiscord presente: " + (typeof sendToDiscord === "function"));
   var t0 = new Date().getTime();
   drSvuotaCache();
-  console.log("Tutte le risposte: " + drRows(0).length + " (lette in " + Math.round((new Date().getTime() - t0) / 100) / 10 + " s)");
+  console.log("Risposte del modulo: " + drRows(0).length + " (lette in " + Math.round((new Date().getTime() - t0) / 100) / 10 + " s)");
   var t1 = new Date().getTime();
   drRows(0);
   console.log("Seconda lettura, dalla cache: " + Math.round((new Date().getTime() - t1) / 100) / 10 + " s");
