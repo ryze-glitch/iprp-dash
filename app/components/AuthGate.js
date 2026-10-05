@@ -6,6 +6,7 @@ import { doc, getDoc, onSnapshot } from "firebase/firestore";
 import { db } from "@/lib/firebaseClient";
 import { GUILD_ID } from "@/lib/discordRoles";
 import Sidebar from "./Sidebar";
+import { NEW_HOME } from "@/lib/features";
 import Dashboard from "./Dashboard";
 import PhotoManager from "./PhotoManager";
 import LoginScreen from "./LoginScreen";
@@ -241,11 +242,13 @@ export default function AuthGate() {
     const { profile } = state;
     return (
       <>
-        <Sidebar
-          profile={profile}
-          onLogout={handleLogout}
-          onManagePhotos={openPhotos}
-        />
+        {NEW_HOME ? null : (
+          <Sidebar
+            profile={profile}
+            onLogout={handleLogout}
+            onManagePhotos={openPhotos}
+          />
+        )}
         <Dashboard
           profile={profile}
           onLogout={handleLogout}

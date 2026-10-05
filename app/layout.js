@@ -1,5 +1,7 @@
 import "./globals.css";
 import Guard from "./components/Guard";
+import { NEW_HOME } from "@/lib/features";
+import { themeBootScript } from "@/lib/themeBoot";
 
 export const metadata = {
   title: "IPRP — Dashboard Operativa",
@@ -20,9 +22,10 @@ export const viewport = {
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="it">
+    <html lang="it" suppressHydrationWarning>
       <head>
-        <meta name="color-scheme" content="dark" />
+        <meta name="color-scheme" content={NEW_HOME ? "dark light" : "dark"} />
+        {NEW_HOME ? <script dangerouslySetInnerHTML={{ __html: themeBootScript }} /> : null}
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link
           rel="preconnect"

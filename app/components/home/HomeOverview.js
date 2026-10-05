@@ -2,9 +2,10 @@
 
 import { useMemo } from "react";
 import { where } from "firebase/firestore";
-import { ArrowUpRight, CalendarClock, CalendarDays, Check, ClipboardCheck, Mail, RefreshCw } from "lucide-react";
+import { ArrowUpRight, CalendarClock, CalendarDays, Camera, Check, ClipboardCheck, Mail, RefreshCw } from "lucide-react";
 import { addDays, dayLabel, daysBetween, isoDay, weekStart } from "@/lib/dates";
-import { rankLabel } from "@/lib/ranks";
+import { canManagePhotos, rankLabel } from "@/lib/ranks";
+import { titleCase } from "@/lib/hr";
 import { useAgentPhoto } from "../useLiveDoc";
 import { useCollection } from "../ui/useCollection";
 import { openView } from "../useView";
@@ -80,7 +81,7 @@ function Tile({ Icon, label, value, unit, pill, tone = "", onClick }) {
 
 // Home: profilo (da telefono), stato di servizio del mese, vaglio
 // promozioni e le cose da fare oggi. Dati veri dell'agente collegato.
-export default function HomeOverview({ profile, onSync, syncing }) {
+export default function HomeOverview({ profile, onSync, syncing, onManagePhotos }) {
   const me = profile.discordId;
   const today = isoDay();
   const ym = today.slice(0, 7);
@@ -118,10 +119,10 @@ export default function HomeOverview({ profile, onSync, syncing }) {
   }, [shifts, reports, leave, hearings, today, ym, me]);
 
   const parts = [
-    { label: "Turni svolti", value: stats.done, color: "var(--hv2-seg-1)" },
-    { label: "Rapporti approvati", value: stats.approved, color: "var(--hv2-seg-2)" },
-    { label: "In revisione", value: stats.inReview, color: "var(--hv2-seg-3)" },
-    { label: "Giorni di permesso", value: stats.leaveDays, color: "var(--hv2-seg-4)" },
+    { label: "Turni svolti", value: stats.done, color: "var(--seg-1)" },
+    { label: "Rapporti approvati", value: stats.approved, color: "var(--seg-2)" },
+    { label: "In revisione", value: stats.inReview, color: "var(--seg-3)" },
+    { label: "Giorni di permesso", value: stats.leaveDays, color: "var(--seg-4)" },
   ];
   const total = parts.reduce((n, p) => n + p.value, 0);
   const loading = shifts === null || reports === null;
@@ -140,15 +141,29 @@ export default function HomeOverview({ profile, onSync, syncing }) {
 
   return (
     <div className="hv2">
+      <p className="hv2-label">Il tuo profilo</p>
       <div className="hv2-profile">
-        <span className="hv2-avatar">{photo ? <img src={photo} alt="" /> : initials}</span>
-        <span className="hv2-profile-main">
-          <strong>{profile.nome}</strong>
-          <small>
-            {profile.matricola} · {rankLabel(profile.qualifica)}
-          </small>
+        <span className="hv2-avatar">
+          {photo || profile.avatar ? <img src={photo || profile.avatar} alt="" /> : initials}
+          {canManagePhotos(profile.qualifica) && onManagePhotos ? (
+            <button type="button" className="hv2-avatar-edit" onClick={() => onManagePhotos(me)} aria-label="Cambia foto in-game" title="Cambia foto in-game">
+              <Camera size={11} strokeWidth={2.2} />
+            </button>
+          ) : null}
         </span>
-        <button type="button" className="hv2-round" onClick={onSync} disabled={syncing} aria-label="Aggiorna grado e ruoli">
+        <span className="hv2-profile-main">
+          <strong>{titleCase(profile.nome)}</strong>
+          <small>
+            {profile.matricola}
+            {profile.username ? ` · @${profile.username}` : ""}
+          </small>
+          <small className="hv2-rank-inline">{rankLabel(profile.qualifica)}</small>
+        </span>
+        <span className="hv2-rank">
+          <i aria-hidden="true" />
+          {rankLabel(profile.qualifica)}
+        </span>
+        <button type="button" className="hv2-round" onClick={onSync} disabled={syncing} aria-label="Aggiorna grado e ruoli" title="Aggiorna grado e ruoli">
           <RefreshCw size={17} strokeWidth={1.9} className={syncing ? "is-spinning" : ""} />
         </button>
       </div>
@@ -229,7 +244,12 @@ export default function HomeOverview({ profile, onSync, syncing }) {
         </article>
       </div>
 
-      <h2 className="hv2-title">Da fare oggi</h2>
+      <div className="hv2-title-row">
+        <h2 className="hv2-title">Da fare oggi</h2>
+        <button type="button" className="hv2-link" onClick={() => document.getElementById("servizi")?.scrollIntoView({ behavior: "smooth" })}>
+          Tutti i servizi
+        </button>
+      </div>
       <div className="hv2-tiles">
         <Tile
           Icon={Mail}

@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, CalendarDays, FolderOpen, Home, Mail } from "lucide-react";
 import { categories, services } from "../data";
 import { rankInfo, rankLabel } from "@/lib/ranks";
 import { fade, pageSwap } from "@/lib/motion";
@@ -17,6 +17,44 @@ import { useAccess, useRoleAccessSync, useRoster } from "./hr/useHr";
 import { openView, useRoute } from "./useView";
 import { NEW_HOME } from "@/lib/features";
 import HomeOverview from "./home/HomeOverview";
+import NavSidebar from "./NavSidebar";
+import { useUnreadMail } from "./sections/mail/useMail";
+
+const PILL = [
+  { view: "home", label: "Home", Icon: Home },
+  { view: "posta", label: "Posta", Icon: Mail },
+  { view: "turni", label: "Turni", Icon: CalendarDays },
+  { view: "fascicolo", label: "Profilo", Icon: FolderOpen },
+];
+
+// Barra a pillola da telefono (nuova interfaccia): la voce attiva si allarga.
+function PillNav({ view, unreadMail }) {
+  return (
+    <nav className="pill-nav" aria-label="Navigazione">
+      {PILL.map(({ view: key, label, Icon }) => (
+        <button
+          key={key}
+          type="button"
+          className={view === key ? "is-active" : undefined}
+          aria-label={label}
+          aria-current={view === key ? "page" : undefined}
+          onClick={() => openView(key)}
+        >
+          <i className="pill-icon">
+            <Icon size={20} strokeWidth={1.9} />
+            {key === "posta" && unreadMail ? <b aria-hidden="true" /> : null}
+          </i>
+          <span>{label}</span>
+        </button>
+      ))}
+    </nav>
+  );
+}
+
+const firstName = (nome) => {
+  const w = (nome || "").trim().split(/\s+/)[0] || "";
+  return w.charAt(0).toUpperCase() + w.slice(1).toLowerCase();
+};
 
 const greeting = () => {
   const h = new Date().getHours();
@@ -36,6 +74,7 @@ export default function Dashboard({ profile, onLogout, onSync, syncing, onManage
   const rank = rankInfo(profile.qualifica);
   const { count: onlineCount, people: onlinePeople } = usePresence(profile);
   const onlineIds = useMemo(() => new Set(onlinePeople.map((p) => p.id)), [onlinePeople]);
+  const { unread: unreadMail } = useUnreadMail(profile.discordId);
 
   const counts = useMemo(() => {
     const c = { tutto: services.length };
@@ -49,6 +88,8 @@ export default function Dashboard({ profile, onLogout, onSync, syncing, onManage
     active === "tutto" ? categories : categories.filter((c) => c.key === active);
 
   return (
+    <>
+    {NEW_HOME ? <NavSidebar view={view} restricted={restricted} unreadMail={unreadMail.length} onlineCount={onlineCount} /> : null}
     <main className={`main${NEW_HOME ? " ui-v2" : ""}`}>
       <CommandPalette profile={profile} roster={roster} access={{ hr: hrAllowed, investigativa: invAllowed }} />
       <WelcomeTour profile={profile} />
@@ -71,12 +112,17 @@ export default function Dashboard({ profile, onLogout, onSync, syncing, onManage
               <motion.div key="home-head" {...pageSwap}>
                 <p className="topbar-kicker">Polizia di Stato · IPRP XI</p>
                 <h1 className="topbar-title">
-                  {NEW_HOME ? greeting() : "Benvenuto"}, <span>{profile.nome}</span>
+                  <span className="tt-full">
+                    {NEW_HOME ? greeting() : "Benvenuto"}, <span>{NEW_HOME ? firstName(profile.nome) : profile.nome}</span>
+                  </span>
+                  {NEW_HOME ? <span className="tt-short">Home</span> : null}
                 </h1>
-                <p className="topbar-sub">
-                  Sei autenticato come <strong>{rankLabel(profile.qualifica)}</strong>. Le
-                  funzioni disponibili dipendono dal tuo grado.
-                </p>
+                {NEW_HOME ? null : (
+                  <p className="topbar-sub">
+                    Sei autenticato come <strong>{rankLabel(profile.qualifica)}</strong>. Le
+                    funzioni disponibili dipendono dal tuo grado.
+                  </p>
+                )}
               </motion.div>
             )}
           </AnimatePresence>
@@ -98,7 +144,7 @@ export default function Dashboard({ profile, onLogout, onSync, syncing, onManage
         <section.Component profile={profile} onlineIds={onlineIds} roster={roster} param={route.param} />
       ) : (
         <>
-        {NEW_HOME ? <HomeOverview profile={profile} onSync={onSync} syncing={syncing} /> : (
+        {NEW_HOME ? <HomeOverview profile={profile} onSync={onSync} syncing={syncing} onManagePhotos={onManagePhotos} /> : (
         <div className="stat-grid">
           <div className="stat-tile">
             <div className="stat-tile-value">{roster ? roster.length : "…"}</div>
@@ -120,7 +166,7 @@ export default function Dashboard({ profile, onLogout, onSync, syncing, onManage
         </div>
         )}
 
-        <div className="section-head">
+        <div className="section-head" id="servizi">
           <h2>Servizi disponibili</h2>
           <div className="tabs" role="tablist">
             <button
@@ -174,5 +220,7 @@ export default function Dashboard({ profile, onLogout, onSync, syncing, onManage
       </motion.div>
       </AnimatePresence>
     </main>
+    {NEW_HOME ? <PillNav view={view} unreadMail={unreadMail.length} /> : null}
+    </>
   );
 }

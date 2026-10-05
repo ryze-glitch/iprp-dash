@@ -22,10 +22,17 @@ import {
   LogOut,
   Mail,
   Megaphone,
+  Moon,
   RefreshCw,
   Search,
+  Sun,
   TrendingUp,
 } from "lucide-react";
+import { NEW_HOME } from "@/lib/features";
+import { useTheme } from "@/lib/theme";
+import { resolveRoles } from "@/lib/discordRoles";
+import { useRoleMeta } from "./useLiveDoc";
+import { RoleChip } from "./Sidebar";
 import { canManagePhotos, rankLabel } from "@/lib/ranks";
 import { DiscordIcon } from "./icons";
 import SessionTimer from "./SessionTimer";
@@ -170,6 +177,10 @@ export default function TopbarActions({
   onLogout,
   onManagePhotos,
 }) {
+  const v2 = NEW_HOME;
+  const { theme, toggle: toggleTheme } = useTheme();
+  const roleMeta = useRoleMeta();
+  const roles = v2 ? resolveRoles(profile.roleIds ?? profile.ruoli ?? [], roleMeta) : [];
   const notif = useDropdown();
   const menu = useDropdown();
   const photo = useAgentPhoto(profile.discordId);
@@ -191,6 +202,8 @@ export default function TopbarActions({
 
   return (
     <div className="tb-bar">
+      {v2 ? null : (
+        <>
       <div className="tb-online" tabIndex={0} aria-label={`${onlineCount} agenti online`}>
         <span className="tb-online-dot" aria-hidden="true" />
         <span className="tb-online-count" key={onlineCount}>
@@ -221,15 +234,32 @@ export default function TopbarActions({
 
       <span className="tb-sep" aria-hidden="true" />
 
-      <button
-        className="tb-btn"
-        aria-label="Cerca (Ctrl+K)"
-        title="Cerca (Ctrl+K)"
-        onClick={() => window.dispatchEvent(new Event(OPEN_SEARCH))}
-      >
-        <Search size={15} strokeWidth={1.9} />
-      </button>
+        </>
+      )}
 
+      {v2 ? (
+        <button
+          type="button"
+          className="tb-search-pill"
+          aria-label="Cerca (Ctrl+K)"
+          onClick={() => window.dispatchEvent(new Event(OPEN_SEARCH))}
+        >
+          <Search size={17} strokeWidth={1.9} />
+          <span>Cerca agenti, rapporti, articoli</span>
+          <kbd>Ctrl K</kbd>
+        </button>
+      ) : (
+        <button
+          className="tb-btn"
+          aria-label="Cerca (Ctrl+K)"
+          title="Cerca (Ctrl+K)"
+          onClick={() => window.dispatchEvent(new Event(OPEN_SEARCH))}
+        >
+          <Search size={15} strokeWidth={1.9} />
+        </button>
+      )}
+
+      {v2 ? null : (
       <button
         className={`tb-btn${view === "posta" ? " is-open" : ""}`}
         aria-label={unreadMail.length ? `Posta Interna, ${unreadMail.length} da leggere` : "Posta Interna"}
@@ -243,6 +273,7 @@ export default function TopbarActions({
           </span>
         ) : null}
       </button>
+      )}
 
       <div className="tb-menu" ref={notif.ref}>
         <button
@@ -287,6 +318,18 @@ export default function TopbarActions({
         </AnimatePresence>
       </div>
 
+      {v2 ? (
+        <button
+          type="button"
+          className="tb-btn tb-theme"
+          aria-label={theme === "light" ? "Passa al tema scuro" : "Passa al tema chiaro"}
+          title={theme === "light" ? "Tema scuro" : "Tema chiaro"}
+          onClick={toggleTheme}
+        >
+          {theme === "light" ? <Moon size={16} strokeWidth={1.9} /> : <Sun size={16} strokeWidth={1.9} />}
+        </button>
+      ) : (
+        <>
       <button
         className={`tb-btn${syncing ? " is-syncing" : ""}`}
         aria-label="Sincronizza dati"
@@ -305,6 +348,8 @@ export default function TopbarActions({
       </span>
 
       <span className="tb-sep" aria-hidden="true" />
+        </>
+      )}
 
       <div className="tb-menu" ref={menu.ref}>
         <button
@@ -333,6 +378,19 @@ export default function TopbarActions({
                 <RankLine qualifica={profile.qualifica} className="tb-profile-rank" />
               </div>
             </div>
+            {roles.length ? (
+              <div className="tb-profile-roles sidebar-roles">
+                <div className="sidebar-roles-label">
+                  Ruoli Discord
+                  <span>{roles.filter((r) => !r.separator).length}</span>
+                </div>
+                <ul>
+                  {roles.map((role, i) => (
+                    <RoleChip key={role.id} role={role} index={i} />
+                  ))}
+                </ul>
+              </div>
+            ) : null}
             <a
               className="tb-item"
               role="menuitem"
@@ -391,6 +449,12 @@ export default function TopbarActions({
               <RefreshCw size={15} strokeWidth={1.9} />
               Sincronizza dati
             </button>
+            {v2 ? (
+              <button className="tb-item" role="menuitem" onClick={toggleTheme}>
+                {theme === "light" ? <Moon size={15} strokeWidth={1.9} /> : <Sun size={15} strokeWidth={1.9} />}
+                {theme === "light" ? "Tema scuro" : "Tema chiaro"}
+              </button>
+            ) : null}
             <button className="tb-item is-danger" role="menuitem" onClick={onLogout}>
               <LogOut size={15} strokeWidth={1.9} />
               Esci

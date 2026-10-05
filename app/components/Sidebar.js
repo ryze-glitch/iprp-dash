@@ -7,7 +7,7 @@ import { initials } from "@/lib/initials";
 import { useAgentPhoto, useRoleMeta } from "./useLiveDoc";
 import { RankLine } from "./Rank";
 
-function RoleChip({ role, index }) {
+export function RoleChip({ role, index }) {
   const style = { "--i": index, ...(role.color ? { "--role": role.color } : {}) };
   if (role.separator) {
     return (
