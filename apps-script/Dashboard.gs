@@ -69,6 +69,7 @@ function doPost(e) {
     if (req.action === "schemaRapporto") return out(schemaRapporto());
     if (req.action === "rapporto") return out(inviaRapporto(req, user));
     if (req.action === "risposteRapporti") return out(risposteRapporti(req, user));
+    if (req.action === "settimanaRapporti") return out(settimanaRapporti(req));
     return out({ ok: false, error: "unknown_action" });
   } catch (err) {
     return out({ ok: false, error: String((err && err.message) || err) });
@@ -467,6 +468,66 @@ function risposteRapporti(req, user) {
     rows.push(r);
   }
   return { ok: true, total: all.length, rows: rows };
+}
+
+// Rapporti di servizio di tutti gli operatori nei 7 giorni da "from"
+// (lunedì, AAAA-MM-GG): quanti per giorno e quante ore. Solo numeri, nessun
+// dato personale, quindi visibile a tutto il personale. In cache 5 minuti.
+function settimanaRapporti(req) {
+  const from = String(req.from || "");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(from)) return { ok: false, error: "data_non_valida" };
+  const cache = CacheService.getScriptCache();
+  const key = "sett_" + from;
+  const hit = cache.get(key);
+  if (hit) return JSON.parse(hit);
+
+  const p = from.split("-").map(Number);
+  const start = new Date(p[0], p[1] - 1, p[2]);
+  const days = [];
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
+    days.push(Utilities.formatDate(d, Session.getScriptTimeZone(), "yyyy-MM-dd"));
+  }
+  const idx = {};
+  days.forEach((d, i) => (idx[d] = i));
+  const out = days.map((d) => ({ date: d, reports: 0, minutes: 0 }));
+  const operators = {};
+  const toMin = (v) => {
+    const m = /^(\d{1,2}):(\d{2})/.exec(String(v || ""));
+    return m ? Number(m[1]) * 60 + Number(m[2]) : null;
+  };
+
+  // i rapporti si inviano anche giorni dopo il servizio: margine di 7 giorni
+  const since = new Date(start.getFullYear(), start.getMonth(), start.getDate() - 7);
+  const responses = FormApp.openById(FORM_RAPPORTO_ID).getResponses(since);
+  responses.forEach((resp) => {
+    const r = {};
+    resp.getItemResponses().forEach((ir) => {
+      const campo = campoDi(ir.getItem().getTitle());
+      if (campo) r[campo] = ir.getResponse();
+    });
+    const day = /^\d{4}-\d{2}-\d{2}/.test(String(r.data || ""))
+      ? String(r.data).slice(0, 10)
+      : Utilities.formatDate(resp.getTimestamp(), Session.getScriptTimeZone(), "yyyy-MM-dd");
+    if (!(day in idx)) return;
+    const a = toMin(r.inizio);
+    const b = toMin(r.fine);
+    const slot = out[idx[day]];
+    slot.reports++;
+    if (a !== null && b !== null) slot.minutes += b >= a ? b - a : b + 1440 - a;
+    const who = String(r.discordId || r.nome || "").trim();
+    if (who) operators[who] = true;
+  });
+
+  const result = {
+    ok: true,
+    days: out,
+    totalReports: out.reduce((n, d) => n + d.reports, 0),
+    totalMinutes: out.reduce((n, d) => n + d.minutes, 0),
+    operators: Object.keys(operators).length,
+  };
+  cache.put(key, JSON.stringify(result), 300);
+  return result;
 }
 
 // Da eseguire una volta dall'editor per autorizzare lo script.

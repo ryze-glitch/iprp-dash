@@ -36,6 +36,7 @@ import { useAgentPhoto, useRoleMeta } from "../useLiveDoc";
 import { openView } from "../useView";
 import { OPEN_SEARCH } from "../search/CommandPalette";
 import { useUnreadMail } from "../sections/mail/useMail";
+import { callSheet, usePromoConfig } from "../sections/promotions/useSheet";
 
 const GIORNI_BREVI = ["Lun", "Mar", "Mer", "Gio", "Ven", "Sab", "Dom"];
 
@@ -70,6 +71,11 @@ function timeAgo(at, now) {
 }
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+const fmtMin = (m) => {
+  const h = Math.floor((m || 0) / 60);
+  const r = (m || 0) % 60;
+  return h ? `${h}h${r ? ` ${r}m` : ""}` : `${r}m`;
+};
 const mask = (value) => {
   const digits = String(value || "").replace(/\D/g, "");
   return digits ? `•••• ${digits.slice(-4).padStart(4, "0")}` : "•••• ••••";
@@ -99,6 +105,25 @@ export default function HomeOverview({ profile, onSync, syncing, onManagePhotos 
   const hearings = useCollection("hearings", [where("convocati", "array-contains", me)], [me], { sort: null });
   const { inbox, unread } = useUnreadMail(me);
   const { items: news } = useNotifications(profile);
+  const promoConfig = usePromoConfig();
+  const sheetUrl = promoConfig?.webAppUrl || "";
+  const [dept, setDept] = useState(null);
+
+  // rapporti di servizio di tutti gli operatori, dal Modulo Rapporto di Servizio
+  useEffect(() => {
+    if (!sheetUrl || !profile.accessToken) return undefined;
+    let alive = true;
+    const load = () =>
+      callSheet(sheetUrl, profile.accessToken, { action: "settimanaRapporti", from: weekStart(isoDay()) }).then((r) => {
+        if (alive) setDept(r.ok ? r : null);
+      });
+    load();
+    const t = setInterval(load, 5 * 60000);
+    return () => {
+      alive = false;
+      clearInterval(t);
+    };
+  }, [sheetUrl, profile.accessToken]);
 
   const s = useMemo(() => {
     const live = (mine || []).filter((x) => !x.cancelled);
@@ -200,10 +225,13 @@ export default function HomeOverview({ profile, onSync, syncing, onManagePhotos 
       go: () => openView("turni"),
     };
 
-  const weekTotal = s.perDay.reduce((a, b) => a + b, 0);
-  const max = Math.max(...s.perDay, 0);
+  // con il modulo collegato: rapporti di tutti; altrimenti la propria attività
+  const perDay = dept ? dept.days.map((d) => d.reports) : s.perDay;
+  const perDayMin = dept ? dept.days.map((d) => d.minutes) : null;
+  const weekTotal = perDay.reduce((a, b) => a + b, 0);
+  const max = Math.max(...perDay, 0);
   const todayIdx = s.days.indexOf(today);
-  const peakIdx = max > 0 ? s.perDay.indexOf(max) : todayIdx;
+  const peakIdx = max > 0 ? perDay.indexOf(max) : todayIdx;
   const FocusIcon = focus.Icon;
 
   const agendaRows = [
@@ -318,19 +346,32 @@ export default function HomeOverview({ profile, onSync, syncing, onManagePhotos 
         <section className="hv4-panel hv4-chart">
           <header>
             <div>
-              <small>Attività della settimana</small>
-              <strong>{loading ? "…" : plural(weekTotal, "attività", "attività")}</strong>
+              <small>{dept ? "Rapporti di servizio della settimana" : "La tua attività della settimana"}</small>
+              <strong>{dept ? plural(weekTotal, "rapporto", "rapporti") : loading ? "…" : plural(weekTotal, "attività", "attività")}</strong>
+              {dept ? (
+                <span className="hv4-chart-sub">
+                  {fmtMin(dept.totalMinutes)} di servizio · {plural(dept.operators, "operatore", "operatori")}
+                </span>
+              ) : null}
             </div>
             <button type="button" className="hv4-round-dark" onClick={() => openView("fascicolo")} aria-label="Apri il Fascicolo Operatore">
               <ArrowUpRight size={18} strokeWidth={2} />
             </button>
           </header>
-          <div className="hv4-bars" role="img" aria-label={`Turni, rapporti e udienze per giorno: ${s.perDay.join(", ")}`}>
-            {s.perDay.map((n, i) => {
+          <div
+            className="hv4-bars"
+            role="img"
+            aria-label={`${dept ? "Rapporti di servizio" : "Turni, rapporti e udienze"} per giorno: ${perDay.join(", ")}`}
+          >
+            {perDay.map((n, i) => {
               const h = max > 0 ? 20 + (62 * n) / max : 20 + (i === todayIdx ? 24 : 0);
               const hot = i === peakIdx;
               return (
-                <div key={s.days[i]} className={`hv4-bar${hot ? " is-hot" : ""}`}>
+                <div
+                  key={s.days[i]}
+                  className={`hv4-bar${hot ? " is-hot" : ""}`}
+                  title={dept ? `${GIORNI_BREVI[i]}: ${plural(n, "rapporto", "rapporti")} · ${fmtMin(perDayMin[i])} di servizio` : `${GIORNI_BREVI[i]}: ${n}`}
+                >
                   <div className="hv4-bar-track">
                     {hot ? (
                       <motion.span
@@ -340,7 +381,9 @@ export default function HomeOverview({ profile, onSync, syncing, onManagePhotos 
                         animate={{ opacity: 1, y: 0 }}
                         transition={{ delay: 0.4 }}
                       >
-                        {i === todayIdx ? `Oggi · ${n}` : n}
+                        {i === todayIdx ? "Oggi · " : ""}
+                        {n}
+                        {perDayMin && perDayMin[i] ? ` · ${fmtMin(perDayMin[i])}` : ""}
                       </motion.span>
                     ) : (
                       <i className="hv4-bar-dot" style={{ bottom: `calc(${h}% + 10px)` }} />
