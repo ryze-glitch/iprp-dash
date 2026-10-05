@@ -125,7 +125,20 @@ function EmblemPicker({ profile, config }) {
 }
 
 const newId = () => `s-${Math.random().toString(36).slice(2, 8)}`;
-const byNumber = (a, b) => a.num - b.num;
+// Numero articolo: intero (12) o con sottonumeri (12.1, 12.1.2).
+// Tenere allineato con la regola di /regolamento in firestore.rules.
+const ART_RE = /^\d{1,3}(\.\d{1,3}){0,3}$/;
+const numParts = (n) => String(n).split(".").map(Number);
+const byNumber = (a, b) => {
+  const x = numParts(a.num);
+  const y = numParts(b.num);
+  for (let i = 0; i < Math.max(x.length, y.length); i++) {
+    const d = (x[i] ?? -1) - (y[i] ?? -1);
+    if (d) return d;
+  }
+  return 0;
+};
+const isSub = (n) => String(n).includes(".");
 const stamp = (profile) => ({ updatedBy: profile.discordId, updatedNome: profile.nome, updatedAt: serverTimestamp() });
 
 function BookForm({ profile, book, nextOrder, onClose }) {
@@ -234,7 +247,7 @@ function SectionForm({ profile, book, section, onClose }) {
   );
 }
 
-function ArticleForm({ profile, book, article, sectionId, nextNum, onClose }) {
+function ArticleForm({ profile, book, article, sectionId, nextNum, taken, onClose }) {
   const editing = Boolean(article);
   const [num, setNum] = useState(article?.num ?? nextNum);
   const [section, setSection] = useState(article?.section || sectionId || book.sections[0]?.id || "");
@@ -243,8 +256,14 @@ function ArticleForm({ profile, book, article, sectionId, nextNum, onClose }) {
   const [status, setStatus] = useState(null);
 
   async function save() {
-    const n = Number(num);
-    if (!Number.isInteger(n) || n < 1 || n > 999) return setStatus({ kind: "error", text: "Numero articolo da 1 a 999." });
+    const raw = String(num).trim().replace(",", ".");
+    if (!ART_RE.test(raw) || numParts(raw).some((p) => p < 1) || numParts(raw)[0] > 999)
+      return setStatus({ kind: "error", text: "Numero articolo: un intero da 1 a 999 oppure con sottonumeri, es. 12.1 o 12.1.2." });
+    // gli interi restano numeri (come gli articoli già pubblicati)
+    const norm = numParts(raw).join(".");
+    const n = norm.includes(".") ? norm : Number(norm);
+    if (taken.has(String(n)) && String(n) !== String(article?.num ?? ""))
+      return setStatus({ kind: "error", text: `L'art. ${n} esiste già in questo regolamento.` });
     if (!section) return setStatus({ kind: "error", text: "Crea prima una sezione." });
     if (!title.trim() || !body.trim()) return setStatus({ kind: "error", text: "Compila titolo e testo." });
     setStatus({ kind: "busy", text: "Salvataggio…" });
@@ -284,7 +303,7 @@ function ArticleForm({ profile, book, article, sectionId, nextNum, onClose }) {
       <div className="hr-card is-plain">
         <div className="grid-3 rules-form-grid">
           <Field label="Articolo n.">
-            <input type="number" min={1} max={999} value={num} onChange={(e) => setNum(e.target.value)} />
+            <input inputMode="decimal" maxLength={15} placeholder="es. 12 o 12.1" value={num} onChange={(e) => setNum(e.target.value)} />
           </Field>
           <Field label="Sezione">
             <select value={section} onChange={(e) => setSection(e.target.value)}>
@@ -408,7 +427,8 @@ export default function RulesView({ profile, param }) {
     if (orphans.length) groups.push({ id: "_orphans", title: "Senza sezione", list: orphans });
     return q.trim() ? groups.filter((g) => g.list.length) : groups;
   }, [book, filtered, q]);
-  const nextNum = articles.length ? Math.max(...articles.map((a) => a.num)) + 1 : 1;
+  const nextNum = articles.length ? Math.max(...articles.map((a) => numParts(a.num)[0] || 0)) + 1 : 1;
+  const takenNums = useMemo(() => new Set(articles.map((a) => String(a.num))), [articles]);
 
   // Sezioni chiuse: preferenza di chi legge, salvata nel browser.
   const [closedMap, setClosedMap] = useState(() => {
@@ -634,7 +654,7 @@ export default function RulesView({ profile, param }) {
                             {closed ? null : (
                               <motion.div className="rules-toc-list" {...collapse}>
                                 {g.list.map((a) => (
-                                  <button key={a.id} type="button" onClick={() => jump(a.num, g.id)}>
+                                  <button key={a.id} type="button" className={isSub(a.num) ? "is-sub" : undefined} onClick={() => jump(a.num, g.id)}>
                                     <span>Art. {a.num}</span> {a.title}
                                   </button>
                                 ))}
@@ -718,7 +738,7 @@ export default function RulesView({ profile, param }) {
                               <motion.div className="rules-section-body" {...collapse}>
                                 {g.list.length === 0 ? <p className="rules-empty">Nessun articolo in questa sezione.</p> : null}
                                 {g.list.map((a) => (
-                                  <article key={a.id} id={`art-${a.num}`} className="rules-article">
+                                  <article key={a.id} id={`art-${a.num}`} className={`rules-article${isSub(a.num) ? " is-sub" : ""}`}>
                                     <header>
                                       <h3>
                                         <span>Art. {a.num}</span> {a.title}
@@ -797,6 +817,7 @@ export default function RulesView({ profile, param }) {
             article={form.article}
             sectionId={form.sectionId}
             nextNum={nextNum}
+            taken={takenNums}
             onClose={(n) => {
               setForm(null);
               if (n) setTimeout(() => jump(n), 300);
