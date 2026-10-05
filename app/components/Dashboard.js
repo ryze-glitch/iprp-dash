@@ -15,6 +15,13 @@ import WelcomeTour from "./sections/guide/WelcomeTour";
 import { isManager } from "@/lib/perm";
 import { useAccess, useRoleAccessSync, useRoster } from "./hr/useHr";
 import { openView, useRoute } from "./useView";
+import { NEW_HOME } from "@/lib/features";
+import HomeOverview from "./home/HomeOverview";
+
+const greeting = () => {
+  const h = new Date().getHours();
+  return h < 13 ? "Buongiorno" : h < 18 ? "Buon pomeriggio" : "Buonasera";
+};
 
 export default function Dashboard({ profile, onLogout, onSync, syncing, onManagePhotos }) {
   const [active, setActive] = useState("tutto");
@@ -42,7 +49,7 @@ export default function Dashboard({ profile, onLogout, onSync, syncing, onManage
     active === "tutto" ? categories : categories.filter((c) => c.key === active);
 
   return (
-    <main className="main">
+    <main className={`main${NEW_HOME ? " ui-v2" : ""}`}>
       <CommandPalette profile={profile} roster={roster} access={{ hr: hrAllowed, investigativa: invAllowed }} />
       <WelcomeTour profile={profile} />
       <div className="topbar">
@@ -64,7 +71,7 @@ export default function Dashboard({ profile, onLogout, onSync, syncing, onManage
               <motion.div key="home-head" {...pageSwap}>
                 <p className="topbar-kicker">Polizia di Stato · IPRP XI</p>
                 <h1 className="topbar-title">
-                  Benvenuto, <span>{profile.nome}</span>
+                  {NEW_HOME ? greeting() : "Benvenuto"}, <span>{profile.nome}</span>
                 </h1>
                 <p className="topbar-sub">
                   Sei autenticato come <strong>{rankLabel(profile.qualifica)}</strong>. Le
@@ -91,6 +98,7 @@ export default function Dashboard({ profile, onLogout, onSync, syncing, onManage
         <section.Component profile={profile} onlineIds={onlineIds} roster={roster} param={route.param} />
       ) : (
         <>
+        {NEW_HOME ? <HomeOverview profile={profile} onSync={onSync} syncing={syncing} /> : (
         <div className="stat-grid">
           <div className="stat-tile">
             <div className="stat-tile-value">{roster ? roster.length : "…"}</div>
@@ -110,6 +118,7 @@ export default function Dashboard({ profile, onLogout, onSync, syncing, onManage
             <div className="stat-tile-label">Matricola</div>
           </div>
         </div>
+        )}
 
         <div className="section-head">
           <h2>Servizi disponibili</h2>
