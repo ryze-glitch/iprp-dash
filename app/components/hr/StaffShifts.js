@@ -50,7 +50,7 @@ export default function StaffShifts({ profile }) {
     if (!start || !end) return setStatus({ kind: "error", text: "Indica l'orario di inizio e di fine." });
     if (!minutes) return setStatus({ kind: "error", text: "Inizio e fine coincidono." });
     if (date > isoDay()) return setStatus({ kind: "error", text: "La data non può essere nel futuro." });
-    if (tipo === "addetti" && !rapporto.trim()) return setStatus({ kind: "error", text: "Scrivi il Rapporto Addetti." });
+    if (tipo === "addetti" && !rapporto.trim()) return setStatus({ kind: "error", text: "Scrivi il Rapporto di Servizio." });
     if (config === null) return setStatus({ kind: "error", text: "Configurazione in caricamento: riprova tra un attimo." });
     const webhook = config?.equipWebhook;
     if (!webhook) return setStatus({ kind: "error", text: "Webhook non configurato: chiedi al responsabile di impostarlo in Gestione accessi." });
@@ -119,7 +119,7 @@ export default function StaffShifts({ profile }) {
         </h3>
         <p className="st-kind">
           Compili il <b>{SHIFT_TITLES[tipo]}</b>
-          {tipo === "addetti" ? " con il Rapporto Addetti." : " (senza rapporto)."}
+          {tipo === "addetti" ? " con il Rapporto di Servizio." : " (senza rapporto)."}
         </p>
         <div className="grid-3">
           <Field label="Data">
@@ -138,7 +138,7 @@ export default function StaffShifts({ profile }) {
           <span>· questa settimana: {fmtDuration(mineWeek)}</span>
         </p>
         {tipo === "addetti" ? (
-          <Field label="📝 Rapporto Addetti">
+          <Field label="📝 Rapporto di Servizio">
             <textarea
               rows={6}
               maxLength={SHIFT_REPORT_MAX}
