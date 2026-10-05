@@ -10655,24 +10655,6 @@ button.gx-chip {
   }
 }
 
-/* articoli con sottonumero (12.1): leggermente rientrati */
-.rules-article.is-sub {
-  margin-left: 18px;
-  padding-left: 14px;
-  border-left: 2px solid rgb(var(--ink-rgb) / 0.1);
-}
-
-.rules-toc-list button.is-sub {
-  padding-left: 22px;
-}
-
-@media (max-width: 640px) {
-  .rules-article.is-sub {
-    margin-left: 8px;
-    padding-left: 10px;
-  }
-}
-
 /* turni di servizio degli Addetti */
 .st-total {
   display: flex;

@@ -138,7 +138,6 @@ const byNumber = (a, b) => {
   }
   return 0;
 };
-const isSub = (n) => String(n).includes(".");
 const stamp = (profile) => ({ updatedBy: profile.discordId, updatedNome: profile.nome, updatedAt: serverTimestamp() });
 
 function BookForm({ profile, book, nextOrder, onClose }) {
@@ -654,7 +653,7 @@ export default function RulesView({ profile, param }) {
                             {closed ? null : (
                               <motion.div className="rules-toc-list" {...collapse}>
                                 {g.list.map((a) => (
-                                  <button key={a.id} type="button" className={isSub(a.num) ? "is-sub" : undefined} onClick={() => jump(a.num, g.id)}>
+                                  <button key={a.id} type="button" onClick={() => jump(a.num, g.id)}>
                                     <span>Art. {a.num}</span> {a.title}
                                   </button>
                                 ))}
@@ -738,7 +737,7 @@ export default function RulesView({ profile, param }) {
                               <motion.div className="rules-section-body" {...collapse}>
                                 {g.list.length === 0 ? <p className="rules-empty">Nessun articolo in questa sezione.</p> : null}
                                 {g.list.map((a) => (
-                                  <article key={a.id} id={`art-${a.num}`} className={`rules-article${isSub(a.num) ? " is-sub" : ""}`}>
+                                  <article key={a.id} id={`art-${a.num}`} className="rules-article">
                                     <header>
                                       <h3>
                                         <span>Art. {a.num}</span> {a.title}
