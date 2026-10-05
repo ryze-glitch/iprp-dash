@@ -3,20 +3,24 @@
 import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowRight,
+  BadgeCheck,
   BookOpenCheck,
   CalendarClock,
   CalendarDays,
   ClipboardCheck,
   ClipboardList,
   GraduationCap,
+  LayoutDashboard,
   Lock,
   Mail,
   Network,
   ShieldCheck,
 } from "lucide-react";
+import { NEW_HOME } from "@/lib/features";
 import { pageSwap } from "@/lib/motion";
-import { DiscordIcon } from "./icons";
 import { authorizeUrl } from "@/lib/discordAuth";
+import { DiscordIcon } from "./icons";
+import LoginLegacy from "./LoginLegacy";
 
 const REASONS = {
   denied: "Accesso disabilitato: risulti licenziato dal dipartimento.",
@@ -26,105 +30,128 @@ const REASONS = {
 
 const MODULES = [
   { Icon: Mail, label: "Posta Interna" },
-  { Icon: CalendarDays, label: "Turni di Servizio" },
-  { Icon: ClipboardList, label: "Richieste Permesso" },
-  { Icon: ClipboardCheck, label: "Revisione Rapporti" },
+  { Icon: CalendarDays, label: "Turni" },
+  { Icon: ClipboardCheck, label: "Rapporti" },
+  { Icon: ClipboardList, label: "Permessi" },
   { Icon: CalendarClock, label: "Udienze" },
   { Icon: GraduationCap, label: "Formazione" },
   { Icon: BookOpenCheck, label: "Regolamento" },
   { Icon: Network, label: "Gerarchia" },
 ];
 
-const STEPS = ["Autorizza l'accesso su Discord", "Verifica della matricola", "Apertura della dashboard"];
+const STEPS = [
+  { Icon: DiscordIcon, title: "Autorizza su Discord", text: "Con l'account del server IPRP XI" },
+  { Icon: BadgeCheck, title: "Verifica della matricola", text: "Controllo nel roster del personale" },
+  { Icon: LayoutDashboard, title: "Apertura della dashboard", text: "Sezioni in base a grado e ruoli" },
+];
 
-export default function LoginScreen({ reason, signingIn }) {
+function Steps({ active = -1 }) {
+  return (
+    <ol className="lg2-steps">
+      {STEPS.map(({ Icon, title, text }, i) => (
+        <li key={title} className={i < active ? "is-done" : i === active ? "is-active" : undefined}>
+          <span className="lg2-step-icon">
+            <Icon size={18} strokeWidth={1.9} />
+          </span>
+          <span className="lg2-step-text">
+            <strong>{title}</strong>
+            <small>{text}</small>
+          </span>
+          <b className="lg2-step-n">{i + 1}</b>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+// Accesso della nuova interfaccia: tessera blu come in home e pannello
+// scuro con il pulsante Discord. Da telefono tutto in colonna.
+function LoginV2({ reason, signingIn }) {
   const message = reason && REASONS[reason];
 
   return (
-    <div className="login">
-      <div className="login-glow" aria-hidden="true" />
-      <div className="login-scan" aria-hidden="true" />
+    <div className="lg2">
+      <div className="lg2-bg" aria-hidden="true" />
 
-      <section className="login-hero">
-        <div className="login-crest">
-          <span className="login-crest-ring" aria-hidden="true" />
-          <span className="login-crest-ring is-delayed" aria-hidden="true" />
-          <img src="/assets/stemma-polizia.png" alt="Stemma della Polizia di Stato" width={48} height={76} />
+      <section className="lg2-card" aria-label="Polizia di Stato · IPRP XI">
+        <div className="lg2-card-top">
+          <span className="lg2-brand">
+            <img src="/assets/stemma-polizia.png" alt="Stemma della Polizia di Stato" width={40} height={64} />
+            <span>
+              <strong>Polizia di Stato</strong>
+              <small>IPRP XI · Questura</small>
+            </span>
+          </span>
+          <span className="lg2-chip">
+            <ShieldCheck size={13} strokeWidth={2.2} />
+            Area riservata
+          </span>
         </div>
-        <div className="login-ministry">
-          <strong>Ministero dell&apos;Interno</strong>
-          <span>Dipartimento della Pubblica Sicurezza</span>
+
+        <div className="lg2-card-mid">
+          <h1>
+            Dashboard
+            <br />
+            Operativa
+          </h1>
+          <p>Turni, rapporti, posta interna, udienze, formazione e regolamenti in un unico posto.</p>
         </div>
-        <p className="auth-kicker">Polizia di Stato · IPRP XI</p>
-        <h1 className="login-title">
-          Dashboard <span>Operativa</span>
-        </h1>
-        <p className="login-lead">
-          Il centro di lavoro della Polizia di Stato di IPRP XI: turni, rapporti, posta interna, udienze,
-          formazione e regolamenti in un unico posto. Le funzioni si sbloccano in base al grado.
-        </p>
-        <ul className="login-modules">
+
+        <ul className="lg2-modules">
           {MODULES.map(({ Icon, label }, i) => (
             <li key={label} style={{ "--i": i }}>
-              <Icon size={15} strokeWidth={1.9} />
+              <Icon size={14} strokeWidth={2} />
               {label}
             </li>
           ))}
         </ul>
-        <p className="login-trust">
-          <ShieldCheck size={14} strokeWidth={2} />
-          Accesso con Discord e verifica della matricola nel roster del personale.
-        </p>
+
+        <div className="lg2-card-bottom">
+          <span>
+            <small>Ministero dell&apos;Interno</small>
+            <strong>Dipartimento della Pubblica Sicurezza</strong>
+          </span>
+          <span className="lg2-mask" aria-hidden="true">
+            PDS-••••
+          </span>
+        </div>
       </section>
 
-      <section className="login-panel">
-        <div className="login-card">
-          <AnimatePresence mode="wait" initial={false}>
+      <section className="lg2-panel">
+        <AnimatePresence mode="wait" initial={false}>
           {signingIn ? (
-            <motion.div key="verify" className="login-verify" role="status" aria-live="polite" {...pageSwap}>
-              <span className="login-spinner" aria-hidden="true" />
+            <motion.div key="verify" className="lg2-form" role="status" aria-live="polite" {...pageSwap}>
+              <span className="lg2-spinner" aria-hidden="true" />
               <h2>Verifica in corso…</h2>
-              <ol className="login-steps">
-                {STEPS.map((s, i) => (
-                  <li key={s} className={i === 0 ? "is-done" : i === 1 ? "is-active" : ""}>
-                    <span>{i + 1}</span>
-                    {s}
-                  </li>
-                ))}
-              </ol>
+              <p className="lg2-text">Controllo della tua matricola nel roster del personale.</p>
+              <Steps active={1} />
             </motion.div>
           ) : (
-            <motion.div key="form" className="login-form" {...pageSwap}>
-              <p className="login-card-kicker">
-                <Lock size={12} strokeWidth={2.2} />
+            <motion.div key="form" className="lg2-form" {...pageSwap}>
+              <span className="lg2-kicker">
+                <Lock size={12} strokeWidth={2.4} />
                 Accesso riservato
-              </p>
+              </span>
               <h2>Accedi alla dashboard</h2>
-              <p className="login-card-text">
-                Riservato al personale in servizio della Polizia di Stato di IPRP XI con matricola attiva.
-              </p>
+              <p className="lg2-text">Per il personale in servizio della Polizia di Stato di IPRP XI con matricola attiva.</p>
               {message ? <p className="auth-error">{message}</p> : null}
-              <a className="login-discord" href={authorizeUrl()}>
-                <DiscordIcon size={20} />
+              <a className="lg2-discord" href={authorizeUrl()}>
+                <span className="lg2-discord-icon">
+                  <DiscordIcon size={20} />
+                </span>
                 Accedi con Discord
-                <ArrowRight size={16} strokeWidth={2} className="login-discord-arrow" />
+                <ArrowRight size={18} strokeWidth={2.2} className="lg2-discord-arrow" />
               </a>
-              <ol className="login-steps">
-                {STEPS.map((s, i) => (
-                  <li key={s}>
-                    <span>{i + 1}</span>
-                    {s}
-                  </li>
-                ))}
-              </ol>
+              <Steps />
             </motion.div>
           )}
-          </AnimatePresence>
-        </div>
-        <p className="login-foot">
-          Problemi di accesso? Contatta un superiore sul server Discord di IPRP XI.
-        </p>
+        </AnimatePresence>
+        <p className="lg2-foot">Problemi di accesso? Contatta un superiore sul server Discord di IPRP XI.</p>
       </section>
     </div>
   );
+}
+
+export default function LoginScreen(props) {
+  return NEW_HOME ? <LoginV2 {...props} /> : <LoginLegacy {...props} />;
 }
