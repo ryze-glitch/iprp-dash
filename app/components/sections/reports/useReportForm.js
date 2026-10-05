@@ -25,6 +25,8 @@ export function useReportForm() {
 // proprie. L'ultima copia resta nel browser e si mostra subito, mentre in
 // background arriva quella aggiornata (lo script le tiene già pronte).
 const cache = { key: "", at: 0, data: null, pending: null };
+// Versione attesa di apps-script/ModuloRapporti.gs (DR_VERSIONE).
+export const FORM_SCRIPT_VERSION = "2026-10-05.4";
 const LS = "iprp_form_reports";
 
 function readSaved(key) {
@@ -68,10 +70,10 @@ export function useFormReports(profile) {
       const res = await cache.pending;
       cache.pending = null;
       if (res.ok) {
-        cache.data = { rows: res.rows, total: res.total };
+        cache.data = { rows: res.rows, total: res.total, version: res.versione || "" };
         cache.at = Date.now();
         save(key, cache.data);
-        setState({ rows: res.rows, total: res.total, error: null, loading: false, stale: false });
+        setState({ rows: res.rows, total: res.total, version: res.versione || "", error: null, loading: false, stale: false });
       } else {
         setState((s) => ({ ...s, error: res.error || "network", loading: false }));
       }

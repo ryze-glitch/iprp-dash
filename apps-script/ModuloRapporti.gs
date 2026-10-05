@@ -41,6 +41,9 @@
  * (matita) > Versione: Nuova versione > Esegui il deployment (l'URL resta).
  */
 
+// Versione di questo file: la dashboard avvisa se lo script del modulo è
+// più vecchio (tenere uguale a FORM_SCRIPT_VERSION in useReportForm.js).
+var DR_VERSIONE = "2026-10-05.4";
 var DR_FORM_ID = "1CGcFvVOVO2gfpik25VdGyqe6jqvm-c3HVMlVfBWDeSI";
 var DR_FIREBASE_PROJECT = "dash-pds";
 var DR_OWNER_ID = "1387684968536477756";
@@ -63,7 +66,7 @@ var DR_VALUTAZIONI = {
 };
 
 function doGet() {
-  return drOut({ ok: true, service: "IPRP Dashboard - Modulo Rapporti" });
+  return drOut({ ok: true, service: "IPRP Dashboard - Modulo Rapporti", versione: DR_VERSIONE });
 }
 
 function doPost(e) {
@@ -416,7 +419,7 @@ function drRisposte(req, user) {
     if (!user.manager && all[i].discordId !== user.id) continue;
     rows.push(all[i]);
   }
-  return { ok: true, total: all.length, days: days, rows: rows };
+  return { ok: true, total: all.length, days: days, rows: rows, versione: DR_VERSIONE };
 }
 
 function drMin(v) {
@@ -742,7 +745,9 @@ function drPubblica(azione, messageId, body, rispondiA) {
 // Da eseguire una volta dall'editor per autorizzare lo script.
 function provaDashboard() {
   var form = drForm();
+  console.log("Versione dello script: " + DR_VERSIONE);
   console.log("Modulo: " + form.getTitle() + " · risposte: " + form.getResponses().length);
+  console.log("Salvataggio ID dei messaggi in sendToDiscord: " + (String(sendToDiscord).indexOf("drSalvaMessaggio") >= 0 ? "attivo" : "MANCA la riga drSalvaMessaggio"));
   console.log(
     "Domande riconosciute: " +
       drSchema()

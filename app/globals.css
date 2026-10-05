@@ -2572,6 +2572,11 @@ button {
   background: rgba(217, 96, 91, 0.12);
 }
 
+.hr-status.is-warn {
+  color: var(--c-warn);
+  background: rgba(230, 160, 40, 0.12);
+}
+
 .hr-status.is-busy {
   color: var(--ink-dim);
   background: rgb(var(--ink-rgb) / 0.05);

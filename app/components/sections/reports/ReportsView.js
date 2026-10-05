@@ -22,7 +22,7 @@ import { HR_OWNER_ID } from "@/lib/hr";
 import { RATINGS, ratingOf } from "@/lib/reviewRatings";
 import { useAccess } from "../../hr/useHr";
 import { SHEET_ERRORS, WEBAPP_RE, callSheet } from "../promotions/useSheet";
-import { useFormReports, useReportForm } from "./useReportForm";
+import { FORM_SCRIPT_VERSION, useFormReports, useReportForm } from "./useReportForm";
 import ServiceEmbed from "./ServiceEmbed";
 import { dataServizio, deskLabel, oreTotali } from "@/lib/reportEmbed";
 
@@ -896,7 +896,8 @@ export default function ReportsView({ profile, roster, param }) {
   const sources = {
     queue: all && [...all.filter((r) => r.status === "submitted" && r.by !== me).map(dbItem), ...formItems.filter((i) => i.status === "submitted" && i.by !== me)],
     mine: mine && [...mine.map(dbItem), ...formItems.filter((i) => i.by === me)],
-    archive: all && [...all.map(dbItem), ...formItems],
+    // archivio: solo i rapporti già revisionati
+    archive: all && [...all.filter((r) => r.status !== "submitted").map(dbItem), ...formItems.filter((i) => i.status !== "submitted")],
   };
   const source = sources[tab];
   const list = useMemo(() => {
@@ -951,6 +952,12 @@ export default function ReportsView({ profile, roster, param }) {
         <Search size={14} strokeWidth={1.9} />
         <input type="search" placeholder="Cerca per agente, matricola, testo, luogo o codice" value={q} onChange={(e) => setQ(e.target.value)} />
       </label>
+      {owner && form.rows && !form.stale && form.version !== FORM_SCRIPT_VERSION ? (
+        <p className="hr-status is-warn">
+          Lo script del Modulo Rapporto di Servizio non è aggiornato ({form.version ? `versione ${form.version}` : "versione vecchia"}, serve la {FORM_SCRIPT_VERSION}): incolla l&apos;ultimo
+          Codice-completo.gs in Codice.gs e fai Gestisci deployment › Nuova versione.
+        </p>
+      ) : null}
       {withForm && form.configured ? (
         <div className="form-sync">
           <ClipboardList size={13} strokeWidth={2} />
