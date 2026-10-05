@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { AnimatePresence } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import { where } from "firebase/firestore";
 import {
+  ArrowUpRight,
   Award,
   Bell,
   BookOpenCheck,
@@ -11,36 +12,32 @@ import {
   CalendarPlus,
   Camera,
   ChevronRight,
-  ClipboardCheck,
   ClipboardList,
   FilePen,
   FileText,
   Gavel,
   GraduationCap,
+  LayoutGrid,
   Mail,
   Megaphone,
   PenSquare,
   RefreshCw,
   TrendingUp,
-  UserRound,
 } from "lucide-react";
-import { addDays, dayLabel, daysBetween, isoDay, tsMillis, weekStart } from "@/lib/dates";
+import { addDays, dayLabel, isoDay, tsMillis, weekStart } from "@/lib/dates";
 import { resolveRoles } from "@/lib/discordRoles";
 import { titleCase } from "@/lib/hr";
-import { TIERS, canManagePhotos, rankInfo } from "@/lib/ranks";
+import { canManagePhotos, rankInfo } from "@/lib/ranks";
 import { useNotifications } from "../notify/useNotifications";
-import { RankLine } from "../Rank";
 import { RoleChip } from "../Sidebar";
 import { Dialog } from "../ui/Kit";
 import { useCollection } from "../ui/useCollection";
 import { useAgentPhoto, useRoleMeta } from "../useLiveDoc";
 import { openView } from "../useView";
+import { OPEN_SEARCH } from "../search/CommandPalette";
 import { useUnreadMail } from "../sections/mail/useMail";
-import { useSheetBoard } from "../sections/promotions/useSheet";
 
-const MESI = ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"];
-const GIORNI = ["Domenica", "Lunedì", "Martedì", "Mercoledì", "Giovedì", "Venerdì", "Sabato"];
-const ALL_RANKS = TIERS.flatMap((t) => t.ranks);
+const GIORNI_BREVI = ["Lun", "Mar", "Mer", "Gio", "Ven", "Sab", "Dom"];
 
 const KIND_ICON = {
   mail: Mail,
@@ -56,21 +53,11 @@ const KIND_ICON = {
 };
 
 const ACTIONS = [
-  { label: "Prenota un turno", Icon: CalendarPlus, view: "turni" },
-  { label: "Scrivi un rapporto", Icon: FilePen, view: "rapporti" },
-  { label: "Nuovo messaggio", Icon: PenSquare, view: "posta" },
-  { label: "Chiedi un permesso", Icon: ClipboardList, view: "permessi" },
+  { label: "Turno", Icon: CalendarPlus, go: () => openView("turni") },
+  { label: "Rapporto", Icon: FilePen, go: () => openView("rapporti") },
+  { label: "Messaggio", Icon: PenSquare, go: () => openView("posta") },
+  { label: "Altro", Icon: LayoutGrid, go: () => window.dispatchEvent(new Event(OPEN_SEARCH)) },
 ];
-
-// Giorni di [from, to] che cadono nel mese "YYYY-MM".
-function daysInMonth(from, to, ym) {
-  const [y, m] = ym.split("-").map(Number);
-  const first = `${ym}-01`;
-  const last = isoDay(new Date(y, m, 0));
-  const a = from > first ? from : first;
-  const b = to < last ? to : last;
-  return a > b ? 0 : daysBetween(a, b);
-}
 
 function timeAgo(at, now) {
   const m = Math.max(0, Math.round((now - at) / 60000));
@@ -83,18 +70,22 @@ function timeAgo(at, now) {
 }
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+const mask = (value) => {
+  const digits = String(value || "").replace(/\D/g, "");
+  return digits ? `•••• ${digits.slice(-4).padStart(4, "0")}` : "•••• ••••";
+};
 
-// Home: profilo e riepilogo in testata, indicatori del mese, agenda con
-// i turni liberi, novità del reparto e carriera. Dati veri dell'agente.
+// Home: tessera di servizio, azioni rapide, la cosa più importante del
+// momento, attività della settimana e agenda/novità. Dati veri.
 export default function HomeOverview({ profile, onSync, syncing, onManagePhotos }) {
   const me = profile.discordId;
   const today = isoDay();
-  const ym = today.slice(0, 7);
   const photo = useAgentPhoto(me);
   const roleMeta = useRoleMeta();
   const roles = resolveRoles(profile.roleIds ?? profile.ruoli ?? [], roleMeta);
-  const roleCount = roles.filter((r) => !r.separator).length;
+  const realRoles = roles.filter((r) => !r.separator);
   const [showRoles, setShowRoles] = useState(false);
+  const [tab, setTab] = useState("agenda");
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
@@ -105,319 +96,361 @@ export default function HomeOverview({ profile, onSync, syncing, onManagePhotos 
   const mine = useCollection("shifts", [where("members", "array-contains", me)], [me], { sort: null });
   const upcomingAll = useCollection("shifts", [where("date", ">=", today)], [today], { sort: null });
   const reports = useCollection("reports", [where("by", "==", me)], [me], { sort: "updatedAt" });
-  const leave = useCollection("leaveRequests", [where("by", "==", me)], [me]);
   const hearings = useCollection("hearings", [where("convocati", "array-contains", me)], [me], { sort: null });
   const { inbox, unread } = useUnreadMail(me);
   const { items: news } = useNotifications(profile);
-  const sheet = useSheetBoard(profile, { action: "mine" });
-  const promo = (sheet.data?.rows || []).find((r) => r.discordId === me) || null;
 
   const s = useMemo(() => {
     const live = (mine || []).filter((x) => !x.cancelled);
-    const done = live.filter((x) => x.date < today && x.date.startsWith(ym)).length;
-    const ws = weekStart(today);
-    const week = live.filter((x) => x.date >= ws && x.date <= addDays(ws, 6)).length;
     const list = reports || [];
-    const approved = list.filter((r) => r.status === "approved" && (r.date || "").startsWith(ym)).length;
-    const inReview = list.filter((r) => r.status === "submitted").length;
-    const revise = list.filter((r) => r.status === "revise").length;
-    const leaveDays = (leave || []).filter((r) => r.status === "approved").reduce((n, r) => n + daysInMonth(r.from, r.to, ym), 0);
+    const revise = list.filter((r) => r.status === "revise");
     const myHearings = (hearings || []).filter((h) => h.status === "scheduled" && h.date >= today);
-    const toConfirm = myHearings.filter((h) => !(h.confirmed || []).includes(me)).length;
-    const horizon = addDays(today, 7);
+    const toConfirm = myHearings.filter((h) => !(h.confirmed || []).includes(me));
+    const ws = weekStart(today);
+    const days = Array.from({ length: 7 }, (_, i) => addDays(ws, i));
+    const perDay = days.map(
+      (d) =>
+        live.filter((x) => x.date === d).length +
+        list.filter((r) => r.date === d).length +
+        (hearings || []).filter((h) => h.date === d && h.status !== "cancelled").length
+    );
     const open = (upcomingAll || [])
-      .filter((x) => !x.cancelled && x.date <= horizon && !(x.members || []).includes(me) && (x.members || []).length < (x.slots || 0))
-      .sort((a, b) => a.date.localeCompare(b.date) || (a.start || "").localeCompare(b.start || ""))
-      .slice(0, 4);
+      .filter((x) => !x.cancelled && x.date <= addDays(today, 7) && !(x.members || []).includes(me) && (x.members || []).length < (x.slots || 0))
+      .sort((a, b) => a.date.localeCompare(b.date) || (a.start || "").localeCompare(b.start || ""));
     const agenda = [
       ...live
         .filter((x) => x.date >= today)
         .map((x) => ({
           id: `s-${x.id}`,
-          kind: "turno",
+          Icon: CalendarDays,
           date: x.date,
           time: x.start,
           title: x.title || x.type,
-          sub: `${x.start}–${x.end} · ${x.type}`,
+          sub: x.title ? `${x.type} · fino alle ${x.end}` : `fino alle ${x.end}`,
+          right: x.start,
           view: "turni",
         })),
       ...myHearings.map((h) => ({
         id: `h-${h.id}`,
-        kind: "udienza",
+        Icon: Gavel,
         date: h.date,
         time: h.time,
         title: h.type,
         sub: `ore ${h.time} · ${h.place}`,
-        flag: (h.confirmed || []).includes(me) ? null : "Da confermare",
+        right: (h.confirmed || []).includes(me) ? "Confermata" : "Da confermare",
+        warn: !(h.confirmed || []).includes(me),
         view: "udienze",
       })),
-    ]
-      .sort((a, b) => a.date.localeCompare(b.date) || (a.time || "").localeCompare(b.time || ""))
-      .slice(0, 5);
-    return { done, week, approved, inReview, revise, leaveDays, toConfirm, open, agenda, next: agenda.find((a) => a.kind === "turno") || null };
-  }, [mine, upcomingAll, reports, leave, hearings, today, ym, me]);
+    ].sort((a, b) => a.date.localeCompare(b.date) || (a.time || "").localeCompare(b.time || ""));
+    return { revise, toConfirm, days, perDay, open, agenda, next: agenda.find((a) => a.view === "turni") || null };
+  }, [mine, upcomingAll, reports, hearings, today, me]);
 
   const info = rankInfo(profile.qualifica);
-  const nextRank = info && info.pos > 1 ? ALL_RANKS[info.pos - 2] : null;
-  const ticks = promo ? Object.entries(promo.ticks || {}) : [];
-  const ticksDone = ticks.filter(([, v]) => v).length;
   const initials = (profile.nome || "")
     .split(/\s+/)
     .slice(0, 2)
     .map((w) => w[0])
     .join("");
-  const d = new Date(now);
-  const dateLine = `${GIORNI[d.getDay()]} ${d.getDate()} ${MESI[d.getMonth()]}`;
   const when = (iso) => {
     if (iso === today) return "Oggi";
     if (iso === addDays(today, 1)) return "Domani";
     const l = dayLabel(iso);
     return `${l.weekday} ${l.day} ${l.month}`;
   };
-
   const loading = mine === null || reports === null || inbox === null;
-  const summary = [];
-  if (s.next) summary.push(`prossimo turno ${when(s.next.date).toLowerCase()} alle ${s.next.time}`);
-  if (unread.length) summary.push(plural(unread.length, "messaggio da leggere", "messaggi da leggere"));
-  if (s.revise) summary.push(plural(s.revise, "rapporto da correggere", "rapporti da correggere"));
-  if (s.toConfirm) summary.push(plural(s.toConfirm, "udienza da confermare", "udienze da confermare"));
-  const summaryText = loading
-    ? "Carico il tuo riepilogo…"
-    : summary.length
-      ? summary.join(" · ").replace(/^./, (c) => c.toUpperCase())
-      : "Niente in sospeso: posta letta e nessun rapporto da correggere.";
 
-  const kpis = [
-    { label: "Turni svolti", caption: `a ${MESI[d.getMonth()]}`, value: s.done, Icon: CalendarDays, tone: "blue", view: "turni" },
-    { label: "Rapporti approvati", caption: "questo mese", value: s.approved, Icon: ClipboardCheck, tone: "sky", view: "rapporti" },
-    {
-      label: "Rapporti in revisione",
-      caption: s.revise ? plural(s.revise, "da correggere", "da correggere") : "in attesa di esito",
-      value: s.inReview,
-      Icon: FileText,
-      tone: "violet",
-      view: "rapporti",
-    },
-    { label: "Giorni di permesso", caption: `a ${MESI[d.getMonth()]}`, value: s.leaveDays, Icon: ClipboardList, tone: "gold", view: "permessi" },
+  // la cosa più importante del momento, in una riga
+  let focus = { Icon: Bell, title: "Tutto in ordine", text: "Nessuna scadenza: posta letta e nessun rapporto da correggere.", cta: null };
+  if (loading) focus = { Icon: Bell, title: "Carico il tuo riepilogo…", text: "", cta: null };
+  else if (s.toConfirm.length)
+    focus = {
+      Icon: Gavel,
+      title: plural(s.toConfirm.length, "udienza da confermare", "udienze da confermare"),
+      text: `${s.toConfirm[0].type} · ${when(s.toConfirm[0].date)} ore ${s.toConfirm[0].time}`,
+      cta: "Conferma",
+      go: () => openView("udienze"),
+      dot: true,
+    };
+  else if (s.revise.length)
+    focus = {
+      Icon: FilePen,
+      title: plural(s.revise.length, "rapporto da correggere", "rapporti da correggere"),
+      text: s.revise[0].title,
+      cta: "Correggi",
+      go: () => openView("rapporti", s.revise[0].id),
+      dot: true,
+    };
+  else if (unread.length)
+    focus = {
+      Icon: Mail,
+      title: plural(unread.length, "messaggio da leggere", "messaggi da leggere"),
+      text: `Da ${titleCase(unread[0].fromNome || "")} · ${unread[0].subject}`,
+      cta: "Apri",
+      go: () => openView("posta", unread[0].id),
+      dot: true,
+    };
+  else if (s.next)
+    focus = { Icon: CalendarDays, title: `Prossimo turno ${when(s.next.date).toLowerCase()}`, text: `${s.next.title} · ore ${s.next.time}`, cta: "Vedi", go: () => openView("turni") };
+  else if (s.open.length)
+    focus = {
+      Icon: CalendarPlus,
+      title: plural(s.open.length, "turno con posti liberi", "turni con posti liberi"),
+      text: `${s.open[0].title || s.open[0].type} · ${when(s.open[0].date)} ${s.open[0].start}`,
+      cta: "Prenota",
+      go: () => openView("turni"),
+    };
+
+  const weekTotal = s.perDay.reduce((a, b) => a + b, 0);
+  const max = Math.max(...s.perDay, 0);
+  const todayIdx = s.days.indexOf(today);
+  const peakIdx = max > 0 ? s.perDay.indexOf(max) : todayIdx;
+  const back = [realRoles[0]?.name, realRoles[1]?.name];
+  const FocusIcon = focus.Icon;
+
+  const agendaRows = [
+    ...s.agenda.slice(0, 4),
+    ...s.open.slice(0, Math.max(0, 5 - Math.min(4, s.agenda.length))).map((x) => ({
+      id: `o-${x.id}`,
+      Icon: CalendarPlus,
+      date: x.date,
+      title: x.title || x.type,
+      sub: `${x.start}–${x.end} · posti liberi`,
+      right: plural((x.slots || 0) - (x.members || []).length, "posto", "posti"),
+      ok: true,
+      view: "turni",
+    })),
   ];
 
   return (
-    <div className="hv3">
-      {/* ---------- testata ---------- */}
-      <section className="hv3-hero">
-        <div className="hv3-hero-top">
-          <div className="hv3-id">
-            <span className={`hv3-avatar${photo || profile.avatar ? " has-photo" : ""}`}>
-              {photo || profile.avatar ? <img src={photo || profile.avatar} alt="" /> : initials}
-              {canManagePhotos(profile.qualifica) && onManagePhotos ? (
-                <button type="button" className="hv3-avatar-edit" onClick={() => onManagePhotos(me)} aria-label="Cambia foto in-game" title="Cambia foto in-game">
-                  <Camera size={11} strokeWidth={2.2} />
-                </button>
-              ) : null}
-            </span>
-            <div className="hv3-id-text">
-              <p className="hv3-date">{dateLine}</p>
-              <h2>{titleCase(profile.nome)}</h2>
-              <div className="hv3-id-meta">
-                <RankLine qualifica={profile.qualifica} className="hv3-rank" />
-                <span className="hv3-dot" aria-hidden="true" />
+    <div className="hv4">
+      <div className="hv4-col">
+        {/* ---------- tessera di servizio ---------- */}
+        <section className="hv4-wallet" aria-label="Tessera di servizio">
+          <div className="hv4-card is-back-2">
+            <span>{back[1] || "IPRP XI"}</span>
+            <span className="hv4-mask">{mask(profile.discordId)}</span>
+          </div>
+          <div className="hv4-card is-back-1">
+            <span>{back[0] || "Polizia di Stato"}</span>
+            <span className="hv4-mask">{mask(String(profile.discordId || "").slice(0, 9))}</span>
+          </div>
+          <div className="hv4-card is-front">
+            <div className="hv4-card-top">
+              <span className="hv4-brand">
+                <img src="/assets/stemma-polizia.png" alt="" width={26} height={41} />
+                <span>
+                  <strong>Polizia di Stato</strong>
+                  <small>Tessera di servizio · IPRP XI</small>
+                </span>
+              </span>
+              <span className="hv4-mask">{mask(profile.matricola)}</span>
+            </div>
+            <div className="hv4-card-mid">
+              <div>
+                <small>Grado</small>
+                <strong>{info?.rank || profile.qualifica}</strong>
+              </div>
+              <div className="hv4-card-side">
+                <small>Matricola</small>
                 <span>{profile.matricola}</span>
-                {roleCount ? (
-                  <button type="button" className="hv3-roles-btn" onClick={() => setShowRoles(true)}>
-                    <UserRound size={12} strokeWidth={2.2} />
-                    {roleCount === 1 ? "1 ruolo" : `${roleCount} ruoli`}
+              </div>
+            </div>
+            <div className="hv4-card-bottom">
+              <span className={`hv4-photo${photo || profile.avatar ? " has-photo" : ""}`}>
+                {photo || profile.avatar ? <img src={photo || profile.avatar} alt="" /> : initials}
+                {canManagePhotos(profile.qualifica) && onManagePhotos ? (
+                  <button type="button" onClick={() => onManagePhotos(me)} aria-label="Cambia foto in-game" title="Cambia foto in-game">
+                    <Camera size={10} strokeWidth={2.4} />
                   </button>
                 ) : null}
+              </span>
+              <div>
+                <small>Nome</small>
+                <span>{titleCase(profile.nome)}</span>
               </div>
             </div>
           </div>
-          <div className="hv3-hero-side">
-            <div className="hv3-emblem">
-              <img src="/assets/stemma-polizia.png" alt="Stemma della Polizia di Stato" width={58} height={92} />
-              <span>
-                <strong>Polizia di Stato</strong>
-                <small>IPRP XI</small>
+          <div className="hv4-notch">
+            <button type="button" onClick={onSync} disabled={syncing}>
+              <span className="hv4-notch-icon">
+                <RefreshCw size={15} strokeWidth={2.2} className={syncing ? "is-spinning" : ""} />
               </span>
-            </div>
-            <button type="button" className="hv3-sync" onClick={onSync} disabled={syncing} aria-label="Aggiorna grado e ruoli" title="Aggiorna grado e ruoli">
-              <RefreshCw size={16} strokeWidth={1.9} className={syncing ? "is-spinning" : ""} />
+              {syncing ? "Aggiorno…" : "Aggiorna"}
             </button>
           </div>
-        </div>
-        <p className="hv3-summary">
-          <Bell size={14} strokeWidth={2} />
-          {summaryText}
-        </p>
-        <div className="hv3-actions">
-          {ACTIONS.map(({ label, Icon, view }) => (
-            <button key={view} type="button" onClick={() => openView(view)}>
-              <Icon size={16} strokeWidth={1.9} />
+        </section>
+
+        {/* ---------- azioni rapide ---------- */}
+        <section className="hv4-panel hv4-actions">
+          {ACTIONS.map(({ label, Icon, go }) => (
+            <button key={label} type="button" onClick={go}>
+              <span>
+                <Icon size={22} strokeWidth={1.8} />
+              </span>
               {label}
             </button>
           ))}
-        </div>
-      </section>
-
-      {/* ---------- indicatori del mese ---------- */}
-      <section className="hv3-kpis" aria-label="Il tuo mese">
-        {kpis.map(({ label, caption, value, Icon, tone, view }) => (
-          <button key={label} type="button" className={`hv3-kpi is-${tone}`} onClick={() => openView(view)}>
-            <span className="hv3-kpi-icon">
-              <Icon size={18} strokeWidth={1.9} />
-            </span>
-            <span className="hv3-kpi-text">
-              <strong>{loading ? "…" : value}</strong>
-              <span>{label}</span>
-              <small>{caption}</small>
-            </span>
-          </button>
-        ))}
-      </section>
-
-      <div className="hv3-grid">
-        {/* ---------- agenda ---------- */}
-        <section className="hv3-card hv3-agenda">
-          <header>
-            <h3>In agenda</h3>
-            <button type="button" className="hv3-link" onClick={() => openView("turni")}>
-              Tutti i turni <ChevronRight size={14} strokeWidth={2} />
-            </button>
-          </header>
-          {s.agenda.length ? (
-            <ul className="hv3-list">
-              {s.agenda.map((a) => {
-                const l = dayLabel(a.date);
-                return (
-                  <li key={a.id}>
-                    <button type="button" onClick={() => openView(a.view)}>
-                      <span className={`hv3-day is-${a.kind}`}>
-                        <small>{l.weekday}</small>
-                        <strong>{l.day}</strong>
-                      </span>
-                      <span className="hv3-item-text">
-                        <strong>{a.title}</strong>
-                        <small>
-                          {when(a.date)} · {a.sub}
-                        </small>
-                      </span>
-                      {a.flag ? <span className="hv3-flag">{a.flag}</span> : <ChevronRight size={16} strokeWidth={1.8} className="hv3-chev" />}
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          ) : (
-            <p className="hv3-empty">{loading ? "Caricamento…" : "Non hai turni né udienze in programma."}</p>
-          )}
-
-          <h4 className="hv3-subtitle">Turni con posti liberi · prossimi 7 giorni</h4>
-          {s.open.length ? (
-            <ul className="hv3-list">
-              {s.open.map((x) => {
-                const free = (x.slots || 0) - (x.members || []).length;
-                const l = dayLabel(x.date);
-                return (
-                  <li key={x.id}>
-                    <button type="button" onClick={() => openView("turni")}>
-                      <span className="hv3-day is-open">
-                        <small>{l.weekday}</small>
-                        <strong>{l.day}</strong>
-                      </span>
-                      <span className="hv3-item-text">
-                        <strong>{x.title || x.type}</strong>
-                        <small>
-                          {when(x.date)} · {x.start}–{x.end} · {x.type}
-                        </small>
-                      </span>
-                      <span className="hv3-seats">{plural(free, "posto", "posti")}</span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          ) : (
-            <p className="hv3-empty">{upcomingAll === null ? "Caricamento…" : "Nessun turno con posti liberi nei prossimi giorni."}</p>
-          )}
         </section>
 
-        <div className="hv3-side">
-          {/* ---------- novità ---------- */}
-          <section className="hv3-card">
-            <header>
-              <h3>Novità</h3>
-              {unread.length ? (
-                <button type="button" className="hv3-link" onClick={() => openView("posta")}>
-                  Posta · {unread.length} <ChevronRight size={14} strokeWidth={2} />
-                </button>
-              ) : null}
-            </header>
-            {news && news.length ? (
-              <ul className="hv3-news">
-                {news.slice(0, 5).map((n) => {
+        {/* ---------- la cosa più importante ---------- */}
+        <section className="hv4-panel hv4-focus">
+          <span className="hv4-focus-icon">
+            <FocusIcon size={20} strokeWidth={1.8} />
+            {focus.dot ? <i aria-hidden="true" /> : null}
+          </span>
+          <span className="hv4-focus-text">
+            <strong>{focus.title}</strong>
+            {focus.text ? <small>{focus.text}</small> : null}
+          </span>
+          {focus.cta ? (
+            <button type="button" className="hv4-pill-btn" onClick={focus.go}>
+              {focus.cta}
+            </button>
+          ) : null}
+        </section>
+
+        {realRoles.length ? (
+          <button type="button" className="hv4-roles" onClick={() => setShowRoles(true)}>
+            <span className="hv4-roles-dots" aria-hidden="true">
+              {realRoles.slice(0, 4).map((r) => (
+                <i key={r.id} style={r.color ? { background: r.color } : undefined} />
+              ))}
+            </span>
+            {plural(realRoles.length, "ruolo Discord", "ruoli Discord")}
+            <ChevronRight size={15} strokeWidth={2} />
+          </button>
+        ) : null}
+      </div>
+
+      <div className="hv4-col">
+        {/* ---------- attività della settimana ---------- */}
+        <section className="hv4-panel hv4-chart">
+          <header>
+            <div>
+              <small>Attività della settimana</small>
+              <strong>{loading ? "…" : plural(weekTotal, "attività", "attività")}</strong>
+            </div>
+            <button type="button" className="hv4-round-dark" onClick={() => openView("fascicolo")} aria-label="Apri il Fascicolo Operatore">
+              <ArrowUpRight size={18} strokeWidth={2} />
+            </button>
+          </header>
+          <div className="hv4-bars" role="img" aria-label={`Turni, rapporti e udienze per giorno: ${s.perDay.join(", ")}`}>
+            {s.perDay.map((n, i) => {
+              const h = max > 0 ? 20 + (62 * n) / max : 20 + (i === todayIdx ? 24 : 0);
+              const hot = i === peakIdx;
+              return (
+                <div key={s.days[i]} className={`hv4-bar${hot ? " is-hot" : ""}`}>
+                  <div className="hv4-bar-track">
+                    {hot ? (
+                      <motion.span
+                        className="hv4-bar-tip"
+                        style={{ bottom: `calc(${h}% + 12px)` }}
+                        initial={{ opacity: 0, y: 6 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ delay: 0.4 }}
+                      >
+                        {i === todayIdx ? `Oggi · ${n}` : n}
+                      </motion.span>
+                    ) : (
+                      <i className="hv4-bar-dot" style={{ bottom: `calc(${h}% + 10px)` }} />
+                    )}
+                    <motion.span
+                      className="hv4-bar-fill"
+                      initial={{ height: 0 }}
+                      animate={{ height: `${h}%` }}
+                      transition={{ duration: 0.6, delay: i * 0.04, ease: [0.2, 0, 0, 1] }}
+                    >
+                      {hot ? <i /> : null}
+                    </motion.span>
+                  </div>
+                  <small>{GIORNI_BREVI[i]}</small>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* ---------- agenda / novità ---------- */}
+        <section className="hv4-panel hv4-feed">
+          <div className="hv4-seg" role="tablist">
+            {[
+              ["agenda", "Agenda"],
+              ["novita", "Novità"],
+            ].map(([k, label]) => (
+              <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? "is-on" : undefined} onClick={() => setTab(k)}>
+                {label}
+                {k === "novita" && news?.length ? <b>{news.length > 9 ? "9+" : news.length}</b> : null}
+              </button>
+            ))}
+          </div>
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.ul
+              key={tab}
+              className="hv4-rows"
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.18 }}
+            >
+              {tab === "agenda" ? (
+                agendaRows.length ? (
+                  agendaRows.map((a) => (
+                    <li key={a.id}>
+                      <button type="button" onClick={() => openView(a.view)}>
+                        <span className="hv4-row-icon">
+                          <a.Icon size={18} strokeWidth={1.8} />
+                        </span>
+                        <span className="hv4-row-text">
+                          <strong>{a.title}</strong>
+                          <small>
+                            {when(a.date)} · {a.sub}
+                          </small>
+                        </span>
+                        <span className={`hv4-row-right${a.warn ? " is-warn" : a.ok ? " is-ok" : ""}`}>{a.right}</span>
+                      </button>
+                    </li>
+                  ))
+                ) : (
+                  <li className="hv4-empty">
+                    <CalendarDays size={22} strokeWidth={1.6} />
+                    <span>{loading ? "Caricamento…" : "Nessun turno o udienza in programma."}</span>
+                    <button type="button" className="hv4-pill-btn" onClick={() => openView("turni")}>
+                      Vai ai turni
+                    </button>
+                  </li>
+                )
+              ) : news && news.length ? (
+                news.slice(0, 5).map((n) => {
                   const Icon = KIND_ICON[n.kind] || Bell;
                   return (
                     <li key={n.id}>
                       <button type="button" onClick={() => n.view && openView(n.view, n.param || undefined)}>
-                        <span className={`hv3-news-icon is-${n.kind}`}>
-                          <Icon size={14} strokeWidth={2} />
+                        <span className="hv4-row-icon">
+                          <Icon size={18} strokeWidth={1.8} />
                         </span>
-                        <span className="hv3-item-text">
+                        <span className="hv4-row-text">
                           <strong>{n.title}</strong>
-                          <small>
-                            {n.byNome ? `${titleCase(n.byNome)} · ` : ""}
-                            {timeAgo(tsMillis(n.createdAt), now)}
-                          </small>
+                          <small>{n.byNome ? titleCase(n.byNome) : "Dashboard"}</small>
                         </span>
+                        <span className="hv4-row-right is-muted">{timeAgo(tsMillis(n.createdAt), now)}</span>
                       </button>
                     </li>
                   );
-                })}
-              </ul>
-            ) : (
-              <p className="hv3-empty">{news === null ? "Caricamento…" : "Nessuna novità negli ultimi 30 giorni."}</p>
-            )}
-          </section>
-
-          {/* ---------- carriera ---------- */}
-          <section className="hv3-card hv3-career">
-            <header>
-              <h3>Carriera</h3>
-              {promo && ticks.length ? <span className="hv3-pill">{`${ticksDone}/${ticks.length} valutazioni`}</span> : null}
-            </header>
-            <div className="hv3-career-rank">
-              <RankLine qualifica={profile.qualifica} className="hv3-rank-big" />
-              {info ? (
-                <small>
-                  {info.tierName} · {info.pos}° grado su {info.total}
-                </small>
-              ) : null}
-            </div>
-            {promo ? (
-              <>
-                <div className="hv3-bar">
-                  <i style={{ width: `${ticks.length ? (ticksDone / ticks.length) * 100 : 0}%` }} />
-                </div>
-                <p className="hv3-career-line">
-                  <b>{promo.giorni}</b> giorni dall&apos;ultima promozione{promo.stato ? ` · ${promo.stato}` : ""}
-                </p>
-              </>
-            ) : null}
-            <p className="hv3-career-next">
-              {nextRank ? (
-                <>
-                  Prossimo grado <b>{nextRank}</b>
-                </>
+                })
               ) : (
-                "Hai raggiunto il grado più alto."
+                <li className="hv4-empty">
+                  <Bell size={22} strokeWidth={1.6} />
+                  <span>{news === null ? "Caricamento…" : "Nessuna novità negli ultimi 30 giorni."}</span>
+                </li>
               )}
-            </p>
-          </section>
-        </div>
+            </motion.ul>
+          </AnimatePresence>
+        </section>
       </div>
 
       <AnimatePresence>
         {showRoles ? (
-          <Dialog key="roles" title={`Ruoli Discord · ${roleCount}`} kicker={titleCase(profile.nome)} onClose={() => setShowRoles(false)}>
+          <Dialog key="roles" title={`Ruoli Discord · ${realRoles.length}`} kicker={titleCase(profile.nome)} onClose={() => setShowRoles(false)}>
             <ul className="hv3-roles-list">
               {roles.map((role, i) => (
                 <RoleChip key={role.id} role={role} index={i} />
