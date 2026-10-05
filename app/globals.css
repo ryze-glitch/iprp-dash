@@ -7837,7 +7837,6 @@ body:has(.ui-v2) {
 /* tessera di servizio */
 .hv4-wallet {
   position: relative;
-  padding-top: 104px;
   animation: fade-up 0.5s cubic-bezier(0.2, 0, 0, 1) both;
 }
 
@@ -7893,7 +7892,7 @@ body:has(.ui-v2) {
   background:
     radial-gradient(80% 120% at 100% 0%, rgb(255 255 255 / 0.16), transparent 55%),
     linear-gradient(135deg, #1b4fa8 0%, #2a74d1 55%, #3d8fe6 100%);
-  box-shadow: 0 -14px 30px rgb(0 0 0 / 0.18), 0 24px 48px rgb(27 79 168 / calc(0.35 * var(--shadow-k)));
+  box-shadow: 0 24px 48px rgb(27 79 168 / calc(0.35 * var(--shadow-k)));
 }
 
 .hv4-card.is-front::after {
@@ -8469,13 +8468,6 @@ body:has(.ui-v2) {
     gap: 14px;
   }
 
-  .hv4-wallet {
-    padding-top: 84px;
-  }
-
-  .hv4-card.is-back-1 {
-    top: 42px;
-  }
 
   .hv4-card.is-back-2,
   .hv4-card.is-back-1 {

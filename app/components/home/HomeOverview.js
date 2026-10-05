@@ -204,7 +204,6 @@ export default function HomeOverview({ profile, onSync, syncing, onManagePhotos 
   const max = Math.max(...s.perDay, 0);
   const todayIdx = s.days.indexOf(today);
   const peakIdx = max > 0 ? s.perDay.indexOf(max) : todayIdx;
-  const back = [realRoles[0]?.name, realRoles[1]?.name];
   const FocusIcon = focus.Icon;
 
   const agendaRows = [
@@ -226,14 +225,6 @@ export default function HomeOverview({ profile, onSync, syncing, onManagePhotos 
       <div className="hv4-col">
         {/* ---------- tessera di servizio ---------- */}
         <section className="hv4-wallet" aria-label="Tessera di servizio">
-          <div className="hv4-card is-back-2">
-            <span>{back[1] || "IPRP XI"}</span>
-            <span className="hv4-mask">{mask(profile.discordId)}</span>
-          </div>
-          <div className="hv4-card is-back-1">
-            <span>{back[0] || "Polizia di Stato"}</span>
-            <span className="hv4-mask">{mask(String(profile.discordId || "").slice(0, 9))}</span>
-          </div>
           <div className="hv4-card is-front">
             <div className="hv4-card-top">
               <span className="hv4-brand">
