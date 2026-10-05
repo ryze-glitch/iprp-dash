@@ -132,6 +132,11 @@ export default function StaffShifts({ profile }) {
             <input type="time" value={end} onChange={(e) => setEnd(e.target.value)} />
           </Field>
         </div>
+        <p className="st-total">
+          <Clock size={14} strokeWidth={2} />
+          Ore totali: <b>{fmtDuration(minutes)}</b>
+          <span>· questa settimana: {fmtDuration(mineWeek)}</span>
+        </p>
         {tipo === "addetti" ? (
           <Field label="📝 Rapporto Addetti">
             <textarea
@@ -143,11 +148,6 @@ export default function StaffShifts({ profile }) {
             />
           </Field>
         ) : null}
-        <p className="st-total">
-          <Clock size={14} strokeWidth={2} />
-          Ore totali: <b>{fmtDuration(minutes)}</b>
-          <span>· questa settimana: {fmtDuration(mineWeek)}</span>
-        </p>
         <Status status={status} />
         <div className="hr-actions">
           <button type="button" className="btn-accent" onClick={send} disabled={status?.kind === "busy"}>
