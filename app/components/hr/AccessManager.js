@@ -78,11 +78,18 @@ function WebhookSettings({ profile }) {
         <span>URL webhook Discord</span>
         <div className="hr-inline">
           <input
-            type={show ? "text" : "password"}
+            // campo di testo mascherato, non "password": così il browser
+            // non propone di salvare l'URL del webhook come password
+            type="text"
+            className={show ? "" : "is-masked"}
+            name="discord-webhook"
             placeholder="https://discord.com/api/webhooks/…"
             value={url}
             onChange={(e) => setUrl(e.target.value)}
             autoComplete="off"
+            spellCheck={false}
+            data-1p-ignore=""
+            data-lpignore="true"
           />
           <button type="button" className="hr-icon-btn" onClick={() => setShow((s) => !s)} aria-label={show ? "Nascondi" : "Mostra"}>
             {show ? <EyeOff size={15} strokeWidth={1.9} /> : <Eye size={15} strokeWidth={1.9} />}
@@ -172,11 +179,18 @@ function NotifySettings({ profile }) {
         <span>URL webhook del canale avvisi</span>
         <div className="hr-inline">
           <input
-            type={show ? "text" : "password"}
+            // campo di testo mascherato, non "password": così il browser
+            // non propone di salvare l'URL del webhook come password
+            type="text"
+            className={show ? "" : "is-masked"}
+            name="discord-webhook"
             placeholder="https://discord.com/api/webhooks/…"
             value={url}
             onChange={(e) => setUrl(e.target.value)}
             autoComplete="off"
+            spellCheck={false}
+            data-1p-ignore=""
+            data-lpignore="true"
           />
           <button type="button" className="hr-icon-btn" onClick={() => setShow((x) => !x)} aria-label={show ? "Nascondi" : "Mostra"}>
             {show ? <EyeOff size={15} strokeWidth={1.9} /> : <Eye size={15} strokeWidth={1.9} />}

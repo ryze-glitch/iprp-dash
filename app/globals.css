@@ -7244,3 +7244,9 @@ body.has-modal {
     justify-content: center;
   }
 }
+
+/* URL webhook nascosti senza usare campi password (niente "Salva password") */
+input.is-masked {
+  -webkit-text-security: disc;
+  text-security: disc;
+}
