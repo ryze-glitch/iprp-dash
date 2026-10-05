@@ -48,7 +48,7 @@
 
 // Versione di questo file: la dashboard avvisa se lo script del modulo è
 // più vecchio (tenere uguale a FORM_SCRIPT_VERSION in useReportForm.js).
-var DR_VERSIONE = "2026-10-05.11";
+var DR_VERSIONE = "2026-10-05.12";
 var DR_FORM_ID = "1CGcFvVOVO2gfpik25VdGyqe6jqvm-c3HVMlVfBWDeSI";
 var DR_FIREBASE_PROJECT = "dash-pds";
 var DR_OWNER_ID = "1387684968536477756";
@@ -310,6 +310,8 @@ function drInvia(req, user) {
   }
 
   var sent = response.submit();
+  // il prossimo elenco controlla subito le risposte nuove
+  CacheService.getScriptCache().put("drforza", "1", 600);
   // Il trigger del modulo non parte per le risposte inviate da script:
   // la pubblicazione su Discord la facciamo qui, con lo stesso codice.
   var discord = false;
@@ -429,7 +431,10 @@ function drTutte() {
   var key = drCacheKey(0);
   var stato = drCacheGet(key);
   var ora = new Date().getTime();
-  if (stato && stato.rows && ora - stato.checkedAt < DR_CONTROLLO_MS) return stato.rows;
+  var cache = CacheService.getScriptCache();
+  var forza = cache.get("drforza");
+  if (forza) cache.remove("drforza");
+  if (stato && stato.rows && !forza && ora - stato.checkedAt < DR_CONTROLLO_MS) return stato.rows;
   var rows = drRiprova(function () {
     var form = drForm();
     var campi = drCampiModulo(form);
