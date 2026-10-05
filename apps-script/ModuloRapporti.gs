@@ -88,7 +88,14 @@ function drWhoAmI(token) {
     if (!id) return null;
     cache.put(key, id, 600);
   }
-  var p = drRoster(id);
+  var pkey = "drrost_" + id;
+  var p = null;
+  var hit = cache.get(pkey);
+  if (hit) p = JSON.parse(hit);
+  else {
+    p = drRoster(id);
+    if (p) cache.put(pkey, JSON.stringify(p), 300);
+  }
   if (!p) return null;
   var owner = id === DR_OWNER_ID;
   return { id: id, nome: p.nome, matricola: p.matricola, qualifica: p.qualifica, owner: owner, manager: owner || DR_HIGH_RANK.test(p.qualifica) };
@@ -246,6 +253,7 @@ function drInvia(req, user) {
   }
 
   var sent = response.submit();
+  drSvuotaCache();
   // Il trigger del modulo non parte per le risposte inviate da script:
   // la pubblicazione su Discord la facciamo qui, con lo stesso codice.
   var discord = false;
@@ -261,31 +269,90 @@ function drInvia(req, user) {
 }
 
 // --- lettura delle risposte -------------------------------------------
+//
+// Leggere le risposte da Google Moduli è lento (ogni domanda di ogni
+// risposta è una chiamata): si leggono solo gli ultimi giorni e il
+// risultato resta in cache 2 minuti, condiviso da tutti. Un rapporto
+// inviato dalla dashboard svuota la cache.
 
-function drRisposta(resp) {
-  var r = { id: resp.getId(), at: resp.getTimestamp().toISOString() };
-  resp.getItemResponses().forEach(function (ir) {
-    var campo = drCampo(ir.getItem().getTitle());
-    if (!campo) return;
-    var v = ir.getResponse();
-    if (Array.isArray(v)) v = v.join(", ");
-    r[campo] = String(v == null ? "" : v);
+var DR_CACHE_SEC = 120;
+
+function drCacheKey(days) {
+  return "drrows_" + days + "_" + (CacheService.getScriptCache().get("drver") || "0");
+}
+
+function drCacheGet(key) {
+  var hit = CacheService.getScriptCache().get(key);
+  if (!hit) return null;
+  try {
+    var blob = Utilities.newBlob(Utilities.base64Decode(hit), "application/x-gzip");
+    return JSON.parse(Utilities.ungzip(blob).getDataAsString());
+  } catch (err) {
+    return null;
+  }
+}
+
+function drCachePut(key, value) {
+  try {
+    var zipped = Utilities.base64Encode(Utilities.gzip(Utilities.newBlob(JSON.stringify(value), "application/json")).getBytes());
+    if (zipped.length < 95000) CacheService.getScriptCache().put(key, zipped, DR_CACHE_SEC);
+  } catch (err) {
+    // troppo grande per la cache: si rilegge la prossima volta
+  }
+}
+
+function drSvuotaCache() {
+  CacheService.getScriptCache().put("drver", String(new Date().getTime()), 21600);
+}
+
+// Risposte degli ultimi "days" giorni, dalla più recente.
+function drRows(days) {
+  var key = drCacheKey(days);
+  var cached = drCacheGet(key);
+  if (cached) return cached;
+
+  var form = drForm();
+  var campi = {};
+  form.getItems().forEach(function (it) {
+    var campo = drCampo(it.getTitle());
+    if (campo) campi[it.getId()] = campo;
   });
-  r.discordId = String(r.discordId || "").replace(/\D/g, "");
-  return r;
+  var since = new Date(new Date().getTime() - days * 86400000);
+  var list = form.getResponses(since);
+  var rows = [];
+  for (var i = list.length - 1; i >= 0; i--) {
+    var resp = list[i];
+    var r = { id: resp.getId(), at: resp.getTimestamp().toISOString() };
+    var irs = resp.getItemResponses();
+    for (var j = 0; j < irs.length; j++) {
+      var campo = campi[irs[j].getItem().getId()];
+      if (!campo) continue;
+      var v = irs[j].getResponse();
+      if (Array.isArray(v)) v = v.join(", ");
+      r[campo] = String(v == null ? "" : v);
+    }
+    r.discordId = String(r.discordId || "").replace(/\D/g, "");
+    rows.push(r);
+  }
+  drCachePut(key, rows);
+  return rows;
+}
+
+function drGiorni(v, def) {
+  var n = Math.floor(Number(v) || def);
+  return Math.max(1, Math.min(n, 400));
 }
 
 // Ultime risposte: la dirigenza le vede tutte, gli altri solo le proprie.
 function drRisposte(req, user) {
-  var limit = Math.min(Number(req.limit) || 200, 500);
-  var all = drForm().getResponses();
+  var days = drGiorni(req.days, 45);
+  var all = drRows(days);
   var rows = [];
-  for (var i = all.length - 1; i >= 0 && rows.length < limit; i--) {
-    var r = drRisposta(all[i]);
-    if (!user.manager && r.discordId !== user.id) continue;
-    rows.push(r);
+  for (var i = 0; i < all.length && rows.length < 500; i++) {
+    if (!user.manager && all[i].discordId !== user.id) continue;
+    rows.push(all[i]);
   }
-  return { ok: true, total: all.length, rows: rows };
+  return { ok: true, total: all.length, days: days, rows: rows };
 }
 
 function drMin(v) {
@@ -294,14 +361,10 @@ function drMin(v) {
 }
 
 // Rapporti di tutti gli operatori nei 7 giorni da "from" (lunedì,
-// AAAA-MM-GG): quanti per giorno e quante ore. Solo numeri. Cache 5 minuti.
+// AAAA-MM-GG): quanti per giorno e quante ore. Solo numeri.
 function drSettimana(req) {
   var from = String(req.from || "");
   if (!/^\d{4}-\d{2}-\d{2}$/.test(from)) return { ok: false, error: "data_non_valida" };
-  var cache = CacheService.getScriptCache();
-  var key = "drsett_" + from;
-  var hit = cache.get(key);
-  if (hit) return JSON.parse(hit);
 
   var tz = Session.getScriptTimeZone() || "Europe/Rome";
   var p = from.split("-").map(Number);
@@ -316,23 +379,21 @@ function drSettimana(req) {
   var operators = {};
 
   // i rapporti si inviano anche giorni dopo il servizio: margine di 7 giorni
-  var since = new Date(start.getFullYear(), start.getMonth(), start.getDate() - 7);
-  drForm()
-    .getResponses(since)
-    .forEach(function (resp) {
-      var r = drRisposta(resp);
-      var d = /^\d{4}-\d{2}-\d{2}/.test(r.data || "") ? r.data.slice(0, 10) : Utilities.formatDate(resp.getTimestamp(), tz, "yyyy-MM-dd");
-      if (!(d in idx)) return;
-      var a = drMin(r.inizio);
-      var b = drMin(r.fine);
-      var slot = out[idx[d]];
-      slot.reports++;
-      if (a !== null && b !== null) slot.minutes += b >= a ? b - a : b + 1440 - a;
-      var who = r.discordId || String(r.nome || "").trim();
-      if (who) operators[who] = true;
-    });
+  // (stessa lettura dell'elenco, così la cache serve a tutti e due)
+  var giorni = Math.ceil((new Date().getTime() - start.getTime()) / 86400000) + 7;
+  drRows(giorni <= 45 ? 45 : drGiorni(giorni, 45)).forEach(function (r) {
+    var d = /^\d{4}-\d{2}-\d{2}/.test(r.data || "") ? r.data.slice(0, 10) : Utilities.formatDate(new Date(r.at), tz, "yyyy-MM-dd");
+    if (!(d in idx)) return;
+    var a = drMin(r.inizio);
+    var b = drMin(r.fine);
+    var slot = out[idx[d]];
+    slot.reports++;
+    if (a !== null && b !== null) slot.minutes += b >= a ? b - a : b + 1440 - a;
+    var who = r.discordId || String(r.nome || "").trim();
+    if (who) operators[who] = true;
+  });
 
-  var result = {
+  return {
     ok: true,
     days: out,
     totalReports: out.reduce(function (n, x) {
@@ -343,8 +404,6 @@ function drSettimana(req) {
     }, 0),
     operators: Object.keys(operators).length,
   };
-  cache.put(key, JSON.stringify(result), 300);
-  return result;
 }
 
 // Da eseguire una volta dall'editor per autorizzare lo script.
@@ -360,6 +419,8 @@ function provaDashboard() {
         .join(", ")
   );
   console.log("sendToDiscord presente: " + (typeof sendToDiscord === "function"));
+  var t0 = new Date().getTime();
+  console.log("Risposte degli ultimi 45 giorni: " + drRows(45).length + " (lette in " + Math.round((new Date().getTime() - t0) / 100) / 10 + " s)");
   UrlFetchApp.fetch("https://discord.com/api/v10/gateway", { muteHttpExceptions: true });
   console.log("Roster dashboard raggiungibile: " + Boolean(drRoster(DR_OWNER_ID)));
 }
