@@ -22,7 +22,7 @@ export default function HrView({ profile }) {
         <Lock size={22} strokeWidth={1.8} />
         <h3>Accesso riservato</h3>
         <p>
-          Risorse Umane è per chi ha il ruolo Addetto o Funzionario su Discord. Se hai appena ricevuto il ruolo premi
+          Risorse Umane è per chi ha il ruolo Addetto su Discord. Se hai appena ricevuto il ruolo premi
           “Aggiorna” nella barra delle azioni, altrimenti chiedi al responsabile di abilitarti.
         </p>
       </div>

@@ -128,7 +128,7 @@ export const GUIDE_SECTIONS = [
     icon: "Briefcase",
     title: "Risorse Umane",
     who: "access",
-    intro: "Rilascio dell'equipaggiamento con invio automatico su Discord. Accesso per chi ha il ruolo Addetto o Funzionario, o è abilitato dal responsabile.",
+    intro: "Rilascio dell'equipaggiamento con invio automatico su Discord. Accesso per chi ha il ruolo Addetto, o è abilitato dal responsabile.",
     all: [
       "Compila la consegna con l'anteprima del messaggio Discord e inviala.",
       "Scegli la categoria giusta: Ordinanza (primo equipaggiamento di un Allievo), Supplementare, Perso (multa di €10.000 più il prezzo) o Ritirato (con il numero dell'armadietto di deposito).",
@@ -179,7 +179,7 @@ export const GUIDE_TIPS = [
 export const GUIDE_FAQ = [
   {
     q: "Perché una sezione è bloccata?",
-    a: "Alcune sezioni sono riservate: Promozioni e Statistiche alla dirigenza (da Vice Questore Aggiunto in su), Investigativa a chi ha il ruolo Squadra Mobile, Risorse Umane a chi ha il ruolo Addetto o Funzionario (o è abilitato dal responsabile). Se hai appena ricevuto il ruolo su Discord premi “Aggiorna”.",
+    a: "Alcune sezioni sono riservate: Promozioni e Statistiche alla dirigenza (da Vice Questore Aggiunto in su), Investigativa a chi ha il ruolo Squadra Mobile, Risorse Umane a chi ha il ruolo Addetto (o è abilitato dal responsabile). Se hai appena ricevuto il ruolo su Discord premi “Aggiorna”.",
   },
   {
     q: "Il mio grado o i miei ruoli non sono aggiornati.",

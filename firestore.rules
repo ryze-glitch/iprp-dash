@@ -61,7 +61,7 @@ service cloud.firestore {
       return id == "1387684968536477756"; // tenere allineato con lib/hr.js
     }
 
-    // Accesso automatico per ruolo Discord (Addetto/Funzionario per Risorse
+    // Accesso automatico per ruolo Discord (Addetto per Risorse
     // Umane, Squadra Mobile per Investigativa): lo scrive la persona stessa
     // all'apertura della dashboard, perché le regole non vedono i ruoli.
     // Non può spegnere un'abilitazione data a mano dal responsabile.
