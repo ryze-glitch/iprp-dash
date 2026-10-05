@@ -24,7 +24,7 @@ import {
   RefreshCw,
   TrendingUp,
 } from "lucide-react";
-import { addDays, dayLabel, isoDay, tsMillis, weekStart } from "@/lib/dates";
+import { addDays, dayLabel, isoDay, tsMillis } from "@/lib/dates";
 import { resolveRoles } from "@/lib/discordRoles";
 import { titleCase } from "@/lib/hr";
 import { canManagePhotos, rankInfo } from "@/lib/ranks";
@@ -39,7 +39,8 @@ import { useUnreadMail } from "../sections/mail/useMail";
 import { callSheet } from "../sections/promotions/useSheet";
 import { useReportForm } from "../sections/reports/useReportForm";
 
-const GIORNI_BREVI = ["Lun", "Mar", "Mer", "Gio", "Ven", "Sab", "Dom"];
+const GIORNI_BREVI = ["Dom", "Lun", "Mar", "Mer", "Gio", "Ven", "Sab"];
+const dayShort = (iso) => GIORNI_BREVI[new Date(`${iso}T12:00:00`).getDay()];
 
 const KIND_ICON = {
   mail: Mail,
@@ -115,7 +116,7 @@ export default function HomeOverview({ profile, onSync, syncing, onManagePhotos 
     if (!sheetUrl || !profile.accessToken) return undefined;
     let alive = true;
     const load = () =>
-      callSheet(sheetUrl, profile.accessToken, { action: "settimanaRapporti", from: weekStart(isoDay()) }).then((r) => {
+      callSheet(sheetUrl, profile.accessToken, { action: "settimanaRapporti", from: addDays(isoDay(), -6) }).then((r) => {
         if (alive) setDept(r.ok ? r : null);
       });
     load();
@@ -132,8 +133,8 @@ export default function HomeOverview({ profile, onSync, syncing, onManagePhotos 
     const revise = list.filter((r) => r.status === "revise");
     const myHearings = (hearings || []).filter((h) => h.status === "scheduled" && h.date >= today);
     const toConfirm = myHearings.filter((h) => !(h.confirmed || []).includes(me));
-    const ws = weekStart(today);
-    const days = Array.from({ length: 7 }, (_, i) => addDays(ws, i));
+    // ultimi 7 giorni fino a oggi: la giornata precedente c'è sempre
+    const days = Array.from({ length: 7 }, (_, i) => addDays(today, i - 6));
     const perDay = days.map(
       (d) =>
         live.filter((x) => x.date === d).length +
@@ -347,7 +348,7 @@ export default function HomeOverview({ profile, onSync, syncing, onManagePhotos 
         <section className="hv4-panel hv4-chart">
           <header>
             <div>
-              <small>{dept ? "Rapporti di servizio della settimana" : "La tua attività della settimana"}</small>
+              <small>{dept ? "Rapporti di servizio degli ultimi 7 giorni" : "La tua attività degli ultimi 7 giorni"}</small>
               <strong>{dept ? plural(weekTotal, "rapporto", "rapporti") : loading ? "…" : plural(weekTotal, "attività", "attività")}</strong>
               {dept ? (
                 <span className="hv4-chart-sub">
@@ -371,7 +372,7 @@ export default function HomeOverview({ profile, onSync, syncing, onManagePhotos 
                 <div
                   key={s.days[i]}
                   className={`hv4-bar${hot ? " is-hot" : ""}`}
-                  title={dept ? `${GIORNI_BREVI[i]}: ${plural(n, "rapporto", "rapporti")} · ${fmtMin(perDayMin[i])} di servizio` : `${GIORNI_BREVI[i]}: ${n}`}
+                  title={dept ? `${dayShort(s.days[i])}: ${plural(n, "rapporto", "rapporti")} · ${fmtMin(perDayMin[i])} di servizio` : `${dayShort(s.days[i])}: ${n}`}
                 >
                   <div className="hv4-bar-track">
                     {hot ? (
@@ -398,7 +399,7 @@ export default function HomeOverview({ profile, onSync, syncing, onManagePhotos 
                       {hot ? <i /> : null}
                     </motion.span>
                   </div>
-                  <small>{GIORNI_BREVI[i]}</small>
+                  <small>{i === todayIdx ? "Oggi" : i === todayIdx - 1 ? "Ieri" : dayShort(s.days[i])}</small>
                 </div>
               );
             })}

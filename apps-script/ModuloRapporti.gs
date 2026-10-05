@@ -271,21 +271,32 @@ function drInvia(req, user) {
 // --- lettura delle risposte -------------------------------------------
 //
 // Leggere le risposte da Google Moduli è lento (ogni domanda di ogni
-// risposta è una chiamata): si leggono solo gli ultimi giorni e il
-// risultato resta in cache 2 minuti, condiviso da tutti. Un rapporto
-// inviato dalla dashboard svuota la cache.
+// risposta è una chiamata). Il risultato resta in cache (a blocchi, senza
+// limite di dimensione) ed è condiviso da tutti: si svuota e si rilegge da
+// solo a ogni nuova risposta (trigger installato da provaDashboard) e
+// quando un rapporto arriva dalla dashboard.
 
-var DR_CACHE_SEC = 120;
+var DR_CACHE_SEC = 21600; // 6 ore: il trigger la tiene aggiornata
+var DR_CHUNK = 90000;
 
 function drCacheKey(days) {
   return "drrows_" + days + "_" + (CacheService.getScriptCache().get("drver") || "0");
 }
 
 function drCacheGet(key) {
-  var hit = CacheService.getScriptCache().get(key);
-  if (!hit) return null;
+  var cache = CacheService.getScriptCache();
+  var n = Number(cache.get(key + "_n") || 0);
+  if (!n) return null;
+  var keys = [];
+  for (var i = 0; i < n; i++) keys.push(key + "_" + i);
+  var parts = cache.getAll(keys);
+  var data = "";
+  for (var j = 0; j < n; j++) {
+    if (!parts[keys[j]]) return null;
+    data += parts[keys[j]];
+  }
   try {
-    var blob = Utilities.newBlob(Utilities.base64Decode(hit), "application/x-gzip");
+    var blob = Utilities.newBlob(Utilities.base64Decode(data), "application/x-gzip");
     return JSON.parse(Utilities.ungzip(blob).getDataAsString());
   } catch (err) {
     return null;
@@ -294,10 +305,15 @@ function drCacheGet(key) {
 
 function drCachePut(key, value) {
   try {
-    var zipped = Utilities.base64Encode(Utilities.gzip(Utilities.newBlob(JSON.stringify(value), "application/json")).getBytes());
-    if (zipped.length < 95000) CacheService.getScriptCache().put(key, zipped, DR_CACHE_SEC);
+    var data = Utilities.base64Encode(Utilities.gzip(Utilities.newBlob(JSON.stringify(value), "application/json")).getBytes());
+    var map = {};
+    var n = 0;
+    for (var i = 0; i < data.length; i += DR_CHUNK) map[key + "_" + n++] = data.substring(i, i + DR_CHUNK);
+    if (n > 40) return; // oltre ~3,5 MB compressi: meglio non tenerla
+    map[key + "_n"] = String(n);
+    CacheService.getScriptCache().putAll(map, DR_CACHE_SEC);
   } catch (err) {
-    // troppo grande per la cache: si rilegge la prossima volta
+    // cache non disponibile: si rilegge la prossima volta
   }
 }
 
@@ -305,7 +321,30 @@ function drSvuotaCache() {
   CacheService.getScriptCache().put("drver", String(new Date().getTime()), 21600);
 }
 
-// Risposte degli ultimi "days" giorni, dalla più recente.
+// Letture usate dalla dashboard: revisione (tutte le risposte, 0) e
+// grafico in home (ultimi 7 giorni + 7 di margine). Il trigger le prepara
+// in anticipo, così chi apre la dashboard le trova già pronte.
+var DR_FINESTRE = [0, 15];
+
+function drAggiornaCache() {
+  drSvuotaCache();
+  DR_FINESTRE.forEach(function (d) {
+    drRows(d);
+  });
+}
+
+// Trigger: a ogni risposta del modulo e, per sicurezza, ogni ora.
+function drInstallaTrigger() {
+  var form = drForm();
+  var presenti = {};
+  ScriptApp.getProjectTriggers().forEach(function (t) {
+    if (t.getHandlerFunction() === "drAggiornaCache") presenti[String(t.getEventType())] = true;
+  });
+  if (!presenti[String(ScriptApp.EventType.ON_FORM_SUBMIT)]) ScriptApp.newTrigger("drAggiornaCache").forForm(form).onFormSubmit().create();
+  if (!presenti[String(ScriptApp.EventType.CLOCK)]) ScriptApp.newTrigger("drAggiornaCache").timeBased().everyHours(1).create();
+}
+
+// Risposte degli ultimi "days" giorni (0 = tutte), dalla più recente.
 function drRows(days) {
   var key = drCacheKey(days);
   var cached = drCacheGet(key);
@@ -317,8 +356,7 @@ function drRows(days) {
     var campo = drCampo(it.getTitle());
     if (campo) campi[it.getId()] = campo;
   });
-  var since = new Date(new Date().getTime() - days * 86400000);
-  var list = form.getResponses(since);
+  var list = days ? form.getResponses(new Date(new Date().getTime() - days * 86400000)) : form.getResponses();
   var rows = [];
   for (var i = list.length - 1; i >= 0; i--) {
     var resp = list[i];
@@ -339,16 +377,16 @@ function drRows(days) {
 }
 
 function drGiorni(v, def) {
-  var n = Math.floor(Number(v) || def);
-  return Math.max(1, Math.min(n, 400));
+  var n = v === undefined || v === null || v === "" ? def : Math.floor(Number(v) || 0);
+  return Math.max(0, Math.min(n, 3660));
 }
 
 // Ultime risposte: la dirigenza le vede tutte, gli altri solo le proprie.
 function drRisposte(req, user) {
-  var days = drGiorni(req.days, 45);
+  var days = drGiorni(req.days, 0);
   var all = drRows(days);
   var rows = [];
-  for (var i = 0; i < all.length && rows.length < 500; i++) {
+  for (var i = 0; i < all.length && rows.length < 3000; i++) {
     if (!user.manager && all[i].discordId !== user.id) continue;
     rows.push(all[i]);
   }
@@ -360,8 +398,8 @@ function drMin(v) {
   return t ? t[0] * 60 + t[1] : null;
 }
 
-// Rapporti di tutti gli operatori nei 7 giorni da "from" (lunedì,
-// AAAA-MM-GG): quanti per giorno e quante ore. Solo numeri.
+// Rapporti di tutti gli operatori nei 7 giorni da "from" (AAAA-MM-GG):
+// quanti per giorno e quante ore. Solo numeri.
 function drSettimana(req) {
   var from = String(req.from || "");
   if (!/^\d{4}-\d{2}-\d{2}$/.test(from)) return { ok: false, error: "data_non_valida" };
@@ -381,7 +419,7 @@ function drSettimana(req) {
   // i rapporti si inviano anche giorni dopo il servizio: margine di 7 giorni
   // (stessa lettura dell'elenco, così la cache serve a tutti e due)
   var giorni = Math.ceil((new Date().getTime() - start.getTime()) / 86400000) + 7;
-  drRows(giorni <= 45 ? 45 : drGiorni(giorni, 45)).forEach(function (r) {
+  drRows(giorni <= 15 ? 15 : drGiorni(giorni, 15)).forEach(function (r) {
     var d = /^\d{4}-\d{2}-\d{2}/.test(r.data || "") ? r.data.slice(0, 10) : Utilities.formatDate(new Date(r.at), tz, "yyyy-MM-dd");
     if (!(d in idx)) return;
     var a = drMin(r.inizio);
@@ -420,7 +458,13 @@ function provaDashboard() {
   );
   console.log("sendToDiscord presente: " + (typeof sendToDiscord === "function"));
   var t0 = new Date().getTime();
-  console.log("Risposte degli ultimi 45 giorni: " + drRows(45).length + " (lette in " + Math.round((new Date().getTime() - t0) / 100) / 10 + " s)");
+  drSvuotaCache();
+  console.log("Tutte le risposte: " + drRows(0).length + " (lette in " + Math.round((new Date().getTime() - t0) / 100) / 10 + " s)");
+  var t1 = new Date().getTime();
+  drRows(0);
+  console.log("Seconda lettura, dalla cache: " + Math.round((new Date().getTime() - t1) / 100) / 10 + " s");
+  drInstallaTrigger();
+  console.log("Aggiornamento automatico attivo (a ogni risposta e ogni ora)");
   UrlFetchApp.fetch("https://discord.com/api/v10/gateway", { muteHttpExceptions: true });
   console.log("Roster dashboard raggiungibile: " + Boolean(drRoster(DR_OWNER_ID)));
 }

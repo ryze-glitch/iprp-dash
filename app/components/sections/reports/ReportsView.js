@@ -20,7 +20,7 @@ import { useCollection } from "../../ui/useCollection";
 import { sendMail } from "../mail/useMail";
 import { HR_OWNER_ID } from "@/lib/hr";
 import { SHEET_ERRORS, WEBAPP_RE, callSheet } from "../promotions/useSheet";
-import { FORM_DAYS_ALL, useFormReports, useReportForm } from "./useReportForm";
+import { useFormReports, useReportForm } from "./useReportForm";
 import ServiceEmbed from "./ServiceEmbed";
 import { dataServizio, deskLabel, oreTotali } from "@/lib/reportEmbed";
 
@@ -699,7 +699,9 @@ export default function ReportsView({ profile, roster, param }) {
               ? "Lettura del Modulo Rapporto di Servizio…"
               : form.error
                 ? `Modulo Rapporto di Servizio non raggiungibile: ${FORM_ERRORS[form.error] || form.error}.`
-                : `Comprese le risposte del Modulo Rapporto di Servizio ${form.days >= FORM_DAYS_ALL ? "dell'ultimo anno" : `degli ultimi ${form.days} giorni`}${manager && form.rows ? ` (${form.total})` : ""}.`}
+                : form.loading
+                  ? "Aggiornamento delle risposte del Modulo Rapporto di Servizio…"
+                  : `Comprese tutte le risposte del Modulo Rapporto di Servizio${manager && form.rows ? ` (${form.total})` : ""}.`}
           </span>
           <button type="button" className="link-btn" onClick={form.reload} disabled={form.loading}>
             <RefreshCw size={12} strokeWidth={2} className={form.loading ? "is-spinning" : undefined} />
@@ -721,13 +723,6 @@ export default function ReportsView({ profile, roster, param }) {
           ) : (
             <Feed items={list} onOpen={setOpenId} showAuthor={tab !== "mine"} />
           )}
-          {withForm && form.rows && form.days < FORM_DAYS_ALL ? (
-            <div className="form-older">
-              <button type="button" className="btn-ghost is-small" onClick={form.loadOlder} disabled={form.loading}>
-                Carica anche i rapporti più vecchi
-              </button>
-            </div>
-          ) : null}
         </motion.div>
       </AnimatePresence>
 

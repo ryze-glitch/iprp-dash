@@ -9342,12 +9342,6 @@ body:has(.ui-v2) {
   opacity: 0.8;
 }
 
-.form-older {
-  display: flex;
-  justify-content: center;
-  margin-top: 14px;
-}
-
 .form-sync .link-btn {
   display: inline-flex;
   align-items: center;
