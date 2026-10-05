@@ -30,8 +30,13 @@
  * dashboard: nessuno può compilare a nome di un altro. La dirigenza vede
  * tutte le risposte, gli altri solo le proprie.
  *
- * REVISIONI SU DISCORD: partono dal worker dei rapporti, nessuna
- * configurazione. Facoltativo, per la risposta "agganciata" al messaggio:
+ * WEBHOOK (consigliato): in #rapporti > Modifica canale > Integrazioni >
+ * Webhook > Nuovo webhook, copia il link e mettilo in Impostazioni progetto
+ * > Proprietà dello script > DR_WEBHOOK_URL. Così le valutazioni hanno il
+ * link al rapporto, compaiono anche dentro l'embed del rapporto e si possono
+ * modificare/cancellare su Discord. Senza, tutto passa dal worker.
+ *
+ * REVISIONI SU DISCORD: senza webhook partono dal worker dei rapporti. Facoltativo, per la risposta "agganciata" al messaggio:
  * crea un bot (discord.com/developers > New Application > Bot > Reset
  * Token), invitalo nel server con i permessi Visualizza canale, Leggi
  * cronologia, Invia messaggi nel canale dei rapporti e metti il token in
@@ -43,7 +48,7 @@
 
 // Versione di questo file: la dashboard avvisa se lo script del modulo è
 // più vecchio (tenere uguale a FORM_SCRIPT_VERSION in useReportForm.js).
-var DR_VERSIONE = "2026-10-05.4";
+var DR_VERSIONE = "2026-10-05.6";
 var DR_FORM_ID = "1CGcFvVOVO2gfpik25VdGyqe6jqvm-c3HVMlVfBWDeSI";
 var DR_FIREBASE_PROJECT = "dash-pds";
 var DR_OWNER_ID = "1387684968536477756";
@@ -639,25 +644,21 @@ function drRevisione(req, user) {
     ? drPubblica("modifica", messageId, { content: content, allowed_mentions: mentions })
     : drPubblica("nuovo", "", { content: content, allowed_mentions: mentions }, drMessaggioRapporto(row));
   if (!inviato.ok) return { ok: false, error: "discord_errore", status: inviato.status };
-  return { ok: true, responseId: row.id, url: drLinkMessaggio(inviato.id), reportUrl: drLinkRapporto(row) };
+  drAnnotaRapporto(row, testo.replace(/\s+-\s+/, " ") + " · <@" + user.id + ">" + (modifica ? " (modificata)" : ""));
+  return { ok: true, responseId: row.id, url: drLinkMessaggio(inviato.id || messageId), reportUrl: drLinkRapporto(row) };
 }
 
-// Annullamento: solo il responsabile. Cancella il messaggio della
-// valutazione (worker aggiornato o bot); altrimenti pubblica l'avviso.
+// Annullamento: solo il responsabile. Su Discord cancella il messaggio
+// della valutazione se se ne conosce l'ID (webhook dello script o bot) e
+// toglie il campo dall'embed del rapporto; altrimenti non pubblica nulla.
 function drAnnullaRevisione(req, user) {
   if (user.id !== DR_OWNER_ID) return { ok: false, error: "non_autorizzato" };
-  if (!drPuoPubblicare()) return { ok: false, error: "worker_mancante" };
   var row = drRigaRapporto(req);
-  var autore = row && row.discordId ? "<@" + row.discordId + ">" : (row && row.nome) || "—";
-  var avviso =
-    "> 🗑️ **Valutazione annullata** da <@" + user.id + ">\n" +
-    (row ? "> **Rapporto:** " + drOrari(row) + "\n\n-# **Rapporto Redatto Da:** " + autore + " **del:** " + drDataIt(row.data) : "");
   var messageId = drSnowflakeValido(req.messageId);
-  var res = messageId
-    ? drPubblica("elimina", messageId, { content: avviso, allowed_mentions: { users: [] } })
-    : drPubblica("nuovo", "", { content: avviso, allowed_mentions: { users: [] } });
-  if (!res.ok) return { ok: false, error: "discord_errore", status: res.status };
-  return { ok: true, deleted: Boolean(messageId && !res.id) };
+  var cancellato = false;
+  if (messageId && (drBotToken() || drWebhook())) cancellato = drPubblica("elimina", messageId, {}).ok;
+  if (row) drAnnotaRapporto(row, null);
+  return { ok: true, discord: cancellato };
 }
 
 var DR_FINESTRA_MODIFICA = 15 * 60000;
@@ -726,8 +727,16 @@ function drPubblica(azione, messageId, body, rispondiA) {
     var okBot = r.code >= 200 && r.code < 300;
     return { ok: okBot, status: r.code, id: okBot && r.data && r.data.id ? String(r.data.id) : "" };
   }
-  payload.username = "Polizia di Stato [Rapporti]";
-  if (typeof DEFAULT_LOGO !== "undefined") payload.avatar_url = DEFAULT_LOGO;
+  var hook = drWebhook();
+  if (hook) {
+    var w;
+    if (azione === "modifica") w = drWebhookCall("patch", "/messages/" + messageId, payload);
+    else if (azione === "elimina") w = drWebhookCall("delete", "/messages/" + messageId);
+    else w = drWebhookCall("post", "?wait=true", drConNome(payload));
+    if (w.ok || azione !== "nuovo") return w;
+    // webhook non raggiungibile: si ripiega sul worker (senza ID)
+  }
+  drConNome(payload);
   var url = CLOUDFLARE_WORKER_URL;
   if (azione !== "nuovo") url += (url.indexOf("?") >= 0 ? "&" : "?") + "azione=" + azione + "&id=" + messageId;
   var res = UrlFetchApp.fetch(url, { method: "post", contentType: "application/json", payload: JSON.stringify(payload), muteHttpExceptions: true });
@@ -740,6 +749,83 @@ function drPubblica(azione, messageId, body, rispondiA) {
   }
   var ok = code >= 200 && code < 300;
   return { ok: ok, status: code, id: ok && data && data.id ? String(data.id) : "" };
+}
+
+// --- webhook del canale #rapporti (facoltativo) ----------------------
+//
+// Il link del webhook va in Impostazioni progetto > Proprietà dello script
+// con nome DR_WEBHOOK_URL. Con il webhook lo script conosce l'ID di ogni
+// messaggio: link al rapporto nelle valutazioni, valutazione dentro
+// l'embed del rapporto, modifica e cancellazione delle valutazioni.
+
+function drWebhook() {
+  var u = String(PropertiesService.getScriptProperties().getProperty("DR_WEBHOOK_URL") || "").trim();
+  return /^https:\/\/(discord|discordapp)\.com\/api\/webhooks\/\d+\/[\w-]+$/.test(u) ? u : "";
+}
+
+function drConNome(payload) {
+  payload.username = "Polizia di Stato [Rapporti]";
+  if (typeof DEFAULT_LOGO !== "undefined") payload.avatar_url = DEFAULT_LOGO;
+  return payload;
+}
+
+function drWebhookCall(method, path, body) {
+  var opt = { method: method, muteHttpExceptions: true };
+  if (body) {
+    opt.contentType = "application/json";
+    opt.payload = JSON.stringify(body);
+  }
+  var res = UrlFetchApp.fetch(drWebhook() + path, opt);
+  var code = res.getResponseCode();
+  var data = null;
+  try {
+    data = JSON.parse(res.getContentText() || "null");
+  } catch (err) {
+    data = null;
+  }
+  var ok = code >= 200 && code < 300;
+  return { ok: ok, status: code, id: ok && data && data.id ? String(data.id) : "", data: data, response: res };
+}
+
+// Usata da sendToDiscord al posto della chiamata al worker: con il webhook
+// pubblica direttamente (e restituisce il messaggio con il suo ID),
+// altrimenti o se il webhook non risponde usa il worker come prima.
+function drInviaDiscord(options) {
+  if (drWebhook()) {
+    try {
+      var w = drWebhookCall("post", "?wait=true", JSON.parse(options.payload));
+      if (w.ok) return w.response;
+    } catch (err) {
+      console.log("webhook: " + err);
+    }
+  }
+  return UrlFetchApp.fetch(CLOUDFLARE_WORKER_URL, options);
+}
+
+// Campo "📋 Revisione" dentro l'embed del rapporto (null = toglierlo).
+// Funziona sui rapporti pubblicati dal webhook dello script.
+var DR_CAMPO_REVISIONE = "📋 Revisione";
+
+function drAnnotaRapporto(row, testo) {
+  try {
+    var id = PropertiesService.getScriptProperties().getProperty("drmsg_" + row.id);
+    if (!id || !drWebhook()) return false;
+    var got = drWebhookCall("get", "/messages/" + id);
+    if (!got.ok || !got.data || !got.data.embeds || !got.data.embeds.length) return false;
+    var e = got.data.embeds[0];
+    var embed = { title: e.title, description: e.description, color: e.color, fields: [] };
+    if (e.author) embed.author = { name: e.author.name, icon_url: e.author.icon_url };
+    if (e.footer) embed.footer = { text: e.footer.text, icon_url: e.footer.icon_url };
+    if (e.thumbnail) embed.thumbnail = { url: e.thumbnail.url };
+    if (e.timestamp) embed.timestamp = e.timestamp;
+    (e.fields || []).forEach(function (f) {
+      if (f.name !== DR_CAMPO_REVISIONE) embed.fields.push({ name: f.name, value: f.value, inline: Boolean(f.inline) });
+    });
+    if (testo) embed.fields.push({ name: DR_CAMPO_REVISIONE, value: testo, inline: false });
+    return drWebhookCall("patch", "/messages/" + id, { embeds: [embed] }).ok;
+  } catch (err) {
+    return false;
+  }
 }
 
 // Da eseguire una volta dall'editor per autorizzare lo script.
@@ -767,7 +853,15 @@ function provaDashboard() {
   console.log("Aggiornamento automatico attivo (a ogni risposta e ogni ora)");
   UrlFetchApp.fetch("https://discord.com/api/v10/gateway", { muteHttpExceptions: true });
   console.log("Roster dashboard raggiungibile: " + Boolean(drRoster(DR_OWNER_ID)));
-  if (!drBotToken()) console.log("Revisioni su Discord: tramite il worker dei rapporti (" + (typeof CLOUDFLARE_WORKER_URL !== "undefined" ? "trovato" : "NON trovato") + ")");
+  var hook = drWebhook();
+  if (hook) {
+    var info = drWebhookCall("get", "");
+    console.log(
+      "Webhook DR_WEBHOOK_URL: " +
+        (!info.ok ? "NON valido (" + info.status + ")" : String(info.data.channel_id) === DR_CANALE_RAPPORTI ? "ok, canale #rapporti" : "ok, ma NON è del canale #rapporti")
+    );
+  } else console.log("Webhook DR_WEBHOOK_URL: non impostato (rapporti e valutazioni passano dal worker, senza link)");
+  if (!drBotToken()) console.log("Revisioni su Discord: tramite " + (hook ? "il webhook dello script" : "il worker dei rapporti"));
   else console.log("Revisioni su Discord: " + (drGuildId() ? "il bot vede il canale dei rapporti" : "il bot NON vede il canale dei rapporti (invitalo e dagli i permessi)"));
   var salvati = Object.keys(PropertiesService.getScriptProperties().getProperties()).filter(function (k) {
     return k.indexOf("drmsg_") === 0;

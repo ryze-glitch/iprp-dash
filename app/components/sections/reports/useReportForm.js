@@ -26,7 +26,7 @@ export function useReportForm() {
 // background arriva quella aggiornata (lo script le tiene già pronte).
 const cache = { key: "", at: 0, data: null, pending: null };
 // Versione attesa di apps-script/ModuloRapporti.gs (DR_VERSIONE).
-export const FORM_SCRIPT_VERSION = "2026-10-05.4";
+export const FORM_SCRIPT_VERSION = "2026-10-05.6";
 const LS = "iprp_form_reports";
 
 function readSaved(key) {
