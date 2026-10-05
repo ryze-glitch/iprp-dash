@@ -392,6 +392,11 @@ function FormConnect({ profile, current }) {
       return setStatus({ kind: "error", text: "Incolla l'URL dell'app web: inizia con https://script.google.com/macros/s/ e finisce con /exec." });
     setStatus({ kind: "busy", text: "Verifica del collegamento…" });
     const res = await callSheet(clean, profile.accessToken, { action: "schemaRapporto" });
+    if (!res.ok && /auth\/forms|autorizzazion|authorization/i.test(res.error || ""))
+      return setStatus({
+        kind: "error",
+        text: "Lo script non ha ancora il permesso di usare il modulo: nell'editor di script esegui provaDashboard e, nella schermata di Google, spunta “Seleziona tutto” prima di Continua. Poi riprova.",
+      });
     if (!res.ok) return setStatus({ kind: "error", text: `Il modulo ha risposto: ${FORM_ERRORS[res.error] || res.error}` });
     try {
       await setDoc(doc(db, "reportConfig", "main"), { webAppUrl: clean, updatedBy: profile.discordId, updatedAt: serverTimestamp() });
