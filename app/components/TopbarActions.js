@@ -30,9 +30,6 @@ import {
 } from "lucide-react";
 import { NEW_HOME } from "@/lib/features";
 import { useTheme } from "@/lib/theme";
-import { resolveRoles } from "@/lib/discordRoles";
-import { useRoleMeta } from "./useLiveDoc";
-import { RoleChip } from "./Sidebar";
 import { canManagePhotos, rankLabel } from "@/lib/ranks";
 import { DiscordIcon } from "./icons";
 import SessionTimer from "./SessionTimer";
@@ -179,8 +176,6 @@ export default function TopbarActions({
 }) {
   const v2 = NEW_HOME;
   const { theme, toggle: toggleTheme } = useTheme();
-  const roleMeta = useRoleMeta();
-  const roles = v2 ? resolveRoles(profile.roleIds ?? profile.ruoli ?? [], roleMeta) : [];
   const notif = useDropdown();
   const menu = useDropdown();
   const photo = useAgentPhoto(profile.discordId);
@@ -378,19 +373,6 @@ export default function TopbarActions({
                 <RankLine qualifica={profile.qualifica} className="tb-profile-rank" />
               </div>
             </div>
-            {roles.length ? (
-              <div className="tb-profile-roles sidebar-roles">
-                <div className="sidebar-roles-label">
-                  Ruoli Discord
-                  <span>{roles.filter((r) => !r.separator).length}</span>
-                </div>
-                <ul>
-                  {roles.map((role, i) => (
-                    <RoleChip key={role.id} role={role} index={i} />
-                  ))}
-                </ul>
-              </div>
-            ) : null}
             <a
               className="tb-item"
               role="menuitem"

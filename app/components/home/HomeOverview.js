@@ -1,18 +1,66 @@
 "use client";
 
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { AnimatePresence } from "framer-motion";
 import { where } from "firebase/firestore";
-import { ArrowUpRight, CalendarClock, CalendarDays, Camera, Check, ClipboardCheck, Mail, RefreshCw } from "lucide-react";
-import { addDays, dayLabel, daysBetween, isoDay, weekStart } from "@/lib/dates";
-import { canManagePhotos, rankLabel } from "@/lib/ranks";
+import {
+  Award,
+  Bell,
+  BookOpenCheck,
+  CalendarDays,
+  CalendarPlus,
+  Camera,
+  ChevronRight,
+  ClipboardCheck,
+  ClipboardList,
+  FilePen,
+  FileText,
+  Gavel,
+  GraduationCap,
+  Mail,
+  Megaphone,
+  PenSquare,
+  RefreshCw,
+  TrendingUp,
+  UserRound,
+} from "lucide-react";
+import { addDays, dayLabel, daysBetween, isoDay, tsMillis, weekStart } from "@/lib/dates";
+import { resolveRoles } from "@/lib/discordRoles";
 import { titleCase } from "@/lib/hr";
-import { useAgentPhoto } from "../useLiveDoc";
+import { TIERS, canManagePhotos, rankInfo } from "@/lib/ranks";
+import { useNotifications } from "../notify/useNotifications";
+import { RankLine } from "../Rank";
+import { RoleChip } from "../Sidebar";
+import { Dialog } from "../ui/Kit";
 import { useCollection } from "../ui/useCollection";
+import { useAgentPhoto, useRoleMeta } from "../useLiveDoc";
 import { openView } from "../useView";
 import { useUnreadMail } from "../sections/mail/useMail";
 import { useSheetBoard } from "../sections/promotions/useSheet";
 
-const MESI = ["Gennaio", "Febbraio", "Marzo", "Aprile", "Maggio", "Giugno", "Luglio", "Agosto", "Settembre", "Ottobre", "Novembre", "Dicembre"];
+const MESI = ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"];
+const GIORNI = ["Domenica", "Lunedì", "Martedì", "Mercoledì", "Giovedì", "Venerdì", "Sabato"];
+const ALL_RANKS = TIERS.flatMap((t) => t.ranks);
+
+const KIND_ICON = {
+  mail: Mail,
+  turno: CalendarDays,
+  corso: GraduationCap,
+  udienza: Gavel,
+  regolamento: BookOpenCheck,
+  circolare: Megaphone,
+  promozione: Award,
+  permesso: ClipboardList,
+  rapporto: FileText,
+  proposta: TrendingUp,
+};
+
+const ACTIONS = [
+  { label: "Prenota un turno", Icon: CalendarPlus, view: "turni" },
+  { label: "Scrivi un rapporto", Icon: FilePen, view: "rapporti" },
+  { label: "Nuovo messaggio", Icon: PenSquare, view: "posta" },
+  { label: "Chiedi un permesso", Icon: ClipboardList, view: "permessi" },
+];
 
 // Giorni di [from, to] che cadono nel mese "YYYY-MM".
 function daysInMonth(from, to, ym) {
@@ -24,109 +72,93 @@ function daysInMonth(from, to, ym) {
   return a > b ? 0 : daysBetween(a, b);
 }
 
-function Donut({ parts, total }) {
-  const R = 74;
-  const C = 2 * Math.PI * R;
-  const GAP = total > 1 ? 16 : 0;
-  let offset = 0;
-  return (
-    <svg viewBox="0 0 200 200" role="img" aria-label={`Attività del mese: ${total}`}>
-      <circle cx="100" cy="100" r={R} fill="none" className="hv2-donut-track" strokeWidth="20" />
-      {parts
-        .filter((p) => p.value > 0)
-        .map((p) => {
-          const len = (p.value / total) * C;
-          const dash = Math.max(len - GAP, 2);
-          const el = (
-            <circle
-              key={p.label}
-              cx="100"
-              cy="100"
-              r={R}
-              fill="none"
-              stroke={p.color}
-              strokeWidth="20"
-              strokeLinecap="round"
-              strokeDasharray={`${dash} ${C - dash}`}
-              strokeDashoffset={-offset}
-              transform="rotate(-90 100 100)"
-            />
-          );
-          offset += len;
-          return el;
-        })}
-    </svg>
-  );
+function timeAgo(at, now) {
+  const m = Math.max(0, Math.round((now - at) / 60000));
+  if (m < 1) return "ora";
+  if (m < 60) return `${m} min fa`;
+  const h = Math.round(m / 60);
+  if (h < 24) return `${h} h fa`;
+  const d = Math.round(h / 24);
+  return d === 1 ? "ieri" : `${d} giorni fa`;
 }
 
-function Tile({ Icon, label, value, unit, pill, tone = "", onClick }) {
-  return (
-    <button type="button" className="hv2-tile" onClick={onClick}>
-      <span className="hv2-tile-top">
-        <span className="hv2-tile-icon">
-          <Icon size={19} strokeWidth={1.9} />
-        </span>
-        {pill ? <span className={`hv2-pill ${tone}`}>{pill}</span> : null}
-      </span>
-      <span>
-        <span className="hv2-tile-label">{label}</span>
-        <span className="hv2-tile-value">
-          <strong>{value}</strong>
-          {unit ? <span>{unit}</span> : null}
-        </span>
-      </span>
-    </button>
-  );
-}
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
-// Home: profilo (da telefono), stato di servizio del mese, vaglio
-// promozioni e le cose da fare oggi. Dati veri dell'agente collegato.
+// Home: profilo e riepilogo in testata, indicatori del mese, agenda con
+// i turni liberi, novità del reparto e carriera. Dati veri dell'agente.
 export default function HomeOverview({ profile, onSync, syncing, onManagePhotos }) {
   const me = profile.discordId;
   const today = isoDay();
   const ym = today.slice(0, 7);
   const photo = useAgentPhoto(me);
+  const roleMeta = useRoleMeta();
+  const roles = resolveRoles(profile.roleIds ?? profile.ruoli ?? [], roleMeta);
+  const roleCount = roles.filter((r) => !r.separator).length;
+  const [showRoles, setShowRoles] = useState(false);
+  const [now, setNow] = useState(() => Date.now());
 
-  const shifts = useCollection("shifts", [where("members", "array-contains", me)], [me], { sort: null });
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 60000);
+    return () => clearInterval(t);
+  }, []);
+
+  const mine = useCollection("shifts", [where("members", "array-contains", me)], [me], { sort: null });
+  const upcomingAll = useCollection("shifts", [where("date", ">=", today)], [today], { sort: null });
   const reports = useCollection("reports", [where("by", "==", me)], [me], { sort: "updatedAt" });
   const leave = useCollection("leaveRequests", [where("by", "==", me)], [me]);
   const hearings = useCollection("hearings", [where("convocati", "array-contains", me)], [me], { sort: null });
   const { inbox, unread } = useUnreadMail(me);
+  const { items: news } = useNotifications(profile);
   const sheet = useSheetBoard(profile, { action: "mine" });
   const promo = (sheet.data?.rows || []).find((r) => r.discordId === me) || null;
 
-  const stats = useMemo(() => {
-    const live = (shifts || []).filter((s) => !s.cancelled);
-    const done = live.filter((s) => s.date < today && s.date.startsWith(ym)).length;
-    const upcoming = live
-      .filter((s) => s.date >= today)
-      .sort((a, b) => a.date.localeCompare(b.date) || (a.start || "").localeCompare(b.start || ""));
+  const s = useMemo(() => {
+    const live = (mine || []).filter((x) => !x.cancelled);
+    const done = live.filter((x) => x.date < today && x.date.startsWith(ym)).length;
     const ws = weekStart(today);
-    const we = addDays(ws, 6);
-    const week = live.filter((s) => s.date >= ws && s.date <= we).length;
-    const mine = reports || [];
-    const approved = mine.filter((r) => r.status === "approved" && (r.date || "").startsWith(ym)).length;
-    const inReview = mine.filter((r) => r.status === "submitted").length;
-    const revise = mine.filter((r) => r.status === "revise").length;
-    const leaveDays = (leave || [])
-      .filter((r) => r.status === "approved")
-      .reduce((n, r) => n + daysInMonth(r.from, r.to, ym), 0);
-    const pendingHearings = (hearings || [])
-      .filter((h) => h.status === "scheduled" && h.date >= today)
-      .sort((a, b) => a.date.localeCompare(b.date) || (a.time || "").localeCompare(b.time || ""));
-    const toConfirm = pendingHearings.filter((h) => !(h.confirmed || []).includes(me)).length;
-    return { done, next: upcoming[0] || null, week, approved, inReview, revise, leaveDays, nextHearing: pendingHearings[0] || null, toConfirm };
-  }, [shifts, reports, leave, hearings, today, ym, me]);
+    const week = live.filter((x) => x.date >= ws && x.date <= addDays(ws, 6)).length;
+    const list = reports || [];
+    const approved = list.filter((r) => r.status === "approved" && (r.date || "").startsWith(ym)).length;
+    const inReview = list.filter((r) => r.status === "submitted").length;
+    const revise = list.filter((r) => r.status === "revise").length;
+    const leaveDays = (leave || []).filter((r) => r.status === "approved").reduce((n, r) => n + daysInMonth(r.from, r.to, ym), 0);
+    const myHearings = (hearings || []).filter((h) => h.status === "scheduled" && h.date >= today);
+    const toConfirm = myHearings.filter((h) => !(h.confirmed || []).includes(me)).length;
+    const horizon = addDays(today, 7);
+    const open = (upcomingAll || [])
+      .filter((x) => !x.cancelled && x.date <= horizon && !(x.members || []).includes(me) && (x.members || []).length < (x.slots || 0))
+      .sort((a, b) => a.date.localeCompare(b.date) || (a.start || "").localeCompare(b.start || ""))
+      .slice(0, 4);
+    const agenda = [
+      ...live
+        .filter((x) => x.date >= today)
+        .map((x) => ({
+          id: `s-${x.id}`,
+          kind: "turno",
+          date: x.date,
+          time: x.start,
+          title: x.title || x.type,
+          sub: `${x.start}–${x.end} · ${x.type}`,
+          view: "turni",
+        })),
+      ...myHearings.map((h) => ({
+        id: `h-${h.id}`,
+        kind: "udienza",
+        date: h.date,
+        time: h.time,
+        title: h.type,
+        sub: `ore ${h.time} · ${h.place}`,
+        flag: (h.confirmed || []).includes(me) ? null : "Da confermare",
+        view: "udienze",
+      })),
+    ]
+      .sort((a, b) => a.date.localeCompare(b.date) || (a.time || "").localeCompare(b.time || ""))
+      .slice(0, 5);
+    return { done, week, approved, inReview, revise, leaveDays, toConfirm, open, agenda, next: agenda.find((a) => a.kind === "turno") || null };
+  }, [mine, upcomingAll, reports, leave, hearings, today, ym, me]);
 
-  const parts = [
-    { label: "Turni svolti", value: stats.done, color: "var(--seg-1)" },
-    { label: "Rapporti approvati", value: stats.approved, color: "var(--seg-2)" },
-    { label: "In revisione", value: stats.inReview, color: "var(--seg-3)" },
-    { label: "Giorni di permesso", value: stats.leaveDays, color: "var(--seg-4)" },
-  ];
-  const total = parts.reduce((n, p) => n + p.value, 0);
-  const loading = shifts === null || reports === null;
-
+  const info = rankInfo(profile.qualifica);
+  const nextRank = info && info.pos > 1 ? ALL_RANKS[info.pos - 2] : null;
   const ticks = promo ? Object.entries(promo.ticks || {}) : [];
   const ticksDone = ticks.filter(([, v]) => v).length;
   const initials = (profile.nome || "")
@@ -134,159 +166,258 @@ export default function HomeOverview({ profile, onSync, syncing, onManagePhotos 
     .slice(0, 2)
     .map((w) => w[0])
     .join("");
-  const when = (d, t) => {
-    const l = dayLabel(d);
-    return d === today ? `Oggi ${t || ""}`.trim() : d === addDays(today, 1) ? `Domani ${t || ""}`.trim() : `${l.weekday} ${l.day} ${l.month}`;
+  const d = new Date(now);
+  const dateLine = `${GIORNI[d.getDay()]} ${d.getDate()} ${MESI[d.getMonth()]}`;
+  const when = (iso) => {
+    if (iso === today) return "Oggi";
+    if (iso === addDays(today, 1)) return "Domani";
+    const l = dayLabel(iso);
+    return `${l.weekday} ${l.day} ${l.month}`;
   };
 
+  const loading = mine === null || reports === null || inbox === null;
+  const summary = [];
+  if (s.next) summary.push(`prossimo turno ${when(s.next.date).toLowerCase()} alle ${s.next.time}`);
+  if (unread.length) summary.push(plural(unread.length, "messaggio da leggere", "messaggi da leggere"));
+  if (s.revise) summary.push(plural(s.revise, "rapporto da correggere", "rapporti da correggere"));
+  if (s.toConfirm) summary.push(plural(s.toConfirm, "udienza da confermare", "udienze da confermare"));
+  const summaryText = loading
+    ? "Carico il tuo riepilogo…"
+    : summary.length
+      ? summary.join(" · ").replace(/^./, (c) => c.toUpperCase())
+      : "Niente in sospeso: posta letta e nessun rapporto da correggere.";
+
+  const kpis = [
+    { label: "Turni svolti", caption: `a ${MESI[d.getMonth()]}`, value: s.done, Icon: CalendarDays, tone: "blue", view: "turni" },
+    { label: "Rapporti approvati", caption: "questo mese", value: s.approved, Icon: ClipboardCheck, tone: "sky", view: "rapporti" },
+    {
+      label: "Rapporti in revisione",
+      caption: s.revise ? plural(s.revise, "da correggere", "da correggere") : "in attesa di esito",
+      value: s.inReview,
+      Icon: FileText,
+      tone: "violet",
+      view: "rapporti",
+    },
+    { label: "Giorni di permesso", caption: `a ${MESI[d.getMonth()]}`, value: s.leaveDays, Icon: ClipboardList, tone: "gold", view: "permessi" },
+  ];
+
   return (
-    <div className="hv2">
-      <p className="hv2-label">Il tuo profilo</p>
-      <div className="hv2-profile">
-        <span className="hv2-avatar">
-          {photo || profile.avatar ? <img src={photo || profile.avatar} alt="" /> : initials}
-          {canManagePhotos(profile.qualifica) && onManagePhotos ? (
-            <button type="button" className="hv2-avatar-edit" onClick={() => onManagePhotos(me)} aria-label="Cambia foto in-game" title="Cambia foto in-game">
-              <Camera size={11} strokeWidth={2.2} />
+    <div className="hv3">
+      {/* ---------- testata ---------- */}
+      <section className="hv3-hero">
+        <img className="hv3-hero-crest" src="/assets/stemma-polizia.png" alt="" aria-hidden="true" />
+        <div className="hv3-hero-top">
+          <div className="hv3-id">
+            <span className="hv3-avatar">
+              {photo || profile.avatar ? <img src={photo || profile.avatar} alt="" /> : initials}
+              {canManagePhotos(profile.qualifica) && onManagePhotos ? (
+                <button type="button" className="hv3-avatar-edit" onClick={() => onManagePhotos(me)} aria-label="Cambia foto in-game" title="Cambia foto in-game">
+                  <Camera size={11} strokeWidth={2.2} />
+                </button>
+              ) : null}
+            </span>
+            <div className="hv3-id-text">
+              <p className="hv3-date">{dateLine}</p>
+              <h2>{titleCase(profile.nome)}</h2>
+              <div className="hv3-id-meta">
+                <RankLine qualifica={profile.qualifica} className="hv3-rank" />
+                <span className="hv3-dot" aria-hidden="true" />
+                <span>{profile.matricola}</span>
+                {roleCount ? (
+                  <button type="button" className="hv3-roles-btn" onClick={() => setShowRoles(true)}>
+                    <UserRound size={12} strokeWidth={2.2} />
+                    {roleCount === 1 ? "1 ruolo" : `${roleCount} ruoli`}
+                  </button>
+                ) : null}
+              </div>
+            </div>
+          </div>
+          <button type="button" className="hv3-sync" onClick={onSync} disabled={syncing} aria-label="Aggiorna grado e ruoli" title="Aggiorna grado e ruoli">
+            <RefreshCw size={16} strokeWidth={1.9} className={syncing ? "is-spinning" : ""} />
+          </button>
+        </div>
+        <p className="hv3-summary">
+          <Bell size={14} strokeWidth={2} />
+          {summaryText}
+        </p>
+        <div className="hv3-actions">
+          {ACTIONS.map(({ label, Icon, view }) => (
+            <button key={view} type="button" onClick={() => openView(view)}>
+              <Icon size={16} strokeWidth={1.9} />
+              {label}
             </button>
-          ) : null}
-        </span>
-        <span className="hv2-profile-main">
-          <strong>{titleCase(profile.nome)}</strong>
-          <small>
-            {profile.matricola}
-            {profile.username ? ` · @${profile.username}` : ""}
-          </small>
-          <small className="hv2-rank-inline">{rankLabel(profile.qualifica)}</small>
-        </span>
-        <span className="hv2-rank">
-          <i aria-hidden="true" />
-          {rankLabel(profile.qualifica)}
-        </span>
-        <button type="button" className="hv2-round" onClick={onSync} disabled={syncing} aria-label="Aggiorna grado e ruoli" title="Aggiorna grado e ruoli">
-          <RefreshCw size={17} strokeWidth={1.9} className={syncing ? "is-spinning" : ""} />
-        </button>
-      </div>
+          ))}
+        </div>
+      </section>
 
-      <div className="hv2-row">
-        <article className="hv2-hero">
-          <div className="hv2-hero-head">
-            <div>
-              <h2>Stato di servizio</h2>
-              <small>
-                {MESI[Number(ym.slice(5)) - 1]} {ym.slice(0, 4)}
-              </small>
-            </div>
-            <button type="button" className="hv2-round is-dark" onClick={() => openView("fascicolo")} aria-label="Apri il Fascicolo Operatore">
-              <ArrowUpRight size={18} strokeWidth={1.9} />
+      {/* ---------- indicatori del mese ---------- */}
+      <section className="hv3-kpis" aria-label="Il tuo mese">
+        {kpis.map(({ label, caption, value, Icon, tone, view }) => (
+          <button key={label} type="button" className={`hv3-kpi is-${tone}`} onClick={() => openView(view)}>
+            <span className="hv3-kpi-icon">
+              <Icon size={18} strokeWidth={1.9} />
+            </span>
+            <span className="hv3-kpi-text">
+              <strong>{loading ? "…" : value}</strong>
+              <span>{label}</span>
+              <small>{caption}</small>
+            </span>
+          </button>
+        ))}
+      </section>
+
+      <div className="hv3-grid">
+        {/* ---------- agenda ---------- */}
+        <section className="hv3-card hv3-agenda">
+          <header>
+            <h3>In agenda</h3>
+            <button type="button" className="hv3-link" onClick={() => openView("turni")}>
+              Tutti i turni <ChevronRight size={14} strokeWidth={2} />
             </button>
-          </div>
-          <div className="hv2-hero-body">
-            <div className="hv2-donut">
-              <Donut parts={parts} total={total} />
-              <div className="hv2-donut-center">
-                <small>Attività del mese</small>
-                <strong>{loading ? "…" : total}</strong>
-              </div>
-            </div>
-            <div className="hv2-legend">
-              {parts.map((p) => (
-                <div key={p.label} style={{ "--c": p.color }}>
-                  <span>{p.label}</span>
-                  <strong>{loading ? "…" : p.value}</strong>
-                </div>
-              ))}
-            </div>
-          </div>
-        </article>
-
-        <article className="hv2-promo">
-          <div className="hv2-promo-head">
-            <div>
-              <p className="hv2-kicker">Vaglio Promozioni</p>
-              <h2>Verso la prossima promozione</h2>
-            </div>
-            {promo && ticks.length ? <span className="hv2-pill is-accent">{`${ticksDone}/${ticks.length}`}</span> : null}
-          </div>
-          {!sheet.configured ? (
-            <p className="hv2-empty">
-              Il foglio del personale non è ancora collegato: qui vedrai i giorni dall&apos;ultima promozione e le valutazioni ottenute.
-            </p>
-          ) : promo ? (
-            <>
-              <div className="hv2-promo-figure">
-                <strong>{promo.giorni}</strong>
-                <span>giorni dall&apos;ultima promozione</span>
-              </div>
-              <div className="hv2-bar">
-                <i style={{ width: `${ticks.length ? (ticksDone / ticks.length) * 100 : 0}%` }} />
-              </div>
-              <div className="hv2-bar-foot">
-                <span>Ultima promozione: {promo.ultima || "—"}</span>
-                <b>{promo.stato || `${ticksDone} valutazioni su ${ticks.length}`}</b>
-              </div>
-              <div className="hv2-evals">
-                {ticks.map(([k, v]) => (
-                  <span key={k} className={`hv2-eval${v ? " is-done" : ""}`}>
-                    {v ? <Check size={13} strokeWidth={2.6} /> : null}
-                    {k}
-                  </span>
-                ))}
-              </div>
-            </>
-          ) : sheet.loading || sheet.configLoading || (!sheet.data && !sheet.error) ? (
-            <p className="hv2-empty">Lettura del foglio del personale…</p>
-          ) : sheet.error ? (
-            <p className="hv2-empty">Il foglio del personale non risponde in questo momento. Riprova più tardi.</p>
+          </header>
+          {s.agenda.length ? (
+            <ul className="hv3-list">
+              {s.agenda.map((a) => {
+                const l = dayLabel(a.date);
+                return (
+                  <li key={a.id}>
+                    <button type="button" onClick={() => openView(a.view)}>
+                      <span className={`hv3-day is-${a.kind}`}>
+                        <small>{l.weekday}</small>
+                        <strong>{l.day}</strong>
+                      </span>
+                      <span className="hv3-item-text">
+                        <strong>{a.title}</strong>
+                        <small>
+                          {when(a.date)} · {a.sub}
+                        </small>
+                      </span>
+                      {a.flag ? <span className="hv3-flag">{a.flag}</span> : <ChevronRight size={16} strokeWidth={1.8} className="hv3-chev" />}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
           ) : (
-            <p className="hv2-empty">Non risulti nel Vaglio Promozioni del foglio del personale.</p>
+            <p className="hv3-empty">{loading ? "Caricamento…" : "Non hai turni né udienze in programma."}</p>
           )}
-        </article>
+
+          <h4 className="hv3-subtitle">Turni con posti liberi · prossimi 7 giorni</h4>
+          {s.open.length ? (
+            <ul className="hv3-list">
+              {s.open.map((x) => {
+                const free = (x.slots || 0) - (x.members || []).length;
+                const l = dayLabel(x.date);
+                return (
+                  <li key={x.id}>
+                    <button type="button" onClick={() => openView("turni")}>
+                      <span className="hv3-day is-open">
+                        <small>{l.weekday}</small>
+                        <strong>{l.day}</strong>
+                      </span>
+                      <span className="hv3-item-text">
+                        <strong>{x.title || x.type}</strong>
+                        <small>
+                          {when(x.date)} · {x.start}–{x.end} · {x.type}
+                        </small>
+                      </span>
+                      <span className="hv3-seats">{plural(free, "posto", "posti")}</span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <p className="hv3-empty">{upcomingAll === null ? "Caricamento…" : "Nessun turno con posti liberi nei prossimi giorni."}</p>
+          )}
+        </section>
+
+        <div className="hv3-side">
+          {/* ---------- novità ---------- */}
+          <section className="hv3-card">
+            <header>
+              <h3>Novità</h3>
+              {unread.length ? (
+                <button type="button" className="hv3-link" onClick={() => openView("posta")}>
+                  Posta · {unread.length} <ChevronRight size={14} strokeWidth={2} />
+                </button>
+              ) : null}
+            </header>
+            {news && news.length ? (
+              <ul className="hv3-news">
+                {news.slice(0, 5).map((n) => {
+                  const Icon = KIND_ICON[n.kind] || Bell;
+                  return (
+                    <li key={n.id}>
+                      <button type="button" onClick={() => n.view && openView(n.view, n.param || undefined)}>
+                        <span className={`hv3-news-icon is-${n.kind}`}>
+                          <Icon size={14} strokeWidth={2} />
+                        </span>
+                        <span className="hv3-item-text">
+                          <strong>{n.title}</strong>
+                          <small>
+                            {n.byNome ? `${titleCase(n.byNome)} · ` : ""}
+                            {timeAgo(tsMillis(n.createdAt), now)}
+                          </small>
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              <p className="hv3-empty">{news === null ? "Caricamento…" : "Nessuna novità negli ultimi 30 giorni."}</p>
+            )}
+          </section>
+
+          {/* ---------- carriera ---------- */}
+          <section className="hv3-card hv3-career">
+            <header>
+              <h3>Carriera</h3>
+              {promo && ticks.length ? <span className="hv3-pill">{`${ticksDone}/${ticks.length} valutazioni`}</span> : null}
+            </header>
+            <div className="hv3-career-rank">
+              <RankLine qualifica={profile.qualifica} className="hv3-rank-big" />
+              {info ? (
+                <small>
+                  {info.tierName} · {info.pos}° grado su {info.total}
+                </small>
+              ) : null}
+            </div>
+            {promo ? (
+              <>
+                <div className="hv3-bar">
+                  <i style={{ width: `${ticks.length ? (ticksDone / ticks.length) * 100 : 0}%` }} />
+                </div>
+                <p className="hv3-career-line">
+                  <b>{promo.giorni}</b> giorni dall&apos;ultima promozione{promo.stato ? ` · ${promo.stato}` : ""}
+                </p>
+              </>
+            ) : null}
+            <p className="hv3-career-next">
+              {nextRank ? (
+                <>
+                  Prossimo grado <b>{nextRank}</b>
+                </>
+              ) : (
+                "Hai raggiunto il grado più alto."
+              )}
+            </p>
+          </section>
+        </div>
       </div>
 
-      <div className="hv2-title-row">
-        <h2 className="hv2-title">Da fare oggi</h2>
-        <button type="button" className="hv2-link" onClick={() => document.getElementById("servizi")?.scrollIntoView({ behavior: "smooth" })}>
-          Tutti i servizi
-        </button>
-      </div>
-      <div className="hv2-tiles">
-        <Tile
-          Icon={Mail}
-          label="Posta Interna"
-          value={inbox === null ? "…" : unread.length}
-          unit="da leggere"
-          pill={unread.length ? `${unread.length} ${unread.length === 1 ? "nuovo" : "nuovi"}` : "Tutto letto"}
-          tone={unread.length ? "is-accent" : "is-ok"}
-          onClick={() => openView("posta")}
-        />
-        <Tile
-          Icon={ClipboardCheck}
-          label="Revisione Rapporti"
-          value={reports === null ? "…" : stats.revise || stats.inReview}
-          unit={stats.revise ? "da correggere" : "in revisione"}
-          pill={stats.revise ? "Da correggere" : "In regola"}
-          tone={stats.revise ? "is-warn" : "is-ok"}
-          onClick={() => openView("rapporti")}
-        />
-        <Tile
-          Icon={CalendarDays}
-          label="Prossimo turno"
-          value={shifts === null ? "…" : stats.next ? when(stats.next.date, stats.next.start) : "—"}
-          unit={stats.next ? (stats.next.date === today || stats.next.date === addDays(today, 1) ? stats.next.type : `${stats.next.start} · ${stats.next.type}`) : "nessun turno prenotato"}
-          pill={`${stats.week} in settimana`}
-          onClick={() => openView("turni")}
-        />
-        <Tile
-          Icon={CalendarClock}
-          label="Udienze"
-          value={hearings === null ? "…" : stats.toConfirm || (stats.nextHearing ? when(stats.nextHearing.date, stats.nextHearing.time) : 0)}
-          unit={stats.toConfirm ? "da confermare" : stats.nextHearing ? "prossima udienza" : "convocazioni"}
-          pill={stats.toConfirm ? "Da confermare" : "Nessuna in sospeso"}
-          tone={stats.toConfirm ? "is-warn" : "is-ok"}
-          onClick={() => openView("udienze")}
-        />
-      </div>
+      <AnimatePresence>
+        {showRoles ? (
+          <Dialog key="roles" title={`Ruoli Discord · ${roleCount}`} kicker={titleCase(profile.nome)} onClose={() => setShowRoles(false)}>
+            <ul className="hv3-roles-list">
+              {roles.map((role, i) => (
+                <RoleChip key={role.id} role={role} index={i} />
+              ))}
+            </ul>
+          </Dialog>
+        ) : null}
+      </AnimatePresence>
     </div>
   );
 }
