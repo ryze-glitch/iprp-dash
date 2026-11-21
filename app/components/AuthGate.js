@@ -5,6 +5,7 @@ import { AnimatePresence } from "framer-motion";
 import { doc, getDoc, onSnapshot } from "firebase/firestore";
 import { db } from "@/lib/firebaseClient";
 import { GUILD_ID } from "@/lib/discordRoles";
+import { authorizeUrl } from "@/lib/discordAuth";
 import Sidebar from "./Sidebar";
 import { NEW_HOME } from "@/lib/features";
 import { HR_OWNER_ID } from "@/lib/hr";
@@ -15,6 +16,7 @@ import LoginScreen from "./LoginScreen";
 import { useBuildWatcher } from "./useBuildWatcher";
 
 const STORAGE_KEY = "iprp_profile";
+const SSO_KEY = "iprp_sso_tentativo"; // evita cicli: un solo tentativo silenzioso per andata e ritorno
 // Aumentare ad ogni cambio di forma del profilo salvato (nuovi campi letti
 // dai componenti): invalida automaticamente le sessioni vecchie invece di
 // lasciarle "mancanti" di feature finché l'utente non fa logout a mano.
@@ -215,6 +217,17 @@ export default function AuthGate() {
 
   useEffect(() => {
     const hash = window.location.hash;
+    const query = new URLSearchParams(window.location.search);
+    const tornatoConErrore = query.has("error") || hash.includes("error=");
+    if (hash.includes("access_token=") || tornatoConErrore) {
+      try { sessionStorage.removeItem(SSO_KEY); } catch { /* storage non disponibile */ }
+    }
+    if (tornatoConErrore) {
+      // l'accesso silenzioso non era possibile (app mai autorizzata o Discord senza sessione): schermata normale
+      window.history.replaceState(null, "", window.location.pathname);
+      setState({ status: "unauthenticated", profile: null, reason: null });
+      return;
+    }
     if (hash.includes("access_token=")) {
       const params = new URLSearchParams(hash.slice(1));
       const accessToken = params.get("access_token");
@@ -234,9 +247,18 @@ export default function AuthGate() {
     const stored = loadStoredProfile();
     if (stored) {
       setState({ status: "authenticated", profile: stored, reason: null });
-    } else {
-      setState({ status: "unauthenticated", profile: null, reason: null });
+      return;
     }
+    // Arrivo dal sito della Polizia (?sso=1): accesso Discord silenzioso, senza secondo login.
+    let giaProvato = false;
+    try { giaProvato = sessionStorage.getItem(SSO_KEY) === "1"; } catch { /* storage non disponibile */ }
+    if (query.get("sso") === "1" && !giaProvato) {
+      try { sessionStorage.setItem(SSO_KEY, "1"); } catch { /* storage non disponibile */ }
+      window.location.replace(authorizeUrl({ silent: true }));
+      return; // resta sulla schermata vuota finché Discord risponde
+    }
+    if (query.has("sso")) window.history.replaceState(null, "", window.location.pathname);
+    setState({ status: "unauthenticated", profile: null, reason: null });
   }, [applyResult]);
 
   function handleLogout() {
