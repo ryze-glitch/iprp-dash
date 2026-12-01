@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { AnimatePresence } from "framer-motion";
-import { doc, getDoc, onSnapshot } from "firebase/firestore";
+import { doc, getDoc, onSnapshot, serverTimestamp, setDoc } from "firebase/firestore";
+import { detectPlatform, isStandalone } from "@/lib/appUsage";
 import { db } from "@/lib/firebaseClient";
 import { GUILD_ID } from "@/lib/discordRoles";
 import Sidebar from "./Sidebar";
@@ -117,7 +118,24 @@ async function completeLogin(accessToken, { remember = false } = {}) {
     version: PROFILE_VERSION,
   };
   storeProfile(profile);
+  markLogin(profile);
   return { profile };
+}
+
+// Ultimo accesso con Discord: si salva in appUsage/<ID Discord> (mai bloccante).
+function markLogin(profile) {
+  setDoc(
+    doc(db, "appUsage", profile.discordId),
+    {
+      nome: profile.nome || "",
+      matricola: profile.matricola || "",
+      platform: detectPlatform(),
+      standalone: isStandalone(),
+      lastSeenAt: serverTimestamp(),
+      lastLoginAt: serverTimestamp(),
+    },
+    { merge: true }
+  ).catch(() => {});
 }
 
 // Rilegge grado/matricola dal roster e i ruoli da Discord senza toccare

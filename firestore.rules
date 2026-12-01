@@ -25,7 +25,7 @@ service cloud.firestore {
     match /appUsage/{discordId} {
       allow read: if true;
       allow create: if inRoster(discordId)
-        && request.resource.data.keys().hasOnly(["nome", "matricola", "platform", "standalone", "lastSeenAt", "lastStandaloneAt", "installedAt"])
+        && request.resource.data.keys().hasOnly(["nome", "matricola", "platform", "standalone", "lastSeenAt", "lastStandaloneAt", "installedAt", "lastLoginAt"])
         && request.resource.data.keys().hasAll(["nome", "matricola", "platform", "standalone", "lastSeenAt"])
         && textOk(request.resource.data.nome, 0, 80)
         && textOk(request.resource.data.matricola, 0, 40)
@@ -33,16 +33,18 @@ service cloud.firestore {
         && request.resource.data.standalone is bool
         && request.resource.data.lastSeenAt == request.time
         && (!("lastStandaloneAt" in request.resource.data) || request.resource.data.lastStandaloneAt == request.time)
-        && (!("installedAt" in request.resource.data) || request.resource.data.installedAt == request.time);
+        && (!("installedAt" in request.resource.data) || request.resource.data.installedAt == request.time)
+        && (!("lastLoginAt" in request.resource.data) || request.resource.data.lastLoginAt == request.time);
       allow update: if inRoster(discordId)
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["nome", "matricola", "platform", "standalone", "lastSeenAt", "lastStandaloneAt", "installedAt"])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["nome", "matricola", "platform", "standalone", "lastSeenAt", "lastStandaloneAt", "installedAt", "lastLoginAt"])
         && textOk(request.resource.data.nome, 0, 80)
         && textOk(request.resource.data.matricola, 0, 40)
         && request.resource.data.platform in ["Computer", "Android", "iPhone/iPad"]
         && request.resource.data.standalone is bool
         && request.resource.data.lastSeenAt == request.time
         && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(["lastStandaloneAt"]) || request.resource.data.lastStandaloneAt == request.time)
-        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(["installedAt"]) || request.resource.data.installedAt == request.time);
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(["installedAt"]) || request.resource.data.installedAt == request.time)
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(["lastLoginAt"]) || request.resource.data.lastLoginAt == request.time);
       allow delete: if false;
     }
 
