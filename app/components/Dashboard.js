@@ -19,7 +19,7 @@ import WelcomeTour from "./sections/guide/WelcomeTour";
 import { isManager } from "@/lib/perm";
 import { useAccess, useRoleAccessSync, useRoster } from "./hr/useHr";
 import { openView, useRoute } from "./useView";
-import { NEW_HOME, isComingSoon } from "@/lib/features";
+import { NEW_HOME, isBeta, isComingSoon } from "@/lib/features";
 import HomeOverview from "./home/HomeOverview";
 import NavSidebar from "./NavSidebar";
 import { useUnreadMail } from "./sections/mail/useMail";
@@ -245,6 +245,7 @@ export default function Dashboard({ profile, ownerMode = false, onLogout, onSync
                       index={i}
                       {...item}
                       locked={item.view in restricted ? !restricted[item.view] : item.locked}
+                      beta={Boolean(item.view) && isBeta(item.view)}
                       soon={!item.view || !SECTIONS[item.view] || isComingSoon(item.view)}
                       onOpen={item.view && SECTIONS[item.view] && !isComingSoon(item.view) ? () => openView(item.view) : undefined}
                     />

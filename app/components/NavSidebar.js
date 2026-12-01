@@ -26,7 +26,7 @@ const MAIN = [
   { view: "home", label: "Home", Icon: Home },
   { view: "posta", label: "Posta Interna", Icon: Mail, count: "mail" },
   { view: "turni", label: "Turni di Servizio", Icon: CalendarDays },
-  { view: "rapporti", label: "Revisione Rapporti", Icon: ClipboardCheck },
+  { view: "rapporti", label: "Revisione Rapporti", Icon: ClipboardCheck, beta: true },
   { view: "permessi", label: "Richieste Permesso", Icon: ClipboardList },
   { view: "udienze", label: "Udienze", Icon: CalendarClock },
   { view: "formazione", label: "Formazione", Icon: GraduationCap },

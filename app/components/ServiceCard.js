@@ -15,7 +15,7 @@ function trackPointer(e) {
   });
 }
 
-export default function ServiceCard({ icon, title, desc, locked, soon, index = 0, onOpen }) {
+export default function ServiceCard({ icon, title, desc, locked, soon, beta, index = 0, onOpen }) {
   const Icon = ICONS[icon];
   const clickable = Boolean(onOpen) && !locked && !soon;
   const Tag = clickable ? "button" : "div";
@@ -29,7 +29,7 @@ export default function ServiceCard({ icon, title, desc, locked, soon, index = 0
       <div className="service-card-icon">
         <Icon size={18} strokeWidth={1.8} />
       </div>
-      <h3 className="service-card-title">{title}</h3>
+      <h3 className="service-card-title">{title}{beta ? <span className="beta-badge beta-badge--nav">BETA</span> : null}</h3>
       <p className="service-card-desc">{desc}</p>
       {soon ? (
         <span className="service-card-lock">

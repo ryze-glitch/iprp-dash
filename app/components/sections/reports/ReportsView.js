@@ -1115,6 +1115,7 @@ export default function ReportsView({ profile, roster, param }) {
   return (
     <div className="section">
       <div className="section-toolbar">
+        <span className="beta-badge" title="Sezione in prova">BETA</span>
         <div className="tabs" role="tablist">
           {!tabs.length ? (
             <span className="tab is-active">
