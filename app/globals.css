@@ -11096,3 +11096,6 @@ button.gx-chip {
 .hier-row:first-child .hier-grade {
   margin-top: 4px;
 }
+
+.service-card { position: relative; }
+.service-card-beta { position: absolute; top: 14px; right: 14px; margin: 0; }

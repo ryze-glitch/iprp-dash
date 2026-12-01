@@ -29,7 +29,8 @@ export default function ServiceCard({ icon, title, desc, locked, soon, beta, ind
       <div className="service-card-icon">
         <Icon size={18} strokeWidth={1.8} />
       </div>
-      <h3 className="service-card-title">{title}{beta ? <span className="beta-badge beta-badge--nav">BETA</span> : null}</h3>
+      {beta ? <span className="beta-badge service-card-beta">BETA</span> : null}
+      <h3 className="service-card-title">{title}</h3>
       <p className="service-card-desc">{desc}</p>
       {soon ? (
         <span className="service-card-lock">

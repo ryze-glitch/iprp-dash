@@ -100,7 +100,7 @@ const isHrMember = async (env, s) => isOwner(s) || s.roles.includes(ROLE_ADDETTO
 const isStaff = async (env, s) => isOwner(s) || s.roles.includes(ROLE_ADDETTO) || s.roles.includes(ROLE_FUNZIONARIO) || (await accessoAttivo(env, "staffAccess", s.id));
 
 async function puoLeggere(env, s, col, id) {
-  const libere = ["roster", "meta", "gerarchiaFoglio", "hrAccess", "invAccess", "staffAccess", "hrEquipment", "staffShifts", "presence", "regulations", "regolamento", "regConfig", "agentPhotos", "notifications", "notifState"];
+  const libere = ["roster", "meta", "gerarchiaFoglio", "hrAccess", "invAccess", "staffAccess", "hrEquipment", "staffShifts", "presence", "regulations", "regolamento", "regConfig", "agentPhotos", "notifications", "notifState", "reports", "formReviews", "reportConfig"];
   if (libere.includes(col)) return true;
   if (col === "hrConfig") return id === "equipCounter" || (await isHrMember(env, s)) || (await isStaff(env, s));
   if (col === "appUsage" || col === "auditLog") return isOwner(s);
@@ -180,6 +180,76 @@ async function puoScrivere(env, s, w, now) {
       const permessi = ["date", "start", "end", "minutes", "rapporto", "messageId", "editedAt", "editCount", "editedBy"];
       if (old.by === s.id && !old.deleted && (old.editCount || 0) === 0 && entro && cambiati.every((k) => permessi.includes(k)) && next.editCount === 1) {
         if (!giorno(next.date) || !minuti(next.start) || !minuti(next.end)) nega("data o orari non validi");
+        return;
+      }
+      return nega();
+    }
+    case "reportConfig":
+      if (id !== "main" || !isOwner(s)) nega("solo il responsabile");
+      if (!/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(next.webAppUrl || "")) nega("indirizzo non valido");
+      return;
+    case "reports": {
+      const RATING = ["", "eccellente", "corretto", "parziale", "errato"];
+      const ESITI = ["approved", "revise", "rejected"];
+      if (!old) {
+        if (next.by !== s.id) nega("by non corrisponde");
+        if (next.status !== "submitted" || next.revision !== 1) nega("rapporto non valido");
+        if (!tsOk(next.createdAt) || !tsOk(next.updatedAt)) nega("date non valide");
+        return;
+      }
+      const solo = (lista) => cambiati.every((k) => lista.includes(k));
+      // prima valutazione
+      if (old.status === "submitted" && ESITI.includes(next.status) && solo(["status", "rating", "reviewedBy", "reviewedNome", "reviewNote", "reviewedAt", "discordUrl", "reviewEdits", "batch"])) {
+        if (!(await isStaff(env, s)) || next.reviewedBy !== s.id) nega("solo Addetti e Funzionari");
+        if (next.reviewedBy === old.by) nega("non sul proprio rapporto");
+        if (!RATING.includes(next.rating || "") || (next.reviewEdits || 0) !== 0 || String(next.reviewNote || "").length > 1000) nega("valutazione non valida");
+        return;
+      }
+      // una sola modifica della valutazione, stesso revisore, entro 15 minuti
+      if (ESITI.includes(old.status) && ESITI.includes(next.status) && solo(["status", "rating", "reviewNote", "discordUrl", "reviewEdits", "reviewEditedBy", "reviewEditedAt"])) {
+        if (s.id !== old.reviewedBy || next.reviewEditedBy !== old.reviewedBy) nega("solo chi ha valutato");
+        if ((old.reviewEdits || 0) !== 0 || next.reviewEdits !== 1) nega("già modificata");
+        if (!(tsOk(old.reviewedAt) && now < old.reviewedAt.__ts + 15 * 60000)) nega("tempo scaduto");
+        if (!RATING.includes(next.rating || "") || String(next.reviewNote || "").length > 1000) nega("valutazione non valida");
+        return;
+      }
+      // annullamento: solo il responsabile
+      if (ESITI.includes(old.status) && next.status === "submitted" && solo(["status", "rating", "reviewNote", "discordUrl", "reviewEdits", "annulledBy", "annulledAt"])) {
+        if (!isOwner(s) || next.annulledBy !== s.id) nega("solo il responsabile");
+        return;
+      }
+      // chi ha scritto il rapporto lo corregge dopo una richiesta di revisione
+      if (old.status === "revise" && next.status === "submitted" && solo(["type", "title", "date", "place", "involved", "body", "start", "end", "desk", "status", "revision", "updatedAt"])) {
+        if (old.by !== s.id) nega("solo l'autore");
+        if (next.revision !== (old.revision || 1) + 1) nega("revisione non valida");
+        return;
+      }
+      return nega();
+    }
+    case "formReviews": {
+      const RATING = ["", "eccellente", "corretto", "parziale", "errato"];
+      const ESITI = ["approved", "revise", "rejected"];
+      const valida = (d) =>
+        ESITI.includes(d.status) && RATING.includes(d.rating || "") && typeof d.author === "string" && d.author.length <= 25 && typeof d.reviewedNome === "string" && String(d.reviewNote || "").length <= 1000 && String(d.discordUrl || "").length <= 200 && String(d.batch || "").length <= 40;
+      const nuova = () => {
+        if (!valida(next) || next.reviewedBy !== s.id || next.reviewedBy === next.author) nega("valutazione non valida");
+      };
+      if (!old) {
+        if (!(await isStaff(env, s))) nega("solo Addetti e Funzionari");
+        return nuova();
+      }
+      if (old.status === "annulled") {
+        if (!(await isStaff(env, s))) nega("solo Addetti e Funzionari");
+        return nuova();
+      }
+      if (ESITI.includes(old.status) && next.status === "annulled") {
+        if (!isOwner(s) || next.annulledBy !== s.id || next.author !== old.author) nega("solo il responsabile");
+        return;
+      }
+      if (ESITI.includes(old.status) && ESITI.includes(next.status)) {
+        if (s.id !== old.reviewedBy || next.reviewedBy !== old.reviewedBy || next.author !== old.author) nega("solo chi ha valutato");
+        if (!valida(next) || (old.edits || 0) !== 0 || next.edits !== 1) nega("modifica non valida");
+        if (!(tsOk(old.reviewedAt) && now < old.reviewedAt.__ts + 15 * 60000)) nega("tempo scaduto");
         return;
       }
       return nega();
@@ -383,6 +453,13 @@ export default {
       }
       if (url.pathname === "/api/logout") {
         return json({ ok: true }, 200, { "Set-Cookie": "sid=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0" });
+      }
+      // lettura pubblica per lo script Google del modulo rapporti (stessi dati che prima erano pubblici su Firestore)
+      const pub = url.pathname.match(/^\/api\/pub\/([A-Za-z]+)\/([^/]+)$/);
+      if (pub && request.method === "GET") {
+        if (!["roster", "staffAccess", "formReviews", "reports"].includes(pub[1])) return errore(403, "non permesso");
+        const d = await leggi(env, pub[1], decodeURIComponent(pub[2]));
+        return d ? json({ exists: true, data: d.data }) : json({ exists: false });
       }
       const s = await leggiSessione(env, request);
       if (!s) return errore(401, "accesso richiesto");
