@@ -18,6 +18,7 @@ import {
   Network,
   Search,
   TrendingUp,
+  PenLine,
 } from "lucide-react";
 import { openView } from "./useView";
 import { isComingSoon } from "@/lib/features";
@@ -27,6 +28,7 @@ const MAIN = [
   { view: "posta", label: "Posta Interna", Icon: Mail, count: "mail" },
   { view: "turni", label: "Turni di Servizio", Icon: CalendarDays },
   { view: "rapporti", label: "Revisione Rapporti", Icon: ClipboardCheck, beta: true },
+  { view: "assistente", label: "Assistente Rapporti", Icon: PenLine, beta: true },
   { view: "permessi", label: "Richieste Permesso", Icon: ClipboardList },
   { view: "udienze", label: "Udienze", Icon: CalendarClock },
   { view: "formazione", label: "Formazione", Icon: GraduationCap },

@@ -1006,6 +1006,17 @@ export default function ReportsView({ profile, roster, param }) {
   const [q, setQ] = useState("");
   const [openId, setOpenId] = useState(null);
   const [editor, setEditor] = useState(null);
+  // bozza arrivata dall'Assistente Rapporti: apre subito il modulo già compilato
+  useEffect(() => {
+    try {
+      const raw = sessionStorage.getItem("iprp_assistente_prefill");
+      if (!raw) return;
+      sessionStorage.removeItem("iprp_assistente_prefill");
+      setEditor({ prefill: JSON.parse(raw) });
+    } catch {
+      /* niente bozza */
+    }
+  }, []);
   const [flash, setFlash] = useState(null);
   // correzione multipla: selezione dei rapporti e finestra di invio
   const [multi, setMulti] = useState(false);

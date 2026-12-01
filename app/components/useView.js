@@ -13,6 +13,7 @@ export const VIEW_HASH = {
   permessi: "richieste-permesso",
   turni: "turni-di-servizio",
   rapporti: "revisione-rapporti",
+  assistente: "assistente-rapporti",
   udienze: "udienze",
   formazione: "formazione",
   fascicolo: "fascicolo-operatore",

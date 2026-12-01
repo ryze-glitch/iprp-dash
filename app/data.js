@@ -14,6 +14,13 @@ export const services = [
   },
   {
     category: "reparti",
+    icon: "PenLine",
+    title: "Assistente Rapporti",
+    desc: "Scrivi il rapporto di servizio passo passo",
+    view: "assistente",
+  },
+  {
+    category: "reparti",
     icon: "Search",
     title: "Investigativa",
     desc: "Ricerca cittadini e dossier",

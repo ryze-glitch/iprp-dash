@@ -13,6 +13,7 @@ import PromotionsView from "./promotions/PromotionsView";
 import AuditView from "./audit/AuditView";
 import StatsView from "./stats/StatsView";
 import GuideView from "./guide/GuideView";
+import AssistenteRapporti from "./assistente/AssistenteRapporti";
 
 // Intestazione e contenuto di ogni sezione aperta dalla dashboard.
 // title: [parte normale, parte in accento]
@@ -46,6 +47,11 @@ export const SECTIONS = {
     title: ["Revisione", "Rapporti"],
     sub: "Rapporti e verbali di servizio: scrivili, inviali in revisione e seguine l'esito.",
     Component: ReportsView,
+  },
+  assistente: {
+    title: ["Assistente", "Rapporti"],
+    sub: "Compila il rapporto di servizio evento per evento, con frasi rapide per ogni reparto.",
+    Component: AssistenteRapporti,
   },
   udienze: {
     title: ["", "Udienze"],

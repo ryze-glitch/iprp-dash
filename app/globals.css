@@ -11099,3 +11099,41 @@ button.gx-chip {
 
 .service-card { position: relative; }
 .service-card-beta { position: absolute; top: 14px; right: 14px; margin: 0; }
+
+/* Assistente Rapporti */
+.ar { display: flex; flex-direction: column; gap: 16px; }
+.ar-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.ar-intro { margin: 0; max-width: 640px; color: var(--ink-dim); font-size: 13px; line-height: 1.5; }
+.ar-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.ar-grid { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.ar-count { margin-left: auto; font-size: 11px; font-weight: 500; color: var(--c-accent-ink); background: color-mix(in srgb, var(--accent) 14%, transparent); padding: 3px 9px; border-radius: 999px; }
+.ar-gruppo { display: flex; flex-direction: column; gap: 8px; }
+.ar-gtitolo { font-size: 10.5px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-dim); border-bottom: 1px solid var(--line); padding-bottom: 6px; }
+.ar-tabs, .ar-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.ar-tab, .ar-chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: 999px; padding: 7px 12px; background: color-mix(in srgb, var(--ink) 4%, transparent); color: var(--ink); font: inherit; font-size: 12.5px; font-weight: 500; cursor: pointer; transition: background 0.15s, border-color 0.15s; }
+.ar-tab:hover, .ar-chip:hover { background: color-mix(in srgb, var(--ink) 9%, transparent); }
+.ar-tab.is-on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.ar-chip { border-style: dashed; }
+.ar-chip.is-on { border-style: solid; border-color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); }
+.ar-campi { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.ar-campi .is-largo { grid-column: 1 / -1; }
+.ar-campi label, .ar-add label { display: flex; flex-direction: column; gap: 5px; font-size: 11.5px; color: var(--ink-dim); }
+.ar-campi input, .ar-add input { border: 1px solid var(--line); background: var(--field); color: var(--ink); border-radius: 8px; padding: 9px 11px; font: inherit; font-size: 13px; }
+.ar-campi input:focus, .ar-add input:focus { outline: none; border-color: var(--accent); background: var(--field-focus); }
+.ar-add { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
+.ar-add .is-grow { flex: 1 1 200px; }
+.ar-annulla { align-self: flex-start; }
+.ar-log { display: flex; flex-direction: column; gap: 6px; }
+.ar-vuoto { border: 1px dashed var(--line); border-radius: 10px; padding: 18px; text-align: center; font-size: 12.5px; color: var(--ink-dim); }
+.ar-riga { display: flex; align-items: flex-start; gap: 10px; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; font-size: 13px; }
+.ar-riga time { font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 12px; color: var(--c-accent-ink); padding-top: 1px; }
+.ar-riga span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.ar-riga em { font-style: normal; margin-right: 6px; }
+.ar-riga button { border: 0; background: transparent; color: var(--ink-dim); cursor: pointer; padding: 3px; border-radius: 6px; display: inline-flex; }
+.ar-riga button:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 8%, transparent); }
+.ar-anteprima { display: flex; flex-direction: column; gap: 10px; position: sticky; top: 12px; }
+.ar-live { align-self: flex-start; font-size: 11.5px; font-weight: 600; color: var(--c-ok); background: color-mix(in srgb, var(--c-ok) 12%, transparent); border: 1px solid color-mix(in srgb, var(--c-ok) 30%, transparent); padding: 5px 11px; border-radius: 999px; }
+.ar-carta { border: 1px solid var(--line); border-top: 3px solid var(--accent); border-radius: 12px; background: color-mix(in srgb, var(--bg) 94%, white 3%); padding: 16px; max-height: 70vh; overflow: auto; }
+.ar-carta-titolo { text-align: center; font-size: 10.5px; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: var(--c-accent-ink); padding-bottom: 10px; margin-bottom: 12px; border-bottom: 1px dashed var(--line); }
+.ar-carta pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 12.5px; line-height: 1.6; color: var(--ink); }
+@media (max-width: 900px) { .ar-grid { grid-template-columns: 1fr; } .ar-anteprima { position: static; } .ar-campi { grid-template-columns: 1fr; } }
