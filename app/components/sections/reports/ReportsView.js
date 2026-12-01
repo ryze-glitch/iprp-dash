@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import AssistenteRapporti from "../assistente/AssistenteRapporti";
 import { AnimatePresence, motion } from "framer-motion";
 import { addDoc, collection, doc, serverTimestamp, setDoc, updateDoc, where } from "@/lib/db";
 import { Check, ClipboardList, Copy, FilePen, Link2, ListChecks, Printer, FileText, Inbox, Library, MapPin, Plus, RefreshCw, RotateCcw, Search, Users, X } from "lucide-react";
@@ -320,6 +321,20 @@ function Editor({ profile, roster, report, prefill, onClose }) {
         <Field label="Agenti coinvolti">
           <AgentMultiPicker roster={(roster || []).filter((a) => a.id !== profile.discordId)} value={involved} onChange={setInvolved} />
         </Field>
+        {isService ? (
+          <details className="ar-dettagli">
+            <summary>Genera gli eventi con l'Assistente Rapporti</summary>
+            <AssistenteRapporti
+              embedded
+              onApply={(r) => {
+                setBody(r.body);
+                if (r.start) setStart(r.start);
+                if (r.end) setEnd(r.end);
+                if (r.desk) setDesk(r.desk);
+              }}
+            />
+          </details>
+        ) : null}
         <RichText
           label={isService ? "Elenco e descrizione dettagliata degli eventi" : "Descrizione dei fatti"}
           value={body}

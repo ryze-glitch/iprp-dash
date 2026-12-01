@@ -11137,3 +11137,14 @@ button.gx-chip {
 .ar-carta-titolo { text-align: center; font-size: 10.5px; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: var(--c-accent-ink); padding-bottom: 10px; margin-bottom: 12px; border-bottom: 1px dashed var(--line); }
 .ar-carta pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 12.5px; line-height: 1.6; color: var(--ink); }
 @media (max-width: 900px) { .ar-grid { grid-template-columns: 1fr; } .ar-anteprima { position: static; } .ar-campi { grid-template-columns: 1fr; } }
+
+.ar-dettagli { border: 1px solid var(--line); border-radius: 10px; padding: 0; background: color-mix(in srgb, var(--ink) 3%, transparent); }
+.ar-dettagli > summary { cursor: pointer; padding: 11px 14px; font-size: 13px; font-weight: 600; color: var(--c-accent-ink); list-style: none; }
+.ar-dettagli > summary::-webkit-details-marker { display: none; }
+.ar-dettagli > summary::before { content: "▸"; margin-right: 8px; display: inline-block; transition: transform 0.15s; }
+.ar-dettagli[open] > summary::before { transform: rotate(90deg); }
+.ar-dettagli > .ar { padding: 0 14px 14px; }
+.ar--embedded .ar-grid { grid-template-columns: 1fr; }
+.ar--embedded .ar-anteprima { position: static; }
+.ar--embedded .ar-carta { max-height: 220px; }
+.ar--embedded .hr-card { border: 0; padding: 0; background: transparent; }

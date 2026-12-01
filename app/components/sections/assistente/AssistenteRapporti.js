@@ -26,7 +26,7 @@ function leggiBozza() {
   }
 }
 
-export default function AssistenteRapporti() {
+export default function AssistenteRapporti({ embedded = false, onApply = null }) {
   const [eventi, setEventi] = useState([]);
   const [pronto, setPronto] = useState(false);
   const [sezione, setSezione] = useState("entrata");
@@ -122,6 +122,12 @@ export default function AssistenteRapporti() {
     }
     openView("rapporti");
   }
+  function inserisci() {
+    if (!eventi.length) return dice("Aggiungi almeno un evento");
+    const o = ricavaOrari(eventi);
+    onApply?.({ body: rapporto, start: o.start, end: o.end, desk: o.desk });
+    dice("Eventi inseriti nel rapporto");
+  }
   function ricomincia() {
     if (!eventi.length) return;
     if (window.confirm("Vuoi cancellare tutta la compilazione e ricominciare da zero? L'operazione non si può annullare.")) {
@@ -133,7 +139,19 @@ export default function AssistenteRapporti() {
 
   const sez = SEZIONI[sezione];
   return (
-    <div className="ar">
+    <div className={`ar${embedded ? " ar--embedded" : ""}`}>
+      {embedded ? (
+        <div className="ar-actions">
+          <button type="button" className="btn-accent" onClick={inserisci} disabled={!eventi.length}>
+            <FilePlus2 size={15} strokeWidth={2} />
+            Inserisci nel rapporto
+          </button>
+          <button type="button" className="btn-ghost" onClick={ricomincia} disabled={!eventi.length}>
+            <Trash2 size={15} strokeWidth={2} />
+            Ricomincia
+          </button>
+        </div>
+      ) : (
       <div className="ar-bar">
         <p className="ar-intro">Scegli la sezione, tocca una frase rapida e aggiungila. Poi copia il testo o aprilo nel modulo di Revisione Rapporti.</p>
         <div className="ar-actions">
@@ -155,6 +173,7 @@ export default function AssistenteRapporti() {
           </button>
         </div>
       </div>
+      )}
 
       <div className="ar-grid">
         <section className="hr-card ar-compila">
