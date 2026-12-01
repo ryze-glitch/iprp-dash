@@ -190,6 +190,8 @@ function Editor({ profile, roster, report, prefill, onClose }) {
   const [end, setEnd] = useState(init.end || "");
   const [desk, setDesk] = useState(init.desk || "");
   const [status, setStatus] = useState(null);
+  // nuovo rapporto: prima si sceglie se compilarlo da zero o con l'Assistente (DragonFire)
+  const [modo, setModo] = useState(editing || prefill ? "manuale" : null);
   const [schema, setSchema] = useState(null);
   const formConfig = useReportForm();
   const formUrl = formConfig?.webAppUrl || "";
@@ -262,6 +264,37 @@ function Editor({ profile, roster, report, prefill, onClose }) {
     }
   }
 
+  if (modo === null) {
+    return (
+      <Dialog title="Nuovo rapporto" kicker="Revisione Rapporti" onClose={() => onClose()} wide>
+        <p className="rp-scelta-intro">Come vuoi compilare il rapporto?</p>
+        <div className="rp-scelta">
+          <button type="button" className="rp-scelta-card" onClick={() => setModo("manuale")}>
+            <span className="rp-scelta-icona">
+              <FilePen size={22} strokeWidth={1.8} />
+            </span>
+            <strong>Da zero</strong>
+            <span>Scrivi tutto a mano, senza aiuti: tipo, titolo, luogo e testo del rapporto.</span>
+          </button>
+          <button
+            type="button"
+            className="rp-scelta-card is-ai"
+            onClick={() => {
+              setType(SERVICE_TYPE);
+              setModo("assistente");
+            }}
+          >
+            <span className="rp-scelta-icona">
+              <img src="/dragonfire.png" alt="" width={26} height={26} />
+            </span>
+            <strong>Con il Sistema di Automazione Rapporti</strong>
+            <span>Genera il rapporto di servizio con frasi rapide per ogni reparto. By DragonFire.</span>
+          </button>
+        </div>
+      </Dialog>
+    );
+  }
+
   return (
     <Dialog title={editing ? `Correggi ${reportCode(report)}` : "Nuovo rapporto"} kicker="Revisione Rapporti" onClose={() => onClose()} wide>
       <div className="hr-card is-plain">
@@ -321,8 +354,8 @@ function Editor({ profile, roster, report, prefill, onClose }) {
         <Field label="Agenti coinvolti">
           <AgentMultiPicker roster={(roster || []).filter((a) => a.id !== profile.discordId)} value={involved} onChange={setInvolved} />
         </Field>
-        {isService ? (
-          <details className="ar-dettagli">
+        {isService && modo === "assistente" ? (
+          <details className="ar-dettagli" open>
             <summary>Genera gli eventi con l'Assistente Rapporti</summary>
             <AssistenteRapporti
               embedded
