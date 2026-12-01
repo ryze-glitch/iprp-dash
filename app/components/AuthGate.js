@@ -5,7 +5,6 @@ import { AnimatePresence } from "framer-motion";
 import { doc, getDoc, onSnapshot } from "firebase/firestore";
 import { db } from "@/lib/firebaseClient";
 import { GUILD_ID } from "@/lib/discordRoles";
-import { authorizeUrl } from "@/lib/discordAuth";
 import Sidebar from "./Sidebar";
 import { NEW_HOME } from "@/lib/features";
 import { HR_OWNER_ID } from "@/lib/hr";
@@ -257,11 +256,9 @@ export default function AuthGate() {
     // Arrivo dal sito della Polizia (?sso=1): accesso Discord silenzioso, senza secondo login.
     let giaProvato = false;
     try { giaProvato = sessionStorage.getItem(SSO_KEY) === "1"; } catch { /* storage non disponibile */ }
-    if (query.get("sso") === "1" && !giaProvato) {
-      try { sessionStorage.setItem(SSO_KEY, "1"); } catch { /* storage non disponibile */ }
-      window.location.replace(authorizeUrl({ silent: true }));
-      return; // resta sulla schermata vuota finché Discord risponde
-    }
+    // L'accesso silenzioso automatico (?sso=1) è disattivato: un redirect immediato verso
+    // Discord al caricamento è il comportamento tipico delle pagine di phishing. Si accede dal pulsante.
+    void giaProvato;
     if (query.has("sso")) window.history.replaceState(null, "", window.location.pathname);
     setState({ status: "unauthenticated", profile: null, reason: null });
   }, [applyResult]);

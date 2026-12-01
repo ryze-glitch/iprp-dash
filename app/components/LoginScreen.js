@@ -108,8 +108,8 @@ function LoginV2({ reason, signingIn }) {
 
         <div className="lg2-card-bottom">
           <span>
-            <small>Ministero dell&apos;Interno</small>
-            <strong>Dipartimento della Pubblica Sicurezza</strong>
+            <small>Server di gioco di ruolo</small>
+            <strong>Non affiliato alla Polizia di Stato reale</strong>
           </span>
           <span className="lg2-mask" aria-hidden="true">
             PDS-••••
@@ -147,6 +147,10 @@ function LoginV2({ reason, signingIn }) {
           )}
         </AnimatePresence>
         <p className="lg2-foot">Problemi di accesso? Contatta un superiore sul server Discord di IPRP XI.</p>
+        <p className="lg2-foot">
+          Dashboard di una community di gioco di ruolo, non affiliata alla Polizia di Stato né al Ministero dell&apos;Interno.
+          Accesso solo con Discord: nessuna password richiesta.
+        </p>
       </section>
     </div>
   );

@@ -54,10 +54,10 @@ export default function LoginLegacy({ reason, signingIn }) {
           <img src="/assets/stemma-polizia.png" alt="Stemma della Polizia di Stato" width={48} height={76} />
         </div>
         <div className="login-ministry">
-          <strong>Ministero dell&apos;Interno</strong>
-          <span>Dipartimento della Pubblica Sicurezza</span>
+          <strong>Server di gioco di ruolo</strong>
+          <span>Non affiliato alla Polizia di Stato reale</span>
         </div>
-        <p className="auth-kicker">Polizia di Stato · IPRP XI</p>
+        <p className="auth-kicker">Polizia di Stato · IPRP XI (gioco di ruolo)</p>
         <h1 className="login-title">
           Dashboard <span>Operativa</span>
         </h1>
@@ -125,6 +125,11 @@ export default function LoginLegacy({ reason, signingIn }) {
         </div>
         <p className="login-foot">
           Problemi di accesso? Contatta un superiore sul server Discord di IPRP XI.
+        </p>
+        <p className="login-foot login-disclaimer">
+          Dashboard di una community di gioco di ruolo (IPRP). Non è un sito ufficiale e non è affiliata alla Polizia di
+          Stato né al Ministero dell&apos;Interno. L&apos;accesso avviene solo con Discord: non ti verrà mai chiesta
+          nessuna password.
         </p>
       </section>
     </div>
