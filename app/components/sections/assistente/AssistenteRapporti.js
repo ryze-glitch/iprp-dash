@@ -117,7 +117,7 @@ export default function AssistenteRapporti({ embedded = false, onApply = null })
     if (!eventi.length) return dice("Aggiungi almeno un evento");
     const o = ricavaOrari(eventi);
     try {
-      sessionStorage.setItem(PREFILL_KEY, JSON.stringify({ type: "Rapporto di servizio", date: oggi(), start: o.start, end: o.end, desk: o.desk, body: rapporto }));
+      sessionStorage.setItem(PREFILL_KEY, JSON.stringify({ modo: "assistente", type: "Rapporto di servizio", date: oggi(), start: o.start, end: o.end, desk: o.desk, body: rapporto }));
     } catch {
       /* storage non disponibile */
     }

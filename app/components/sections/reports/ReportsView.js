@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import AssistenteRapporti from "../assistente/AssistenteRapporti";
 import { AnimatePresence, motion } from "framer-motion";
-import { addDoc, collection, doc, serverTimestamp, setDoc, updateDoc, where } from "@/lib/db";
+import { addDoc, collection, doc, getDocs, serverTimestamp, setDoc, updateDoc, where } from "@/lib/db";
 import { Check, ClipboardList, Copy, FilePen, Link2, ListChecks, Printer, FileText, Inbox, Library, MapPin, Plus, RefreshCw, RotateCcw, Search, Users, X } from "lucide-react";
 import { db } from "@/lib/firebaseClient";
 import { logAction } from "@/lib/audit";
@@ -177,6 +177,32 @@ export const REPORT_STATUS = {
 
 export const reportCode = (r) => `R-${r.id.slice(0, 6).toUpperCase()}`;
 
+// Percentuale di rapporti compilati con il sistema automatico, dai rapporti inviati dalla dashboard.
+function useModoUso(attivo) {
+  const [uso, setUso] = useState(null);
+  useEffect(() => {
+    if (!attivo) return undefined;
+    let vivo = true;
+    getDocs(collection(db, "reports"))
+      .then((snap) => {
+        let auto = 0;
+        let man = 0;
+        snap.forEach((d) => {
+          const m = d.data().modo;
+          if (m === "assistente") auto++;
+          else if (m === "manuale") man++;
+        });
+        const tot = auto + man;
+        if (vivo) setUso({ tot, pctAuto: tot ? Math.round((auto / tot) * 100) : 0 });
+      })
+      .catch(() => {});
+    return () => {
+      vivo = false;
+    };
+  }, [attivo]);
+  return uso;
+}
+
 function Editor({ profile, roster, report, prefill, onClose }) {
   const editing = Boolean(report);
   const init = report || prefill || {};
@@ -192,6 +218,8 @@ function Editor({ profile, roster, report, prefill, onClose }) {
   const [status, setStatus] = useState(null);
   // nuovo rapporto: prima si sceglie se compilarlo da zero o con l'Assistente (DragonFire)
   const [modo, setModo] = useState(editing || prefill ? "manuale" : null);
+  const [origine, setOrigine] = useState(report?.modo || prefill?.modo || "");
+  const uso = useModoUso(modo === null);
   const [schema, setSchema] = useState(null);
   const formConfig = useReportForm();
   const formUrl = formConfig?.webAppUrl || "";
@@ -223,6 +251,7 @@ function Editor({ profile, roster, report, prefill, onClose }) {
       desk: isService ? desk.slice(0, 60) : "",
       status: "submitted",
       updatedAt: serverTimestamp(),
+      ...(editing ? {} : { modo: origine || "manuale" }),
     };
     try {
       if (editing) {
@@ -267,20 +296,9 @@ function Editor({ profile, roster, report, prefill, onClose }) {
   if (modo === null) {
     return (
       <Dialog title="Nuovo rapporto" kicker="Revisione Rapporti" onClose={() => onClose()} wide>
-        <div className="ar-hero rp-hero">
-          <div className="ar-hero-glow" aria-hidden="true" />
-          <img className="ar-hero-logo" src="/dragonfire.png" alt="DragonFire" width={88} height={88} />
-          <div className="ar-hero-testo">
-            <span className="ar-hero-badge">Assistente intelligente</span>
-            <h2>Sistema di Automazione Rapporti</h2>
-            <p>
-              by <b>DragonFire</b>
-            </p>
-          </div>
-        </div>
         <p className="rp-scelta-intro">Come vuoi compilare il rapporto?</p>
         <div className="rp-scelta">
-          <button type="button" className="rp-scelta-card is-ai" onClick={() => { setType(SERVICE_TYPE); setModo("assistente"); }}>
+          <button type="button" className="rp-scelta-card is-ai" onClick={() => { setType(SERVICE_TYPE); setOrigine("assistente"); setModo("assistente"); }}>
             <span className="rp-scelta-tag">Consigliato</span>
             <span className="rp-scelta-icona">
               <img src="/dragonfire.png" alt="" width={26} height={26} />
@@ -293,7 +311,7 @@ function Editor({ profile, roster, report, prefill, onClose }) {
               <li>Modificabile prima dell'invio</li>
             </ul>
           </button>
-          <button type="button" className="rp-scelta-card" onClick={() => setModo("manuale")}>
+          <button type="button" className="rp-scelta-card" onClick={() => { setOrigine("manuale"); setModo("manuale"); }}>
             <span className="rp-scelta-icona">
               <FilePen size={22} strokeWidth={1.8} />
             </span>
@@ -304,6 +322,28 @@ function Editor({ profile, roster, report, prefill, onClose }) {
               <li>Pieno controllo del testo</li>
             </ul>
           </button>
+        </div>
+        <div className="rp-uso">
+          {uso && uso.tot >= 5 ? (
+            <>
+              <div className="rp-uso-titolo">Come vengono compilati i rapporti</div>
+              <div className="rp-uso-barra" role="img" aria-label={`Con il sistema ${uso.pctAuto}%, da zero ${100 - uso.pctAuto}%`}>
+                <span style={{ width: `${uso.pctAuto}%` }} />
+              </div>
+              <div className="rp-uso-legenda">
+                <span>
+                  <i className="is-auto" /> Con il sistema <b>{uso.pctAuto}%</b>
+                </span>
+                <span>
+                  <i /> Da zero <b>{100 - uso.pctAuto}%</b>
+                </span>
+                <em>su {uso.tot} rapporti</em>
+              </div>
+            </>
+          ) : (
+            <div className="rp-uso-titolo">Le percentuali di utilizzo compariranno dopo i primi rapporti.</div>
+          )}
+          <p className="rp-uso-consiglio">Ti consigliamo la compilazione con il sistema: più veloce, con orari automatici e senza errori di formato.</p>
         </div>
       </Dialog>
     );
