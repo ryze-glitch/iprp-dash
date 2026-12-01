@@ -11169,4 +11169,3 @@ button.gx-chip {
 .ar-credito { display: flex; align-items: center; justify-content: center; gap: 8px; padding-top: 4px; font-size: 11.5px; color: var(--ink-dim); }
 .ar-credito img { width: 18px; height: 18px; border-radius: 50%; object-fit: cover; opacity: 0.9; }
 .ar-credito b { color: var(--ink); font-weight: 600; }
-.ar--embedded .ar-credito { display: none; }
