@@ -364,6 +364,8 @@ export default function EquipmentRelease({ profile }) {
     const webhookUrl = new URL(webhook);
     webhookUrl.searchParams.set("wait", "true");
     webhookUrl.searchParams.set("thread_id", EQUIP_THREAD_ID);
+    let motivoRegistro = "";
+    let motivoDiscord = "";
     const post = (n) =>
       fetch(webhookUrl.toString(), {
         method: "POST",
@@ -375,8 +377,16 @@ export default function EquipmentRelease({ profile }) {
           allowed_mentions: { parse: [] },
         }),
       })
-        .then(async (res) => (res.ok ? String((await res.json().catch(() => ({}))).id || "") || "sent" : null))
-        .catch(() => null);
+        .then(async (res) => {
+          if (res.ok) return String((await res.json().catch(() => ({}))).id || "") || "sent";
+          const body = await res.json().catch(() => ({}));
+          motivoDiscord = `Discord ${res.status}${body.message ? `: ${body.message}` : ""}`;
+          return null;
+        })
+        .catch((e) => {
+          motivoDiscord = `Discord non raggiungibile (${e?.message || "rete"})`;
+          return null;
+        });
     const reserve = runTransaction(db, async (tx) => {
       const ref = doc(db, "hrConfig", "equipCounter");
       const snap = await tx.get(ref);
@@ -391,7 +401,10 @@ export default function EquipmentRelease({ profile }) {
         createdAt: serverTimestamp(),
       });
       return n;
-    }).catch(() => null);
+    }).catch((e) => {
+      motivoRegistro = `${e?.code || "errore"}${e?.message ? `: ${String(e.message).slice(0, 140)}` : ""}`;
+      return null;
+    });
 
     const [number, posted] = await Promise.all([reserve, post(guess)]);
     let messageId = posted && /^[0-9]{5,25}$/.test(posted) ? posted : "";
@@ -399,7 +412,10 @@ export default function EquipmentRelease({ profile }) {
     if (number === null) {
       // registro non riuscito: niente messaggio orfano su Discord
       if (messageId) fetch(webhookMessageUrl(webhook, messageId), { method: "DELETE" }).catch(() => {});
-      return setStatus({ kind: "error", text: "Impossibile registrare la consegna. Riprova." });
+      return setStatus({
+        kind: "error",
+        text: `Impossibile registrare la consegna nel database${motivoRegistro ? ` (${motivoRegistro})` : ""}. Il messaggio su Discord è stato tolto: riprova.${motivoDiscord ? ` Su Discord: ${motivoDiscord}.` : ""}`,
+      });
     }
 
     let ok = posted !== null;
@@ -427,7 +443,7 @@ export default function EquipmentRelease({ profile }) {
     } else {
       setStatus({
         kind: "error",
-        text: `La consegna #${number} è stata registrata ma Discord ha rifiutato l'invio. Controlla il webhook e riprova.`,
+        text: `La consegna #${number} è stata registrata ma Discord ha rifiutato l'invio${motivoDiscord ? ` (${motivoDiscord})` : ""}. Controlla il webhook e riprova.`,
       });
     }
   }
