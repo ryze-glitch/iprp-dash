@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, useEffect } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowLeft, CalendarDays, Eye, FolderOpen, Home, Mail } from "lucide-react";
 import { stopPreview } from "@/lib/preview";
@@ -69,6 +69,15 @@ export default function Dashboard({ profile, ownerMode = false, onLogout, onSync
   const route = useRoute();
   const section = SECTIONS[route.view];
   const view = section ? route.view : "home";
+
+  // Titolo della scheda del browser: "<Sezione>  -  PDS XI" (nella home "Dashboard  -  PDS XI")
+  const sectionName = section ? `${section.title[0] ? `${section.title[0]} ` : ""}${section.title[1]}`.trim() : "Dashboard";
+  useEffect(() => {
+    document.title = `${sectionName}\u00a0 -\u00a0 PDS XI`;
+    return () => {
+      document.title = "Dashboard\u00a0 -\u00a0 PDS XI"; // uscendo, torna il titolo della pagina di accesso
+    };
+  }, [sectionName]);
   useRoleAccessSync(profile);
   const { allowed: hrAllowed } = useAccess("hrAccess", profile);
   const { allowed: invAllowed } = useAccess("invAccess", profile);
