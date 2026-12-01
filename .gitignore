@@ -8,3 +8,5 @@ npm-debug.log*
 .vercel
 public/apps-script-dashboard.txt
 public/apps-script-modulo-rapporti.txt
+worker/.dev.vars
+worker/.wrangler/
