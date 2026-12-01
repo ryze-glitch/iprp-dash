@@ -8,6 +8,7 @@ import { logAction } from "@/lib/audit";
 import { DISCORD_KINDS, NOTIFY_KINDS } from "@/lib/notify";
 import { HR_OWNER_ID, ROLE_ACCESS } from "@/lib/hr";
 import { rankLabel } from "@/lib/ranks";
+import AppUsageList from "./AppUsageList";
 import { useAccessMembers, useEquipCounter, useHrConfig, useRoster } from "./useHr";
 
 const WEBHOOK_RE = /^https:\/\/(?:canary\.|ptb\.)?discord(?:app)?\.com\/api\/webhooks\/\d+\/[\w-]+$/;
@@ -335,6 +336,7 @@ export default function AccessManager({ profile }) {
       <AccessList profile={profile} col="invAccess" title="Chi può entrare in Investigativa" />
       <WebhookSettings profile={profile} />
       <NotifySettings profile={profile} />
+      <AppUsageList />
     </div>
   );
 }

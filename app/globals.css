@@ -11073,3 +11073,12 @@ button.gx-chip {
   font-weight: 500;
   color: var(--ink-dim);
 }
+
+.app-usage-sum {
+  margin: 6px 0 10px;
+  font-size: 13.5px;
+}
+
+.app-usage .tabs {
+  margin-bottom: 10px;
+}

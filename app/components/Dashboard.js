@@ -1,6 +1,7 @@
 "use client";
 
 import InstallApp from "./InstallApp";
+import { useAppUsageReporter } from "./hr/useAppUsage";
 import { useMemo, useState, useEffect } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowLeft, CalendarDays, Eye, FolderOpen, Home, Mail } from "lucide-react";
@@ -80,6 +81,7 @@ export default function Dashboard({ profile, ownerMode = false, onLogout, onSync
     };
   }, [sectionName]);
   useRoleAccessSync(profile);
+  useAppUsageReporter(profile);
   const { allowed: hrAllowed } = useAccess("hrAccess", profile);
   const { allowed: invAllowed } = useAccess("invAccess", profile);
   const { allowed: staffAllowed } = useAccess("staffAccess", profile);
