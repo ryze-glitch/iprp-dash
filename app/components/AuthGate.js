@@ -231,7 +231,12 @@ export default function AuthGate() {
     if (hash.includes("access_token=")) {
       const params = new URLSearchParams(hash.slice(1));
       const accessToken = params.get("access_token");
-      window.history.replaceState(null, "", window.location.pathname);
+      let back = window.location.pathname;
+      try {
+        back = sessionStorage.getItem("iprp_after_login") || back;
+        sessionStorage.removeItem("iprp_after_login");
+      } catch { /* storage non disponibile */ }
+      window.history.replaceState(null, "", back);
 
       setSigningIn(true);
       setState({ status: "unauthenticated", profile: null, reason: null });

@@ -6,9 +6,10 @@ import { CalendarClock, Clock, Pencil, Send, TriangleAlert, Trash2, X } from "lu
 import { db } from "@/lib/firebaseClient";
 import { logAction } from "@/lib/audit";
 import { addDays, fmtDay, isoDay } from "@/lib/dates";
-import { HR_OWNER_ID, SHIFT_EDIT_WINDOW_MS, SHIFT_REPORT_MAX, SHIFT_THREAD_ID, SHIFT_TITLES, WEBHOOK_AVATAR, WEBHOOK_USERNAME, buildShiftEmbed, fmtDuration, shiftMinutes, shiftTipo, webhookMessageUrl } from "@/lib/hr";
+import { HR_OWNER_ID, SHIFT_EDIT_WINDOW_MS, SHIFT_REPORT_MAX, buildRapporto, checkRapporto, parseRapporto, SHIFT_THREAD_ID, SHIFT_TITLES, WEBHOOK_AVATAR, WEBHOOK_USERNAME, buildShiftEmbed, fmtDuration, shiftMinutes, shiftTipo, webhookMessageUrl } from "@/lib/hr";
 import { Badge, EmptyState, Field, Status } from "../ui/Kit";
 import { useCollection } from "../ui/useCollection";
+import ReportBuilder from "./ReportBuilder";
 import EmbedPreview from "./EmbedPreview";
 import { useHrConfig } from "./useHr";
 
@@ -21,7 +22,11 @@ export default function StaffShifts({ profile }) {
   const [date, setDate] = useState(isoDay());
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
-  const [rapporto, setRapporto] = useState("");
+  // Rapporto guidato: entrata, servizi svolti, uscita (entrata/uscita seguono
+  // inizio e fine turno finché non le cambi)
+  const [entrata, setEntrata] = useState("");
+  const [uscita, setUscita] = useState("");
+  const [servizi, setServizi] = useState([{ nome: "", inizio: "", fine: "" }]);
   const tipo = shiftTipo(profile.roleIds);
   const [status, setStatus] = useState(null);
   const [openId, setOpenId] = useState(null);
@@ -29,7 +34,15 @@ export default function StaffShifts({ profile }) {
   const shifts = useCollection("staffShifts", [orderBy("createdAt", "desc"), limit(200)], [], { sort: null });
 
   const minutes = shiftMinutes(start, end);
+  const entrataOra = entrata || start;
+  const uscitaOra = uscita || end;
+  const rapporto = tipo === "addetti" ? buildRapporto(entrataOra || "--:--", servizi, uscitaOra || "--:--") : "";
   const form = { discordId: me, matricola: profile.matricola, date, start, end, tipo, rapporto };
+  const resetRapporto = () => {
+    setEntrata("");
+    setUscita("");
+    setServizi([{ nome: "", inizio: "", fine: "" }]);
+  };
   const embed = buildShiftEmbed(form, new Date(), editing ? profile.nome || "" : "");
 
   const live = (shifts || []).filter((s) => !s.deleted);
@@ -55,8 +68,11 @@ export default function StaffShifts({ profile }) {
     setDate(s.date);
     setStart(s.start);
     setEnd(s.end);
-    setRapporto(s.rapporto || "");
-    setStatus(null);
+    const old = parseRapporto(s.rapporto);
+    setEntrata(old?.entrata || "");
+    setUscita(old?.uscita || "");
+    setServizi(old?.servizi?.length ? old.servizi : [{ nome: "", inizio: "", fine: "" }]);
+    setStatus(old || !s.rapporto ? null : { kind: "error", text: "Il rapporto di questo turno è in un formato vecchio: ricompilalo con i servizi svolti." });
     window.scrollTo?.({ top: 0, behavior: "smooth" });
   }
 
@@ -64,7 +80,7 @@ export default function StaffShifts({ profile }) {
     setEditing(null);
     setStart("");
     setEnd("");
-    setRapporto("");
+    resetRapporto();
     setStatus(null);
   }
 
@@ -72,7 +88,11 @@ export default function StaffShifts({ profile }) {
     if (!start || !end) return setStatus({ kind: "error", text: "Indica l'orario di inizio e di fine." });
     if (!minutes) return setStatus({ kind: "error", text: "Inizio e fine coincidono." });
     if (date > isoDay()) return setStatus({ kind: "error", text: "La data non può essere nel futuro." });
-    if (tipo === "addetti" && !rapporto.trim()) return setStatus({ kind: "error", text: "Scrivi il Rapporto di Servizio." });
+    if (tipo === "addetti") {
+      const problem = checkRapporto(entrataOra, servizi, uscitaOra);
+      if (problem) return setStatus({ kind: "error", text: problem });
+      if (rapporto.length > SHIFT_REPORT_MAX) return setStatus({ kind: "error", text: "Il rapporto è troppo lungo: riduci i servizi." });
+    }
     if (editing && !canEdit(editing)) {
       cancelEdit();
       return setStatus({ kind: "error", text: "Il turno si può modificare una volta sola ed entro 24 ore dall'invio." });
@@ -123,7 +143,7 @@ export default function StaffShifts({ profile }) {
         setEditing(null);
         setStart("");
         setEnd("");
-        setRapporto("");
+        resetRapporto();
         setStatus({ kind: "ok", text: `Turno modificato: il messaggio precedente su Discord è stato sostituito (${fmtDuration(minutes)}).` });
       } catch {
         setStatus({ kind: "error", text: "Messaggio aggiornato su Discord ma non salvato nella dashboard: riprova più tardi." });
@@ -147,7 +167,7 @@ export default function StaffShifts({ profile }) {
       logAction(profile, "risorse-umane", `Turno di servizio ${fmtDay(date)} ${start}–${end}`, { detail: fmtDuration(minutes) });
       setStart("");
       setEnd("");
-      setRapporto("");
+      resetRapporto();
       setStatus({ kind: "ok", text: `Turno registrato e pubblicato su Discord (${fmtDuration(minutes)}).` });
     } catch {
       setStatus({ kind: "error", text: "Pubblicato su Discord ma non salvato nella dashboard: riprova più tardi." });
@@ -220,15 +240,14 @@ export default function StaffShifts({ profile }) {
           <span>· questa settimana: {fmtDuration(mineWeek)}</span>
         </p>
         {tipo === "addetti" ? (
-          <Field label="📝 Rapporto di Servizio">
-            <textarea
-              rows={6}
-              maxLength={SHIFT_REPORT_MAX}
-              placeholder="Attività svolte durante il turno: colloqui, consegne, verifiche…"
-              value={rapporto}
-              onChange={(e) => setRapporto(e.target.value)}
-            />
-          </Field>
+          <ReportBuilder
+            entrata={entrataOra}
+            onEntrata={setEntrata}
+            uscita={uscitaOra}
+            onUscita={setUscita}
+            servizi={servizi}
+            setServizi={setServizi}
+          />
         ) : null}
         <Status status={status} />
         <div className="hr-actions">

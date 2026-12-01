@@ -3,8 +3,8 @@
 import { useEffect, useState } from "react";
 
 // Sezione aperta, condivisa tra barra in alto, card dei servizi e dashboard.
-// Vive nell'hash dell'indirizzo (#sezione o #sezione/parametro) così un
-// refresh resta nella stessa sezione.
+// Vive nel percorso dell'indirizzo (/sezione o /sezione/parametro) così un
+// refresh resta nella stessa sezione. I vecchi link con # si convertono da soli.
 export const VIEW_HASH = {
   gerarchia: "gerarchia",
   hr: "risorse-umane",
@@ -24,19 +24,29 @@ export const VIEW_HASH = {
 };
 const EVENT = "iprp:view";
 
-function parseHash(hash) {
-  const [key, ...rest] = hash.replace(/^#/, "").split("/");
+function parsePath(path) {
+  const [key, ...rest] = path.replace(/^[#/]+/, "").split("/");
   const param = rest.length ? rest.map(decodeURIComponent).join("/") : null;
   const view = Object.keys(VIEW_HASH).find((v) => VIEW_HASH[v] === key);
   return view ? { view, param } : { view: "home", param: null };
 }
 
+// Vecchi link "#sezione": li porta al percorso pulito. Il ritorno da Discord
+// (#access_token=…) non si tocca.
+function migrateHash() {
+  const hash = window.location.hash;
+  if (!hash || hash.includes("access_token=") || hash.includes("error=")) return;
+  const next = parsePath(hash);
+  if (next.view === "home") return;
+  window.history.replaceState(null, "", viewPath(next.view, next.param));
+}
+
+function viewPath(view, param) {
+  return `/${VIEW_HASH[view]}${param ? `/${String(param).split("/").map(encodeURIComponent).join("/")}` : ""}`;
+}
+
 export function openView(next, param) {
-  const url =
-    next === "home"
-      ? window.location.pathname
-      : `#${VIEW_HASH[next]}${param ? `/${String(param).split("/").map(encodeURIComponent).join("/")}` : ""}`;
-  window.history.pushState(null, "", url);
+  window.history.pushState(null, "", next === "home" ? "/" : viewPath(next, param));
   window.dispatchEvent(new Event(EVENT));
 }
 
@@ -46,7 +56,8 @@ export function useRoute() {
   useEffect(() => {
     const read = () =>
       setRoute((prev) => {
-        const next = parseHash(window.location.hash);
+        migrateHash();
+        const next = parsePath(window.location.pathname);
         return prev.view === next.view && prev.param === next.param ? prev : next;
       });
     read();
