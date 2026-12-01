@@ -1,5 +1,6 @@
 "use client";
 
+import RememberCheck from "./RememberCheck";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowRight,
@@ -135,6 +136,7 @@ function LoginV2({ reason, signingIn }) {
               <h2>Accedi alla dashboard</h2>
               <p className="lg2-text">Per il personale in servizio della Polizia di Stato di IPRP XI con matricola attiva.</p>
               {message ? <p className="auth-error">{message}</p> : null}
+              <RememberCheck />
               <a className="lg2-discord" href={authorizeUrl()}>
                 <span className="lg2-discord-icon">
                   <DiscordIcon size={20} />

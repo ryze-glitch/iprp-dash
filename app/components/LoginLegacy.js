@@ -2,6 +2,7 @@
 
 // Accesso della vecchia interfaccia (NEW_HOME = false in lib/features.js).
 
+import RememberCheck from "./RememberCheck";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowRight,
@@ -106,6 +107,7 @@ export default function LoginLegacy({ reason, signingIn }) {
                 Riservato al personale in servizio della Polizia di Stato di IPRP XI con matricola attiva.
               </p>
               {message ? <p className="auth-error">{message}</p> : null}
+              <RememberCheck />
               <a className="login-discord" href={authorizeUrl()}>
                 <DiscordIcon size={20} />
                 Accedi con Discord

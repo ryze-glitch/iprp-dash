@@ -4,7 +4,7 @@ import { NEW_HOME } from "@/lib/features";
 import { themeBootScript } from "@/lib/themeBoot";
 
 export const metadata = {
-  title: "IPRP — Dashboard Operativa (gioco di ruolo)",
+  title: "Dashboard\u00a0 -\u00a0 PDS XI",
   description: "Dashboard di una community di gioco di ruolo (IPRP XI). Non affiliata alla Polizia di Stato né al Ministero dell'Interno.",
   robots: { index: false, follow: false, nocache: true, googleBot: { index: false, follow: false } },
   icons: {

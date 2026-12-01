@@ -11,6 +11,7 @@ import { HR_OWNER_ID } from "@/lib/hr";
 import { PREVIEW_EVENT, readPreview } from "@/lib/preview";
 import Dashboard from "./Dashboard";
 import PhotoManager from "./PhotoManager";
+import { takeRememberChoice } from "@/lib/rememberLogin";
 import LoginScreen from "./LoginScreen";
 import { useBuildWatcher } from "./useBuildWatcher";
 
@@ -22,18 +23,15 @@ const SSO_KEY = "iprp_sso_tentativo"; // evita cicli: un solo tentativo silenzio
 const PROFILE_VERSION = 2;
 const SESSION_TTL = 1000 * 60 * 60 * 12; // 12 ore
 const ROLES_REFRESH_MS = 3 * 60 * 1000;
+const REMEMBER_MAX_MS = 1000 * 60 * 60 * 24 * 7; // con "Ricordami": al massimo 7 giorni (quanto dura il token Discord)
 
-function loadStoredProfile() {
+function readStored(store) {
   try {
-    const raw = sessionStorage.getItem(STORAGE_KEY);
+    const raw = store.getItem(STORAGE_KEY);
     if (!raw) return null;
     const data = JSON.parse(raw);
-    if (
-      !data.expires ||
-      data.expires < Date.now() ||
-      data.version !== PROFILE_VERSION
-    ) {
-      sessionStorage.removeItem(STORAGE_KEY);
+    if (!data.expires || data.expires < Date.now() || data.version !== PROFILE_VERSION) {
+      store.removeItem(STORAGE_KEY);
       return null;
     }
     return data;
@@ -42,8 +40,34 @@ function loadStoredProfile() {
   }
 }
 
+// Sessione normale in sessionStorage (si perde chiudendo la scheda); con
+// "Ricordami" il profilo sta in localStorage fino alla scadenza.
+function loadStoredProfile() {
+  try {
+    return readStored(sessionStorage) || readStored(localStorage);
+  } catch {
+    return null;
+  }
+}
+
+function clearStoredProfile() {
+  try { sessionStorage.removeItem(STORAGE_KEY); } catch { /* storage non disponibile */ }
+  try { localStorage.removeItem(STORAGE_KEY); } catch { /* storage non disponibile */ }
+}
+
 function storeProfile(profile) {
-  sessionStorage.setItem(STORAGE_KEY, JSON.stringify(profile));
+  const json = JSON.stringify(profile);
+  try {
+    if (profile.remember) {
+      localStorage.setItem(STORAGE_KEY, json);
+      sessionStorage.removeItem(STORAGE_KEY);
+    } else {
+      sessionStorage.setItem(STORAGE_KEY, json);
+      localStorage.removeItem(STORAGE_KEY);
+    }
+  } catch {
+    /* storage non disponibile */
+  }
 }
 
 // null = impossibile leggere (token scaduto, rete): il chiamante tiene i
@@ -62,7 +86,7 @@ async function fetchRoleIds(accessToken) {
   }
 }
 
-async function completeLogin(accessToken) {
+async function completeLogin(accessToken, { remember = false, expiresIn = 0 } = {}) {
   const userRes = await fetch("https://discord.com/api/users/@me", {
     headers: { Authorization: `Bearer ${accessToken}` },
   });
@@ -88,7 +112,8 @@ async function completeLogin(accessToken) {
     roleIds,
     accessToken,
     loginAt: Date.now(),
-    expires: Date.now() + SESSION_TTL,
+    expires: Date.now() + (remember ? Math.min(REMEMBER_MAX_MS, (expiresIn > 0 ? expiresIn * 1000 : REMEMBER_MAX_MS) - 60000) : SESSION_TTL),
+    remember: Boolean(remember),
     version: PROFILE_VERSION,
   };
   storeProfile(profile);
@@ -135,7 +160,7 @@ export default function AuthGate() {
     if (result.profile) {
       setState({ status: "authenticated", profile: result.profile, reason: null });
     } else {
-      sessionStorage.removeItem(STORAGE_KEY);
+      clearStoredProfile();
       setState({ status: "unauthenticated", profile: null, reason: result.reason });
     }
   }, []);
@@ -230,6 +255,8 @@ export default function AuthGate() {
     if (hash.includes("access_token=")) {
       const params = new URLSearchParams(hash.slice(1));
       const accessToken = params.get("access_token");
+      const remember = takeRememberChoice();
+      const expiresIn = Number(params.get("expires_in")) || 0;
       let back = window.location.pathname;
       try {
         back = sessionStorage.getItem("iprp_after_login") || back;
@@ -239,7 +266,7 @@ export default function AuthGate() {
 
       setSigningIn(true);
       setState({ status: "unauthenticated", profile: null, reason: null });
-      completeLogin(accessToken)
+      completeLogin(accessToken, { remember, expiresIn })
         .then(applyResult)
         .catch(() => {
           setState({ status: "unauthenticated", profile: null, reason: "error" });
@@ -264,7 +291,7 @@ export default function AuthGate() {
   }, [applyResult]);
 
   function handleLogout() {
-    sessionStorage.removeItem(STORAGE_KEY);
+    clearStoredProfile();
     setPhotoTarget(null);
     setState({ status: "unauthenticated", profile: null, reason: null });
   }
