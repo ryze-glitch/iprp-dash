@@ -11001,3 +11001,14 @@ button.gx-chip {
 .rp-add {
   justify-self: start;
 }
+
+.nav-soon {
+  margin-left: auto;
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  color: var(--ink-dim);
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}

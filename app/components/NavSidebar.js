@@ -20,6 +20,7 @@ import {
   TrendingUp,
 } from "lucide-react";
 import { openView } from "./useView";
+import { isComingSoon } from "@/lib/features";
 
 const MAIN = [
   { view: "home", label: "Home", Icon: Home },
@@ -45,14 +46,17 @@ const RESERVED = [
 // riservate si vedono sempre, ma oscurate e con il lucchetto per chi non
 // può entrarci.
 export default function NavSidebar({ view, restricted, unreadMail = 0, onlineCount, onPreview = null }) {
-  const item = ({ view: key, label, Icon, count, beta }, locked = false) => (
+  const item = ({ view: key, label, Icon, count, beta }, restrictedLock = false) => {
+    const soon = isComingSoon(key);
+    const locked = restrictedLock || soon;
+    return (
     <li key={key}>
       <button
         type="button"
         className={locked ? "is-locked" : view === key ? "is-active" : undefined}
         aria-current={view === key ? "page" : undefined}
         aria-disabled={locked || undefined}
-        title={locked ? "Accesso riservato" : undefined}
+        title={soon ? "In arrivo" : locked ? "Accesso riservato" : undefined}
         onClick={() => {
           if (!locked) openView(key);
         }}
@@ -60,11 +64,12 @@ export default function NavSidebar({ view, restricted, unreadMail = 0, onlineCou
         <Icon size={18} strokeWidth={1.9} />
         {label}
         {beta ? <span className="beta-badge beta-badge--nav">BETA</span> : null}
-        {locked ? <Lock size={13} strokeWidth={2.2} className="nav-lock" aria-label="Accesso riservato" /> : null}
+        {soon ? <span className="nav-soon">In arrivo</span> : locked ? <Lock size={13} strokeWidth={2.2} className="nav-lock" aria-label="Accesso riservato" /> : null}
         {!locked && count === "mail" && unreadMail ? <span className="nav-count">{unreadMail > 9 ? "9+" : unreadMail}</span> : null}
       </button>
     </li>
-  );
+    );
+  };
 
   return (
     <aside className="nav-side">

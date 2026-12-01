@@ -6,6 +6,7 @@
     "prebuild": "node scripts/write-build-id.js && node -e \"require('fs').copyFileSync('apps-script/Dashboard.gs', 'public/apps-script-dashboard.txt'); require('fs').copyFileSync('apps-script/ModuloRapporti.gs', 'public/apps-script-modulo-rapporti.txt')\"",
     "build": "next build",
     "sync-roster": "node scripts/sync-roster.js",
+    "sync-gerarchia": "node scripts/sync-gerarchia.js",
     "sync-discord-roles": "node scripts/sync-discord-roles.js"
   },
   "dependencies": {

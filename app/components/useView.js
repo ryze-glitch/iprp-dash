@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { isComingSoon } from "@/lib/features";
 
 // Sezione aperta, condivisa tra barra in alto, card dei servizi e dashboard.
 // Vive nel percorso dell'indirizzo (/sezione o /sezione/parametro) così un
@@ -28,7 +29,7 @@ function parsePath(path) {
   const [key, ...rest] = path.replace(/^[#/]+/, "").split("/");
   const param = rest.length ? rest.map(decodeURIComponent).join("/") : null;
   const view = Object.keys(VIEW_HASH).find((v) => VIEW_HASH[v] === key);
-  return view ? { view, param } : { view: "home", param: null };
+  return view && !isComingSoon(view) ? { view, param } : { view: "home", param: null };
 }
 
 // Vecchi link "#sezione": li porta al percorso pulito. Il ritorno da Discord
@@ -46,6 +47,7 @@ function viewPath(view, param) {
 }
 
 export function openView(next, param) {
+  if (isComingSoon(next)) return;
   window.history.pushState(null, "", next === "home" ? "/" : viewPath(next, param));
   window.dispatchEvent(new Event(EVENT));
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { isComingSoon } from "@/lib/features";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
@@ -75,7 +76,7 @@ export default function CommandPalette({ profile, roster, access }) {
     };
 
     const sections = Object.entries(SECTIONS)
-      .filter(([key]) => allowed(key))
+      .filter(([key]) => allowed(key) && !isComingSoon(key))
       .map(([key, s]) => ({ id: `s-${key}`, Icon: LayoutGrid, title: `${s.title[0]} ${s.title[1]}`.trim(), sub: s.sub, go: () => openView(key) }))
       .filter((r) => has(r.title, r.sub));
 
