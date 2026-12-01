@@ -1,6 +1,6 @@
 "use client";
 
-import { addDoc, collection, serverTimestamp, where } from "firebase/firestore";
+import { addDoc, collection, serverTimestamp, where } from "@/lib/db";
 import { db } from "@/lib/firebaseClient";
 import { useCollection } from "../../ui/useCollection";
 

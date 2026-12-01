@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { addDoc, collection, doc, serverTimestamp, setDoc, updateDoc, where } from "firebase/firestore";
+import { addDoc, collection, doc, serverTimestamp, setDoc, updateDoc, where } from "@/lib/db";
 import { Check, ClipboardList, Copy, FilePen, Link2, ListChecks, Printer, FileText, Inbox, Library, MapPin, Plus, RefreshCw, RotateCcw, Search, Users, X } from "lucide-react";
 import { db } from "@/lib/firebaseClient";
 import { logAction } from "@/lib/audit";

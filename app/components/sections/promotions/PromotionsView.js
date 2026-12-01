@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { doc, serverTimestamp, setDoc } from "firebase/firestore";
+import { doc, serverTimestamp, setDoc } from "@/lib/db";
 import { Check, Copy, ExternalLink, Link2, Lock, RefreshCw, Search, Sheet, TrendingUp } from "lucide-react";
 import { db } from "@/lib/firebaseClient";
 import { logAction } from "@/lib/audit";

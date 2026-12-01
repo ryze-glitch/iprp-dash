@@ -1,0 +1,18 @@
+name = "iprp-dash"
+main = "src/index.js"
+compatibility_date = "2025-01-01"
+
+[assets]
+directory = "../out"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+run_worker_first = ["/api/*"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "iprp-dash"
+database_id = "6f3b0dcf-9c0e-411b-83a0-29563a9c6efa"
+
+# Sincronizzazioni dal foglio e da Discord (ogni ora)
+[triggers]
+crons = ["17 * * * *"]

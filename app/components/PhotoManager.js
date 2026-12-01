@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { collection, doc, getDocs, serverTimestamp, setDoc } from "firebase/firestore";
+import { collection, doc, getDocs, serverTimestamp, setDoc } from "@/lib/db";
 import { motion } from "framer-motion";
 import { ImagePlus, Search, Trash2, X } from "lucide-react";
 import { fade, popUp } from "@/lib/motion";

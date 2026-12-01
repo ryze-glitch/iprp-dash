@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { addDoc, collection, doc, onSnapshot, runTransaction, serverTimestamp, setDoc, updateDoc, where } from "firebase/firestore";
+import { addDoc, collection, doc, onSnapshot, runTransaction, serverTimestamp, setDoc, updateDoc, where } from "@/lib/db";
 import {
   ArrowDown,
   ArrowUp,

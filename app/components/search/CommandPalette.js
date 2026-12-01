@@ -4,7 +4,7 @@ import { isComingSoon } from "@/lib/features";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
-import { where } from "firebase/firestore";
+import { where } from "@/lib/db";
 import { BookOpenCheck, CornerDownLeft, FileText, LayoutGrid, Mail, Search, User } from "lucide-react";
 import { isOwnerId } from "@/lib/hr";
 import { fade, popUp } from "@/lib/motion";

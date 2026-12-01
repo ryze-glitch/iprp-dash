@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { addDoc, collection, doc, serverTimestamp, updateDoc, where } from "firebase/firestore";
+import { addDoc, collection, doc, serverTimestamp, updateDoc, where } from "@/lib/db";
 import { Award, CalendarDays, ChevronDown, ChevronRight, Printer, TrendingUp, ClipboardList, FileText, Gavel, Mail, Medal, Package, ShieldAlert, StickyNote, Undo2 } from "lucide-react";
 import { db } from "@/lib/firebaseClient";
 import { logAction } from "@/lib/audit";

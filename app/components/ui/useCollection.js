@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { collection, onSnapshot, query } from "firebase/firestore";
+import { collection, onSnapshot, query } from "@/lib/db";
 import { db } from "@/lib/firebaseClient";
 import { tsMillis } from "@/lib/dates";
 

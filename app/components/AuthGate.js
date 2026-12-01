@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { AnimatePresence } from "framer-motion";
-import { doc, getDoc, onSnapshot, serverTimestamp, setDoc } from "firebase/firestore";
+import { doc, getDoc, onSnapshot, serverTimestamp, setDoc } from "@/lib/db";
 import { detectPlatform, isStandalone } from "@/lib/appUsage";
 import { db } from "@/lib/firebaseClient";
 import { GUILD_ID } from "@/lib/discordRoles";
@@ -88,29 +88,18 @@ async function fetchRoleIds(accessToken) {
 }
 
 async function completeLogin(accessToken, { remember = false } = {}) {
-  const userRes = await fetch("https://discord.com/api/users/@me", {
-    headers: { Authorization: `Bearer ${accessToken}` },
+  const res = await fetch("/api/login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    credentials: "same-origin",
+    body: JSON.stringify({ token: accessToken, remember: Boolean(remember) }),
   });
-  if (!userRes.ok) throw new Error("discord user fetch failed");
-  const discordUser = await userRes.json();
-  const roleIds = (await fetchRoleIds(accessToken)) ?? [];
-
-  const rosterSnap = await getDoc(doc(db, "roster", discordUser.id));
-  if (!rosterSnap.exists()) return { reason: "not_found" };
-
-  const data = rosterSnap.data();
-  if (data.disabled) return { reason: "denied" };
+  if (!res.ok) throw new Error("login failed");
+  const out = await res.json();
+  if (out.reason) return { reason: out.reason };
 
   const profile = {
-    discordId: discordUser.id,
-    username: discordUser.username,
-    avatar: discordUser.avatar
-      ? `https://cdn.discordapp.com/avatars/${discordUser.id}/${discordUser.avatar}.png`
-      : null,
-    nome: data.nome,
-    matricola: data.matricola,
-    qualifica: data.qualifica,
-    roleIds,
+    ...out.profile,
     accessToken,
     loginAt: Date.now(),
     expires: Date.now() + (remember ? REMEMBER_MS : SESSION_TTL),
@@ -198,6 +187,16 @@ export default function AuthGate() {
   );
 
   useBuildWatcher();
+
+  // il cookie di sessione del server è scaduto: serve un nuovo accesso
+  useEffect(() => {
+    const onExpired = () => {
+      clearStoredProfile();
+      setState({ status: "unauthenticated", profile: null, reason: null });
+    };
+    window.addEventListener("iprp:sessione-scaduta", onExpired);
+    return () => window.removeEventListener("iprp:sessione-scaduta", onExpired);
+  }, []);
 
   const status = state.status;
   const discordId = state.profile?.discordId;

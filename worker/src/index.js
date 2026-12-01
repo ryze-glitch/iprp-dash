@@ -1,0 +1,387 @@
+// Worker "iprp-dash": serve il sito, fa da server dei dati (D1) e controlla l'accesso con Discord.
+import { sincronizza } from "./sync.js";
+
+const GUILD_ID = "960929150808506368";
+const OWNER_IDS = ["362397117282648065", "1387684968536477756"]; // responsabili
+const ROLE_ADDETTO = "992000985381740544";
+const ROLE_FUNZIONARIO = "1063132285752332338";
+const ROLE_SQUADRA = "991436648606879754";
+const HIGH_RANK = /questore|dirigente|prefetto|capo della polizia/i;
+const SESSION_MS = 12 * 3600 * 1000;
+const REMEMBER_MS = 7 * 86400 * 1000;
+
+// ---------------------------------------------------------------- utilità
+const enc = new TextEncoder();
+const b64u = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const unb64u = (s) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+
+async function hmacKey(env) {
+  return crypto.subtle.importKey("raw", enc.encode(env.SESSION_SECRET || "non-impostato"), { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"]);
+}
+async function firma(env, payload) {
+  const body = b64u(enc.encode(JSON.stringify(payload)));
+  const sig = b64u(await crypto.subtle.sign("HMAC", await hmacKey(env), enc.encode(body)));
+  return `${body}.${sig}`;
+}
+async function leggiSessione(env, request) {
+  const m = /(?:^|;\s*)sid=([^;]+)/.exec(request.headers.get("Cookie") || "");
+  if (!m) return null;
+  const [body, sig] = m[1].split(".");
+  if (!body || !sig) return null;
+  try {
+    const ok = await crypto.subtle.verify("HMAC", await hmacKey(env), unb64u(sig), enc.encode(body));
+    if (!ok) return null;
+    const p = JSON.parse(new TextDecoder().decode(unb64u(body)));
+    return p.exp > Date.now() ? p : null;
+  } catch {
+    return null;
+  }
+}
+const json = (obj, status = 200, headers = {}) =>
+  new Response(JSON.stringify(obj), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...headers } });
+const errore = (status, message) => json({ error: message }, status);
+
+class Rifiuto extends Error {
+  constructor(msg, status = 403) {
+    super(msg);
+    this.status = status;
+  }
+}
+
+// ---------------------------------------------------------------- dati
+const pathOk = (p) => /^[A-Za-z0-9_]+(\.[A-Za-z0-9_]+)*$/.test(p);
+const campo = (p) => `COALESCE(json_extract(data,'$.${p}.__ts'), json_extract(data,'$.${p}'))`;
+const colOk = (c) => /^[A-Za-z0-9_]{1,40}$/.test(c);
+const idOk = (i) => typeof i === "string" && /^[A-Za-z0-9_\-:.]{1,120}$/.test(i);
+
+function valore(v) {
+  if (v && typeof v === "object" && "__ts" in v) return v.__ts;
+  if (v === true) return 1;
+  if (v === false) return 0;
+  return v;
+}
+
+async function leggi(env, col, id) {
+  const r = await env.DB.prepare("SELECT data, ver, updated_at FROM docs WHERE col=? AND id=?").bind(col, id).first();
+  return r ? { data: JSON.parse(r.data), ver: r.ver } : null;
+}
+
+async function cerca(env, q) {
+  const dove = ["col=?"];
+  const bind = [q.col];
+  for (const [f, op, v] of q.where || []) {
+    if (!pathOk(f)) throw new Rifiuto("campo non valido", 400);
+    if (op === "array-contains") {
+      dove.push(`EXISTS (SELECT 1 FROM json_each(data,'$.${f}') WHERE value = ?)`);
+      bind.push(valore(v));
+    } else if (["==", "!=", ">", ">=", "<", "<="].includes(op)) {
+      dove.push(`${campo(f)} ${op === "==" ? "=" : op === "!=" ? "<>" : op} ?`);
+      bind.push(valore(v));
+    } else throw new Rifiuto("operatore non valido", 400);
+  }
+  let sql = `SELECT id, data, ver FROM docs WHERE ${dove.join(" AND ")}`;
+  if (q.orderBy && q.orderBy[0]) {
+    if (!pathOk(q.orderBy[0])) throw new Rifiuto("campo non valido", 400);
+    sql += ` ORDER BY ${campo(q.orderBy[0])} ${q.orderBy[1] === "desc" ? "DESC" : "ASC"}`;
+  }
+  sql += ` LIMIT ${Math.min(Math.max(parseInt(q.limit, 10) || 1000, 1), 2000)}`;
+  const { results } = await env.DB.prepare(sql).bind(...bind).all();
+  return results.map((r) => ({ id: r.id, data: JSON.parse(r.data), ver: r.ver }));
+}
+
+// ------------------------------------------------------- permessi (come firestore.rules)
+const isOwner = (s) => OWNER_IDS.includes(s.id);
+const isManager = (s) => isOwner(s) || HIGH_RANK.test(s.qualifica || "");
+async function accessoAttivo(env, col, id) {
+  const d = await leggi(env, col, id);
+  return Boolean(d && d.data.active === true);
+}
+const isHrMember = async (env, s) => isOwner(s) || s.roles.includes(ROLE_ADDETTO) || (await accessoAttivo(env, "hrAccess", s.id));
+const isStaff = async (env, s) => isOwner(s) || s.roles.includes(ROLE_ADDETTO) || s.roles.includes(ROLE_FUNZIONARIO) || (await accessoAttivo(env, "staffAccess", s.id));
+
+async function puoLeggere(env, s, col, id) {
+  const libere = ["roster", "meta", "gerarchiaFoglio", "hrAccess", "invAccess", "staffAccess", "hrEquipment", "staffShifts", "presence", "regulations", "regolamento", "regConfig", "agentPhotos", "notifications", "notifState"];
+  if (libere.includes(col)) return true;
+  if (col === "hrConfig") return id === "equipCounter" || (await isHrMember(env, s)) || (await isStaff(env, s));
+  if (col === "appUsage" || col === "auditLog") return isOwner(s);
+  return false;
+}
+
+const AMMESSE_APPUSAGE = ["nome", "matricola", "platform", "standalone", "lastSeenAt", "lastStandaloneAt", "installedAt", "lastLoginAt"];
+const tsOk = (v) => v && typeof v === "object" && typeof v.__ts === "number";
+const minuti = (t) => (/^([01]\d|2[0-3]):[0-5]\d$/.test(t || "") ? true : false);
+const giorno = (d) => /^\d{4}-\d{2}-\d{2}$/.test(d || "");
+
+// Controlla una scrittura già calcolata. old = documento prima (o null), next = dopo.
+async function puoScrivere(env, s, w, now) {
+  const { op, col, id, old, next } = w;
+  const nega = (m) => {
+    throw new Rifiuto(`${col}/${id}: ${m || "non permesso"}`);
+  };
+  if (op === "delete") return nega("eliminazione non permessa");
+  const cambiati = old ? Object.keys(next).filter((k) => JSON.stringify(next[k]) !== JSON.stringify(old[k])) : Object.keys(next);
+  switch (col) {
+    case "hrAccess":
+    case "invAccess":
+    case "staffAccess":
+      if (!isOwner(s)) nega("solo il responsabile");
+      return;
+    case "hrConfig":
+      if (id === "main") {
+        if (!isOwner(s)) nega("solo il responsabile");
+        return;
+      }
+      if (id === "equipCounter") {
+        if (next.by !== s.id) nega("by non corrisponde");
+        if (!(Number.isInteger(next.value) && next.value >= 0)) nega("valore non valido");
+        if (isOwner(s)) return;
+        if ((await isHrMember(env, s)) && next.value === (old ? old.value || 0 : 0) + 1) return;
+        return nega();
+      }
+      return nega();
+    case "hrEquipment": {
+      const isNew = !old;
+      if (isNew) {
+        if (!(await isHrMember(env, s))) nega("serve l'accesso a Risorse Umane");
+        next.by = s.id;
+        if (!(Number.isInteger(next.number) && String(next.number) === id && next.status === "pending")) nega("consegna non valida");
+        return;
+      }
+      if (next.deleted === true && old.deleted !== true) {
+        if (!isOwner(s)) nega("solo il responsabile elimina");
+        return;
+      }
+      const esitoSolo = cambiati.every((k) => ["status", "by", "messageId"].includes(k));
+      if (esitoSolo && (await isHrMember(env, s)) && old.by === s.id && ["sent", "error"].includes(next.status)) {
+        if (next.messageId !== undefined && !/^[0-9]{5,25}$/.test(next.messageId)) nega("messageId non valido");
+        return;
+      }
+      if (isOwner(s)) return;
+      const entro = old.createdAt && tsOk(old.createdAt) && now < old.createdAt.__ts + 15 * 60000;
+      if (old.by === s.id && (await isHrMember(env, s)) && (old.edits || 0) === 0 && old.status !== "pending" && entro) return;
+      return nega();
+    }
+    case "staffShifts": {
+      if (!old) {
+        if (!((await isHrMember(env, s)) || (await isStaff(env, s)))) nega("serve il ruolo Addetto o Funzionario");
+        next.by = s.id;
+        if (!["addetti", "funzionari"].includes(next.tipo)) nega("tipo non valido");
+        if (!giorno(next.date) || !minuti(next.start) || !minuti(next.end)) nega("data o orari non validi");
+        if (!(Number.isInteger(next.minutes) && next.minutes >= 1 && next.minutes <= 1440)) nega("minuti non validi");
+        if (typeof next.rapporto !== "string" || next.rapporto.length > 3500) nega("rapporto troppo lungo");
+        return;
+      }
+      if (next.deleted === true && old.deleted !== true) {
+        if (!isOwner(s)) nega("solo il responsabile elimina");
+        return;
+      }
+      // modifica del proprio turno: una volta sola, entro 24 ore
+      const entro = old.createdAt && tsOk(old.createdAt) && now < old.createdAt.__ts + 24 * 3600000;
+      const permessi = ["date", "start", "end", "minutes", "rapporto", "messageId", "editedAt", "editCount", "editedBy"];
+      if (old.by === s.id && !old.deleted && (old.editCount || 0) === 0 && entro && cambiati.every((k) => permessi.includes(k)) && next.editCount === 1) {
+        if (!giorno(next.date) || !minuti(next.start) || !minuti(next.end)) nega("data o orari non validi");
+        return;
+      }
+      return nega();
+    }
+    case "appUsage":
+      if (id !== s.id) nega("solo il proprio");
+      if (Object.keys(next).some((k) => !AMMESSE_APPUSAGE.includes(k))) nega("campi non ammessi");
+      return;
+    case "presence":
+      if (id !== s.id) nega("solo il proprio");
+      return;
+    case "agentPhotos":
+      if (id !== s.id && !isManager(s)) nega();
+      return;
+    case "regulations":
+    case "regolamento":
+    case "regConfig":
+      if (!isManager(s)) nega("solo la dirigenza");
+      return;
+    case "auditLog":
+    case "notifications":
+      if (old) nega("non modificabile");
+      return;
+    case "notifState":
+      if (id !== s.id) nega("solo il proprio");
+      return;
+    default:
+      return nega("raccolta non attiva");
+  }
+}
+
+// ----------------------------------------------------- valori speciali nelle scritture
+const oggettoSemplice = (v) => v && typeof v === "object" && !Array.isArray(v) && !("__ts" in v) && !("__op" in v);
+function risolvi(old, valori, now, profondo = false) {
+  const out = { ...old };
+  for (const [k, v] of Object.entries(valori)) {
+    if (v && typeof v === "object" && v.__op) {
+      if (v.__op === "serverTimestamp") out[k] = { __ts: now };
+      else if (v.__op === "arrayUnion") {
+        const a = Array.isArray(out[k]) ? [...out[k]] : [];
+        for (const x of v.v) if (!a.some((y) => JSON.stringify(y) === JSON.stringify(x))) a.push(x);
+        out[k] = a;
+      } else if (v.__op === "arrayRemove") {
+        const rm = v.v.map((x) => JSON.stringify(x));
+        out[k] = (Array.isArray(out[k]) ? out[k] : []).filter((y) => !rm.includes(JSON.stringify(y)));
+      } else if (v.__op === "delete") delete out[k];
+    } else if (oggettoSemplice(v)) {
+      out[k] = risolvi(profondo && oggettoSemplice(out[k]) ? out[k] : {}, v, now, profondo);
+    } else out[k] = v;
+  }
+  return out;
+}
+function impostaPercorso(obj, percorso, v) {
+  const parti = percorso.split(".");
+  let o = obj;
+  for (let i = 0; i < parti.length - 1; i++) {
+    if (!o[parti[i]] || typeof o[parti[i]] !== "object") o[parti[i]] = {};
+    o = o[parti[i]];
+  }
+  o[parti[parti.length - 1]] = v;
+}
+
+async function scrivi(env, s, body) {
+  const now = Date.now();
+  const ops = Array.isArray(body.ops) ? body.ops : [];
+  if (!ops.length || ops.length > 20) throw new Rifiuto("operazioni non valide", 400);
+  // Se qualcosa che il sito aveva letto è cambiato nel frattempo, si riprova (come una transazione).
+  for (const rd of body.reads || []) {
+    if (!colOk(rd.col) || !idOk(rd.id)) throw new Rifiuto("lettura non valida", 400);
+    const cur = await leggi(env, rd.col, rd.id);
+    if ((cur ? cur.ver : 0) !== (rd.ver || 0)) throw new Rifiuto("conflitto: il dato è cambiato nel frattempo, riprova", 409);
+  }
+  const stmt = [];
+  const ids = [];
+  const visti = new Map();
+  for (const o of ops) {
+    if (!colOk(o.col)) throw new Rifiuto("raccolta non valida", 400);
+    const id = o.op === "add" ? crypto.randomUUID().replace(/-/g, "").slice(0, 20) : o.id;
+    if (!idOk(id)) throw new Rifiuto("id non valido", 400);
+    const chiave = `${o.col}/${id}`;
+    const prima = visti.has(chiave) ? visti.get(chiave) : await leggi(env, o.col, id);
+    const old = prima ? prima.data : null;
+    let next;
+    if (o.op === "update") {
+      if (!old) throw new Rifiuto(`${chiave}: non esiste`, 404);
+      next = { ...old };
+      for (const [k, v] of Object.entries(o.data || {})) {
+        if (k.includes(".")) impostaPercorso(next, k, v && v.__op ? risolvi({}, { x: v }, now).x : v);
+        else Object.assign(next, risolvi(next, { [k]: v }, now));
+      }
+    } else if (o.op === "set") {
+      next = o.merge && old ? risolvi(old, o.data || {}, now, true) : risolvi({}, o.data || {}, now);
+    } else if (o.op === "add") {
+      next = risolvi({}, o.data || {}, now);
+    } else throw new Rifiuto("operazione non valida", 400);
+    await puoScrivere(env, s, { op: o.op, col: o.col, id, old, next }, now);
+    visti.set(chiave, { data: next });
+    ids.push(id);
+    const dati = JSON.stringify(next);
+    if (dati.length > 200000) throw new Rifiuto("documento troppo grande", 413);
+    if (!prima) {
+      // creazione: fallisce se esiste già (stesso id preso nel frattempo)
+      stmt.push(env.DB.prepare("INSERT INTO docs (col,id,data,ver,created_at,updated_at) VALUES (?,?,?,1,?,?)").bind(o.col, id, dati, now, now));
+    } else {
+      const atteso = (body.reads || []).find((r) => r.col === o.col && r.id === id);
+      const ver = atteso && atteso.ver ? atteso.ver : prima.ver;
+      stmt.push(env.DB.prepare("UPDATE docs SET data=?, ver=ver+1, updated_at=? WHERE col=? AND id=? AND ver=?").bind(dati, now, o.col, id, ver));
+      stmt.push(env.DB.prepare("INSERT INTO guard (x) SELECT CASE WHEN changes()=1 THEN 1 ELSE 0 END"));
+    }
+  }
+  try {
+    await env.DB.batch(stmt);
+  } catch (e) {
+    throw new Rifiuto("conflitto: il dato è cambiato nel frattempo, riprova", 409);
+  }
+  return ids;
+}
+
+// ---------------------------------------------------------------- accesso con Discord
+async function accedi(env, body) {
+  const token = String(body.token || "");
+  if (env.DEV_FAKE_LOGIN === "1" && token.startsWith("dev:")) {
+    // solo per le prove in locale: "dev:<ID>:<ruoli separati da virgola>"
+    const [, id, ruoli] = token.split(":");
+    const r = await leggi(env, "roster", id);
+    if (!r) return { reason: "not_found" };
+    const roles = (ruoli || "").split(",").filter(Boolean);
+    const sessione = { id, nome: r.data.nome, matricola: r.data.matricola, qualifica: r.data.qualifica, roles, exp: Date.now() + SESSION_MS };
+    return { profile: { discordId: id, username: "dev", avatar: null, nome: r.data.nome, matricola: r.data.matricola, qualifica: r.data.qualifica, roleIds: roles }, sessione, durata: SESSION_MS };
+  }
+  if (token.length < 20 || token.length > 200) throw new Rifiuto("token non valido", 400);
+  const h = { Authorization: `Bearer ${token}` };
+  const ur = await fetch("https://discord.com/api/users/@me", { headers: h });
+  if (!ur.ok) throw new Rifiuto("accesso Discord non valido", 401);
+  const user = await ur.json();
+  let roles = [];
+  try {
+    const mr = await fetch(`https://discord.com/api/users/@me/guilds/${GUILD_ID}/member`, { headers: h });
+    if (mr.ok) roles = (await mr.json()).roles || [];
+  } catch {}
+  const r = await leggi(env, "roster", user.id);
+  if (!r) return { reason: "not_found" };
+  if (r.data.disabled) return { reason: "denied" };
+  const durata = body.remember ? REMEMBER_MS : SESSION_MS;
+  const sessione = { id: user.id, nome: r.data.nome, matricola: r.data.matricola, qualifica: r.data.qualifica, roles, exp: Date.now() + durata };
+  const profile = {
+    discordId: user.id,
+    username: user.username,
+    avatar: user.avatar ? `https://cdn.discordapp.com/avatars/${user.id}/${user.avatar}.png` : null,
+    nome: r.data.nome,
+    matricola: r.data.matricola,
+    qualifica: r.data.qualifica,
+    roleIds: roles,
+  };
+  return { profile, sessione, durata };
+}
+
+// ---------------------------------------------------------------- router
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    if (!url.pathname.startsWith("/api/")) return env.ASSETS.fetch(request);
+    try {
+      if (request.method === "POST") {
+        const origin = request.headers.get("Origin");
+        if (origin && origin !== url.origin) return errore(403, "origine non consentita");
+      }
+      if (url.pathname === "/api/login" && request.method === "POST") {
+        const out = await accedi(env, await request.json());
+        if (out.reason) return json({ reason: out.reason });
+        const cookie = `sid=${await firma(env, out.sessione)}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${Math.floor(out.durata / 1000)}`;
+        return json({ profile: out.profile, expires: out.sessione.exp }, 200, { "Set-Cookie": cookie });
+      }
+      if (url.pathname === "/api/logout") {
+        return json({ ok: true }, 200, { "Set-Cookie": "sid=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0" });
+      }
+      const s = await leggiSessione(env, request);
+      if (!s) return errore(401, "accesso richiesto");
+      if (url.pathname === "/api/me") return json({ id: s.id, nome: s.nome, matricola: s.matricola, qualifica: s.qualifica, roleIds: s.roles, expires: s.exp });
+      const body = request.method === "POST" ? await request.json() : {};
+      if (url.pathname === "/api/get") {
+        if (!colOk(body.col) || !idOk(body.id)) return errore(400, "richiesta non valida");
+        if (!(await puoLeggere(env, s, body.col, body.id))) return errore(403, `${body.col}: lettura non permessa`);
+        const d = await leggi(env, body.col, body.id);
+        return json(d ? { exists: true, data: d.data, ver: d.ver } : { exists: false });
+      }
+      if (url.pathname === "/api/q") {
+        if (!colOk(body.col)) return errore(400, "richiesta non valida");
+        if (!(await puoLeggere(env, s, body.col, null))) return errore(403, `${body.col}: lettura non permessa`);
+        return json({ docs: await cerca(env, body) });
+      }
+      if (url.pathname === "/api/write") {
+        return json({ ids: await scrivi(env, s, body) });
+      }
+      return errore(404, "non trovato");
+    } catch (e) {
+      if (e instanceof Rifiuto) return errore(e.status, e.message);
+      return errore(500, "errore del server");
+    }
+  },
+
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(sincronizza(env));
+  },
+};

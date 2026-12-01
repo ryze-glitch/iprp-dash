@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { collection, doc, getDoc, onSnapshot, serverTimestamp, setDoc } from "firebase/firestore";
+import { collection, doc, getDoc, onSnapshot, serverTimestamp, setDoc } from "@/lib/db";
 import { db } from "@/lib/firebaseClient";
 import { hasAnyRole } from "@/lib/discordRoles";
 import { ROLE_ACCESS, isOwnerId } from "@/lib/hr";

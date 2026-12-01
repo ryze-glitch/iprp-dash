@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { addDoc, collection, doc, limit, orderBy, serverTimestamp, updateDoc } from "firebase/firestore";
+import { addDoc, collection, doc, limit, orderBy, serverTimestamp, updateDoc } from "@/lib/db";
 import { CalendarClock, Clock, Pencil, Send, TriangleAlert, Trash2, X } from "lucide-react";
 import { db } from "@/lib/firebaseClient";
 import { logAction } from "@/lib/audit";

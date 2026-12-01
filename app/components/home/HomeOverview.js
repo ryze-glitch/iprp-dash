@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { where } from "firebase/firestore";
+import { where } from "@/lib/db";
 import {
   ArrowUpRight,
   Award,

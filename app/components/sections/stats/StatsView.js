@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { where } from "firebase/firestore";
+import { where } from "@/lib/db";
 import { BarChart3, Lock } from "lucide-react";
 import { addDays, dayLabel, isoDay, tsMillis, weekStart } from "@/lib/dates";
 import { isManager } from "@/lib/perm";

@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Timestamp, where } from "firebase/firestore";
+import { Timestamp, where } from "@/lib/db";
 import { History, Lock, Search } from "lucide-react";
 import { AUDIT_AREAS } from "@/lib/audit";
 import { fmtDay, isoDay, tsMillis } from "@/lib/dates";

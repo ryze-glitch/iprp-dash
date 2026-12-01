@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { doc, onSnapshot } from "firebase/firestore";
+import { doc, onSnapshot } from "@/lib/db";
 import { db } from "@/lib/firebaseClient";
 import { callSheet } from "../promotions/useSheet";
 

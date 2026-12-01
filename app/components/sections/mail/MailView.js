@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { arrayUnion, doc, updateDoc } from "firebase/firestore";
+import { arrayUnion, doc, updateDoc } from "@/lib/db";
 import { ArrowLeft, Forward, Inbox, MailOpen, Megaphone, PenSquare, Reply, ReplyAll, Search, Send, Trash2 } from "lucide-react";
 import { db } from "@/lib/firebaseClient";
 import { fmtShort, fmtTimestamp } from "@/lib/dates";

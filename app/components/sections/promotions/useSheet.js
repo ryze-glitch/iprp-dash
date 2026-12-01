@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { doc, onSnapshot } from "firebase/firestore";
+import { doc, onSnapshot } from "@/lib/db";
 import { db } from "@/lib/firebaseClient";
 
 // Collegamento al foglio "PDS - GESTIONE PERSONALE" tramite l'app web Apps

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { doc, onSnapshot } from "firebase/firestore";
+import { doc, onSnapshot } from "@/lib/db";
 import { db } from "@/lib/firebaseClient";
 
 function useLiveDoc(path, id, pick) {

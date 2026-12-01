@@ -7,8 +7,8 @@ import {
   onSnapshot,
   serverTimestamp,
   setDoc,
-} from "firebase/firestore";
-import { db, firebaseConfig } from "@/lib/firebaseClient";
+} from "@/lib/db";
+import { db } from "@/lib/firebaseClient";
 
 const HEARTBEAT_MS = 20000;
 const ONLINE_WINDOW_MS = 45000;
@@ -17,22 +17,14 @@ const TICK_MS = 5000;
 // The SDK write started in "pagehide" dies with the tab; a keepalive request
 // is allowed to outlive the page, so others see us leave immediately.
 function sendOffline(discordId, nome, qualifica) {
-  const { projectId, apiKey } = firebaseConfig;
-  const url =
-    `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)` +
-    `/documents/presence/${encodeURIComponent(discordId)}?key=${apiKey}`;
   try {
-    fetch(url, {
-      method: "PATCH",
+    fetch("/api/write", {
+      method: "POST",
       keepalive: true,
+      credentials: "same-origin",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        fields: {
-          nome: { stringValue: nome },
-          qualifica: { stringValue: qualifica },
-          online: { booleanValue: false },
-          lastSeen: { timestampValue: new Date().toISOString() },
-        },
+        ops: [{ op: "set", col: "presence", id: discordId, merge: false, data: { nome, qualifica, online: false, lastSeen: { __op: "serverTimestamp" } } }],
       }),
     }).catch(() => {});
   } catch {

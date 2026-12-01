@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Timestamp, doc, onSnapshot, serverTimestamp, setDoc, where } from "firebase/firestore";
+import { Timestamp, doc, onSnapshot, serverTimestamp, setDoc, where } from "@/lib/db";
 import { db } from "@/lib/firebaseClient";
 import { isOwnerId } from "@/lib/hr";
 import { isManager } from "@/lib/perm";

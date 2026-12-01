@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { doc, getDoc, serverTimestamp, setDoc } from "firebase/firestore";
+import { doc, getDoc, serverTimestamp, setDoc } from "@/lib/db";
 import { db } from "@/lib/firebaseClient";
 import { detectPlatform, isStandalone } from "@/lib/appUsage";
 
