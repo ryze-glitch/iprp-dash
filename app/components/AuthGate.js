@@ -23,7 +23,7 @@ const SSO_KEY = "iprp_sso_tentativo"; // evita cicli: un solo tentativo silenzio
 const PROFILE_VERSION = 2;
 const SESSION_TTL = 1000 * 60 * 60 * 12; // 12 ore
 const ROLES_REFRESH_MS = 3 * 60 * 1000;
-const REMEMBER_MS = 1000 * 60 * 60 * 24 * 30; // con "Ricordami": 30 giorni. Il token Discord ne dura 7: dopo, i ruoli restano quelli dell'ultimo aggiornamento finché non si rifà il login
+const REMEMBER_MS = 1000 * 60 * 60 * 24 * 7; // con "Ricordami": 7 giorni, quanto dura il token Discord (così i ruoli restano sempre aggiornati)
 
 function readStored(store) {
   try {
