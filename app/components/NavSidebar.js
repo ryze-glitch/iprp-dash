@@ -35,7 +35,7 @@ const MAIN = [
 ];
 
 const RESERVED = [
-  { view: "hr", label: "Risorse Umane", Icon: Briefcase },
+  { view: "hr", label: "Risorse Umane", Icon: Briefcase, beta: true },
   { view: "investigativa", label: "Investigativa", Icon: Search },
   { view: "promozioni", label: "Promozioni", Icon: TrendingUp },
   { view: "statistiche", label: "Statistiche", Icon: BarChart3 },
@@ -45,7 +45,7 @@ const RESERVED = [
 // riservate si vedono sempre, ma oscurate e con il lucchetto per chi non
 // può entrarci.
 export default function NavSidebar({ view, restricted, unreadMail = 0, onlineCount, onPreview = null }) {
-  const item = ({ view: key, label, Icon, count }, locked = false) => (
+  const item = ({ view: key, label, Icon, count, beta }, locked = false) => (
     <li key={key}>
       <button
         type="button"
@@ -59,6 +59,7 @@ export default function NavSidebar({ view, restricted, unreadMail = 0, onlineCou
       >
         <Icon size={18} strokeWidth={1.9} />
         {label}
+        {beta ? <span className="beta-badge beta-badge--nav">BETA</span> : null}
         {locked ? <Lock size={13} strokeWidth={2.2} className="nav-lock" aria-label="Accesso riservato" /> : null}
         {!locked && count === "mail" && unreadMail ? <span className="nav-count">{unreadMail > 9 ? "9+" : unreadMail}</span> : null}
       </button>

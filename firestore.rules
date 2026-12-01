@@ -153,6 +153,25 @@ service cloud.firestore {
         && request.resource.data.messageId is string
         && (request.resource.data.messageId == "" || request.resource.data.messageId.matches('^[0-9]{5,25}$'))
         && request.resource.data.createdAt == request.time;
+      // modifica del proprio turno: una volta sola ed entro 24 ore dall'invio
+      allow update: if (isHrMember(resource.data.by) || isStaff(resource.data.by))
+        && inRoster(resource.data.by)
+        && resource.data.get("deleted", false) != true
+        && resource.data.get("editCount", 0) == 0
+        && request.time < resource.data.createdAt + duration.value(24, "h")
+        && onlyChanged(["date", "start", "end", "minutes", "rapporto", "messageId", "editedAt", "editCount", "editedBy"])
+        && request.resource.data.editCount == 1
+        && request.resource.data.editedAt == request.time
+        && textOk(request.resource.data.editedBy, 0, 80)
+        && textOk(request.resource.data.rapporto, 0, 3500)
+        && isDay(request.resource.data.date)
+        && isTime(request.resource.data.start)
+        && isTime(request.resource.data.end)
+        && request.resource.data.minutes is int
+        && request.resource.data.minutes >= 1
+        && request.resource.data.minutes <= 1440
+        && request.resource.data.messageId is string
+        && (request.resource.data.messageId == "" || request.resource.data.messageId.matches('^[0-9]{5,25}$'));
       // eliminazione: solo il responsabile
       allow update: if isHrOwner(request.resource.data.deletedBy)
         && resource.data.get("deleted", false) != true

@@ -2,11 +2,11 @@
 
 import { useMemo, useState } from "react";
 import { addDoc, collection, doc, limit, orderBy, serverTimestamp, updateDoc } from "firebase/firestore";
-import { CalendarClock, Clock, Send, Trash2 } from "lucide-react";
+import { CalendarClock, Clock, Pencil, Send, TriangleAlert, Trash2, X } from "lucide-react";
 import { db } from "@/lib/firebaseClient";
 import { logAction } from "@/lib/audit";
 import { addDays, fmtDay, isoDay } from "@/lib/dates";
-import { HR_OWNER_ID, SHIFT_REPORT_MAX, SHIFT_THREAD_ID, SHIFT_TITLES, WEBHOOK_AVATAR, WEBHOOK_USERNAME, buildShiftEmbed, fmtDuration, shiftMinutes, shiftTipo, webhookMessageUrl } from "@/lib/hr";
+import { HR_OWNER_ID, SHIFT_EDIT_WINDOW_MS, SHIFT_REPORT_MAX, SHIFT_THREAD_ID, SHIFT_TITLES, WEBHOOK_AVATAR, WEBHOOK_USERNAME, buildShiftEmbed, fmtDuration, shiftMinutes, shiftTipo, webhookMessageUrl } from "@/lib/hr";
 import { Badge, EmptyState, Field, Status } from "../ui/Kit";
 import { useCollection } from "../ui/useCollection";
 import EmbedPreview from "./EmbedPreview";
@@ -25,11 +25,12 @@ export default function StaffShifts({ profile }) {
   const tipo = shiftTipo(profile.roleIds);
   const [status, setStatus] = useState(null);
   const [openId, setOpenId] = useState(null);
+  const [editing, setEditing] = useState(null); // turno in modifica (una volta, entro 24 ore)
   const shifts = useCollection("staffShifts", [orderBy("createdAt", "desc"), limit(200)], [], { sort: null });
 
   const minutes = shiftMinutes(start, end);
   const form = { discordId: me, matricola: profile.matricola, date, start, end, tipo, rapporto };
-  const embed = buildShiftEmbed(form);
+  const embed = buildShiftEmbed(form, new Date(), editing ? profile.nome || "" : "");
 
   const live = (shifts || []).filter((s) => !s.deleted);
   const weekFrom = addDays(isoDay(), -6);
@@ -46,15 +47,40 @@ export default function StaffShifts({ profile }) {
     return [...m.values()].sort((a, b) => b.minutes - a.minutes);
   }, [week]);
 
+  const createdMs = (s) => (s.createdAt?.toMillis ? s.createdAt.toMillis() : 0);
+  const canEdit = (s) => s.by === me && !s.deleted && !s.editCount && createdMs(s) && Date.now() - createdMs(s) < SHIFT_EDIT_WINDOW_MS;
+
+  function startEdit(s) {
+    setEditing(s);
+    setDate(s.date);
+    setStart(s.start);
+    setEnd(s.end);
+    setRapporto(s.rapporto || "");
+    setStatus(null);
+    window.scrollTo?.({ top: 0, behavior: "smooth" });
+  }
+
+  function cancelEdit() {
+    setEditing(null);
+    setStart("");
+    setEnd("");
+    setRapporto("");
+    setStatus(null);
+  }
+
   async function send() {
     if (!start || !end) return setStatus({ kind: "error", text: "Indica l'orario di inizio e di fine." });
     if (!minutes) return setStatus({ kind: "error", text: "Inizio e fine coincidono." });
     if (date > isoDay()) return setStatus({ kind: "error", text: "La data non può essere nel futuro." });
     if (tipo === "addetti" && !rapporto.trim()) return setStatus({ kind: "error", text: "Scrivi il Rapporto di Servizio." });
+    if (editing && !canEdit(editing)) {
+      cancelEdit();
+      return setStatus({ kind: "error", text: "Il turno si può modificare una volta sola ed entro 24 ore dall'invio." });
+    }
     if (config === null) return setStatus({ kind: "error", text: "Configurazione in caricamento: riprova tra un attimo." });
     const webhook = config?.equipWebhook;
     if (!webhook) return setStatus({ kind: "error", text: "Webhook non configurato: chiedi al responsabile di impostarlo in Gestione accessi." });
-    setStatus({ kind: "busy", text: "Invio su Discord…" });
+    setStatus({ kind: "busy", text: editing ? "Aggiorno il messaggio su Discord…" : "Invio su Discord…" });
     const url = new URL(webhook);
     url.searchParams.set("wait", "true");
     url.searchParams.set("thread_id", SHIFT_THREAD_ID);
@@ -68,13 +94,41 @@ export default function StaffShifts({ profile }) {
           avatar_url: WEBHOOK_AVATAR,
           content: `<@${me}>`,
           allowed_mentions: { users: [me] },
-          embeds: [buildShiftEmbed(form)],
+          embeds: [buildShiftEmbed(form, new Date(), editing ? profile.nome || "" : "")],
         }),
       });
       if (!res.ok) throw new Error(String(res.status));
       messageId = String((await res.json()).id || "");
     } catch (err) {
       return setStatus({ kind: "error", text: `Discord non ha accettato il messaggio (${err.message}). Controlla il webhook in Gestione accessi.` });
+    }
+    if (editing) {
+      // il messaggio nuovo è partito: via quello precedente, poi si aggiorna il turno
+      if (editing.messageId) {
+        await fetch(webhookMessageUrl(webhook, editing.messageId, SHIFT_THREAD_ID), { method: "DELETE" }).catch(() => null);
+      }
+      try {
+        await updateDoc(doc(db, "staffShifts", editing.id), {
+          date,
+          start,
+          end,
+          minutes,
+          rapporto: tipo === "addetti" ? rapporto.trim().slice(0, SHIFT_REPORT_MAX) : "",
+          messageId: /^\d{5,25}$/.test(messageId) ? messageId : "",
+          editedAt: serverTimestamp(),
+          editCount: 1,
+          editedBy: profile.nome || "",
+        });
+        logAction(profile, "risorse-umane", `Modificato il turno del ${fmtDay(date)}`, { detail: `${start}–${end}` });
+        setEditing(null);
+        setStart("");
+        setEnd("");
+        setRapporto("");
+        setStatus({ kind: "ok", text: `Turno modificato: il messaggio precedente su Discord è stato sostituito (${fmtDuration(minutes)}).` });
+      } catch {
+        setStatus({ kind: "error", text: "Messaggio aggiornato su Discord ma non salvato nella dashboard: riprova più tardi." });
+      }
+      return;
     }
     try {
       await addDoc(collection(db, "staffShifts"), {
@@ -115,8 +169,36 @@ export default function StaffShifts({ profile }) {
       <section className="hr-card">
         <h3>
           <CalendarClock size={16} strokeWidth={1.9} />
-          Registra il turno
+          {editing ? "Modifica il turno" : "Registra il turno"}
+          <span className="beta-badge">BETA</span>
         </h3>
+        <div className="st-notice" role="note">
+          <strong>
+            <TriangleAlert size={16} strokeWidth={2} /> AVVISO IMPORTANTE
+          </strong>
+          <p>
+            Compila il modulo con la massima attenzione. È <b>SEVERAMENTE VIETATO FALSIFICARE</b> i dati inseriti, in particolare:
+          </p>
+          <ul>
+            <li>
+              la <b>SEZIONE DI APPARTENENZA</b>;
+            </li>
+            <li>
+              le <b>DATE</b> dei turni di servizio;
+            </li>
+            <li>
+              le <b>ORE SVOLTE</b>.
+            </li>
+          </ul>
+          <p>
+            In caso di <b>DICHIARAZIONI FALSE O ALTERATE</b> si procederà con il <b>LICENZIAMENTO</b> dell’operatore.
+          </p>
+        </div>
+        {editing ? (
+          <p className="st-kind">
+            Stai modificando il turno del <b>{fmtDay(editing.date)}</b>. Si può fare <b>una sola volta</b> ed entro 24 ore: il messaggio su Discord viene sostituito.
+          </p>
+        ) : null}
         <p className="st-kind">
           Compili il <b>{SHIFT_TITLES[tipo]}</b>
           {tipo === "addetti" ? " con il Rapporto di Servizio." : " (senza rapporto)."}
@@ -152,8 +234,14 @@ export default function StaffShifts({ profile }) {
         <div className="hr-actions">
           <button type="button" className="btn-accent" onClick={send} disabled={status?.kind === "busy"}>
             <Send size={14} strokeWidth={2} />
-            Registra e invia
+            {editing ? "Salva la modifica" : "Registra e invia"}
           </button>
+          {editing ? (
+            <button type="button" className="btn-ghost" onClick={cancelEdit}>
+              <X size={14} strokeWidth={2} />
+              Annulla
+            </button>
+          ) : null}
         </div>
       </section>
 
@@ -218,6 +306,12 @@ export default function StaffShifts({ profile }) {
                   {s.rapporto ? (
                     <button type="button" className="link-btn" onClick={() => setOpenId(openId === s.id ? null : s.id)}>
                       📝 {openId === s.id ? "Nascondi rapporto" : "Rapporto"}
+                    </button>
+                  ) : null}
+                  {s.editCount ? <span>✏️ modificato</span> : null}
+                  {canEdit(s) ? (
+                    <button type="button" className="link-btn" onClick={() => startEdit(s)}>
+                      <Pencil size={12} strokeWidth={2} /> Modifica
                     </button>
                   ) : null}
                   {owner ? (

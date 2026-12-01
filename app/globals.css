@@ -10876,3 +10876,56 @@ button.gx-chip {
     position: static;
   }
 }
+
+.beta-badge {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--c-warn);
+  color: var(--c-warn);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  vertical-align: middle;
+}
+
+.st-notice {
+  margin: 4px 0 14px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--c-danger);
+  background: rgb(var(--ink-rgb) / 0.04);
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+
+.st-notice strong {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+  color: var(--c-danger);
+  font-size: 14px;
+  letter-spacing: 0.03em;
+}
+
+.st-notice p {
+  margin: 6px 0;
+}
+
+.st-notice ul {
+  margin: 4px 0 6px;
+  padding-left: 20px;
+}
+
+.st-notice b {
+  color: var(--c-danger);
+}
+
+.beta-badge--nav {
+  margin-left: 6px;
+  padding: 1px 6px;
+  font-size: 9px;
+}
