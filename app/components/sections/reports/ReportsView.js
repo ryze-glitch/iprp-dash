@@ -1115,7 +1115,6 @@ export default function ReportsView({ profile, roster, param }) {
   return (
     <div className="section">
       <div className="section-toolbar">
-        <span className="beta-badge" title="Sezione in prova">BETA</span>
         <div className="tabs" role="tablist">
           {!tabs.length ? (
             <span className="tab is-active">
@@ -1148,6 +1147,7 @@ export default function ReportsView({ profile, roster, param }) {
             <Plus size={15} strokeWidth={2} />
             Nuovo rapporto
           </button>
+          <span className="beta-badge" title="Sezione in prova">BETA</span>
         </div>
       </div>
       {multi && canBatch ? (
