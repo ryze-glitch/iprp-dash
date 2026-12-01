@@ -1,0 +1,26 @@
+name: Rimuovi turni di prova (una tantum)
+
+on:
+  push:
+    branches:
+      - rimuovi-turni-prova
+
+jobs:
+  remove:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: Write service account credentials
+        run: echo "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/firebase-sa.json"
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+      - name: Rimuovi i turni
+        run: node scripts/remove-shifts.js
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/firebase-sa.json
+          MESSAGE_IDS: "1577328815917760583,1577329230038171769"
