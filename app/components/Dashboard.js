@@ -1,5 +1,6 @@
 "use client";
 
+import InstallApp from "./InstallApp";
 import { useMemo, useState, useEffect } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowLeft, CalendarDays, Eye, FolderOpen, Home, Mail } from "lucide-react";
@@ -156,6 +157,7 @@ export default function Dashboard({ profile, ownerMode = false, onLogout, onSync
                     funzioni disponibili dipendono dal tuo grado.
                   </p>
                 )}
+                <InstallApp />
               </motion.div>
             )}
           </AnimatePresence>

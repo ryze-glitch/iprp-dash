@@ -2,6 +2,7 @@
 
 // Accesso della vecchia interfaccia (NEW_HOME = false in lib/features.js).
 
+import InstallApp from "./InstallApp";
 import RememberCheck from "./RememberCheck";
 import { AnimatePresence, motion } from "framer-motion";
 import {
@@ -52,18 +53,18 @@ export default function LoginLegacy({ reason, signingIn }) {
         <div className="login-crest">
           <span className="login-crest-ring" aria-hidden="true" />
           <span className="login-crest-ring is-delayed" aria-hidden="true" />
-          <img src="/assets/stemma-polizia.png" alt="Stemma della Polizia di Stato" width={48} height={76} />
+          <img src="/assets/iprp-logo.svg" alt="IPRP XI" width={56} height={70} />
         </div>
         <div className="login-ministry">
           <strong>Server di gioco di ruolo</strong>
-          <span>Non affiliato alla Polizia di Stato reale</span>
+          <span>Community di gioco, non un ente reale</span>
         </div>
-        <p className="auth-kicker">Polizia di Stato · IPRP XI (gioco di ruolo)</p>
+        <p className="auth-kicker">IPRP XI · Gioco di ruolo</p>
         <h1 className="login-title">
           Dashboard <span>Operativa</span>
         </h1>
         <p className="login-lead">
-          Il centro di lavoro della Polizia di Stato di IPRP XI: turni, rapporti, posta interna, udienze,
+          Il centro di lavoro di IPRP XI: turni, rapporti, posta interna, udienze,
           formazione e regolamenti in un unico posto. Le funzioni si sbloccano in base al grado.
         </p>
         <ul className="login-modules">
@@ -74,6 +75,7 @@ export default function LoginLegacy({ reason, signingIn }) {
             </li>
           ))}
         </ul>
+        <InstallApp className="install-app-login" />
         <p className="login-trust">
           <ShieldCheck size={14} strokeWidth={2} />
           Accesso con Discord e verifica della matricola nel roster del personale.
@@ -104,7 +106,7 @@ export default function LoginLegacy({ reason, signingIn }) {
               </p>
               <h2>Accedi alla dashboard</h2>
               <p className="login-card-text">
-                Riservato al personale in servizio della Polizia di Stato di IPRP XI con matricola attiva.
+                Riservato al personale in servizio di IPRP XI con matricola attiva.
               </p>
               {message ? <p className="auth-error">{message}</p> : null}
               <RememberCheck />

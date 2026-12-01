@@ -1,5 +1,6 @@
 "use client";
 
+import InstallApp from "./InstallApp";
 import RememberCheck from "./RememberCheck";
 import { AnimatePresence, motion } from "framer-motion";
 import {
@@ -148,6 +149,7 @@ function LoginV2({ reason, signingIn }) {
             </motion.div>
           )}
         </AnimatePresence>
+        <InstallApp className="install-app-login" />
         <p className="lg2-foot">Problemi di accesso? Contatta un superiore sul server Discord di IPRP XI.</p>
         <p className="lg2-foot">
           Dashboard di una community di gioco di ruolo, non affiliata alla Polizia di Stato né al Ministero dell&apos;Interno.

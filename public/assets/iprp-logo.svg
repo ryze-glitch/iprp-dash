@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 120" width="96" height="120" role="img" aria-label="IPRP XI">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1b3a63"/>
+      <stop offset="1" stop-color="#0b1626"/>
+    </linearGradient>
+  </defs>
+  <path d="M48 4 L90 18 V58 C90 86 72 104 48 116 C24 104 6 86 6 58 V18 Z" fill="url(#g)" stroke="#3b8fd6" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M48 12 L82 23 V57 C82 80 68 96 48 107 C28 96 14 80 14 57 V23 Z" fill="none" stroke="#3b8fd6" stroke-opacity=".35" stroke-width="1.5"/>
+  <text x="48" y="58" text-anchor="middle" font-family="Lexend, Arial, sans-serif" font-weight="800" font-size="27" fill="#eef4fa" letter-spacing="1">IPRP</text>
+  <text x="48" y="84" text-anchor="middle" font-family="Lexend, Arial, sans-serif" font-weight="700" font-size="20" fill="#5aa9e6" letter-spacing="3">XI</text>
+</svg>
