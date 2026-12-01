@@ -6,7 +6,7 @@ import { Bold, Clock, Italic, PencilLine, Plus, Save, Send, Trash2, Underline, U
 import { logAction } from "@/lib/audit";
 import { db } from "@/lib/firebaseClient";
 import { tsMillis, fmtTimestamp } from "@/lib/dates";
-import { ARMERIA, MAX_COLPI, NON_RILASCIABILI, CATEGORIE_CONSEGNA, CREST_ICON, EDIT_WINDOW_MS, EQUIP_THREAD_ID, MULTA_PERDITA, WEBHOOK_AVATAR, WEBHOOK_USERNAME, buildEquipmentEmbed, categoriaOf, deliveryTotal, embedProblems, euro, lineTotal, maxQuantita, multaOf, parseMessageLink, webhookMessageUrl, isOwnerId } from "@/lib/hr";
+import { ARMERIA, MAX_COLPI, NON_RILASCIABILI, CATEGORIE_CONSEGNA, CREST_ICON, EDIT_WINDOW_MS, EQUIP_THREAD_ID, MOTIVI_SUPPLEMENTARE, MULTA_PERDITA, WEBHOOK_AVATAR, WEBHOOK_USERNAME, buildEquipmentEmbed, categoriaOf, deliveryTotal, embedProblems, euro, lineTotal, maxQuantita, multaOf, parseMessageLink, webhookMessageUrl, isOwnerId } from "@/lib/hr";
 import { useCollection } from "../ui/useCollection";
 import EmbedPreview from "./EmbedPreview";
 import { useEquipCounter, useHrConfig, useRoster } from "./useHr";
@@ -108,6 +108,7 @@ export default function EquipmentRelease({ profile }) {
   const counter = useEquipCounter();
   const me = profile.discordId;
   const [form, setForm] = useState(emptyForm);
+  const [motivoAltro, setMotivoAltro] = useState(false);
   const [active, setActive] = useState(null);
   const [status, setStatus] = useState(null);
   const [editing, setEditing] = useState(null);
@@ -195,6 +196,7 @@ export default function EquipmentRelease({ profile }) {
     const problems = embedProblems(embed);
     if (!form.nome.trim()) return "Indica a chi viene consegnato l'equipaggiamento.";
     if (!kind) return "Scegli la categoria della consegna.";
+    if (kind === "supplementare" && !form.motivo.trim()) return "Scegli o scrivi il motivo della richiesta.";
     if (kind === "ritirato" && !form.armadietto.trim()) return "Indica il numero dell'armadietto di deposito.";
     const chosen = form.items.filter((it) => it.oggetto);
     if (!chosen.some((it) => Number(it.quantita) > 0)) return "Scegli almeno un oggetto dall'armeria con una quantità.";
@@ -212,7 +214,7 @@ export default function EquipmentRelease({ profile }) {
   const record = () => ({
     destinatario: { discordId: form.discordId, nome: form.nome, matricola: form.matricola },
     seriale: form.seriale,
-    motivo: form.motivo,
+    motivo: kind === "supplementare" ? form.motivo : "",
     categoria: form.categoria,
     armadietto: kind === "ritirato" ? form.armadietto.trim().slice(0, 40) : "",
     items: form.items
@@ -231,7 +233,7 @@ export default function EquipmentRelease({ profile }) {
 
   function stopEdit() {
     setEditing(null);
-    setForm(emptyForm());
+    setForm(emptyForm());setMotivoAltro(false);
   }
 
   async function saveEdit() {
@@ -439,7 +441,7 @@ export default function EquipmentRelease({ profile }) {
 
     if (ok) {
       setStatus({ kind: "ok", text: `Consegna #${number} inviata su Discord.` });
-      setForm(emptyForm());
+      setForm(emptyForm());setMotivoAltro(false);
     } else {
       setStatus({
         kind: "error",
@@ -529,10 +531,28 @@ export default function EquipmentRelease({ profile }) {
             <span>N. seriale</span>
             <input placeholder="BERETTA PMX -> 711972YKC819151" {...bind("seriale")} />
           </label>
-          <label>
-            <span>Motivo richiesta</span>
-            <textarea rows={3} placeholder="Rifornimento munizioni, Dotazione Beretta PMX" {...bind("motivo")} />
-          </label>
+          {kind === "supplementare" && (
+            <label>
+              <span>Motivo richiesta</span>
+              <select
+                value={MOTIVI_SUPPLEMENTARE.includes(form.motivo) ? form.motivo : motivoAltro || form.motivo ? "__altro" : ""}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  setMotivoAltro(v === "__altro");
+                  setValue("motivo", v === "__altro" || v === "" ? "" : v);
+                }}
+              >
+                <option value="">Scegli il motivo…</option>
+                {MOTIVI_SUPPLEMENTARE.map((m) => (
+                  <option key={m} value={m}>{m}</option>
+                ))}
+                <option value="__altro">Altro</option>
+              </select>
+              {!MOTIVI_SUPPLEMENTARE.includes(form.motivo) && (motivoAltro || form.motivo) && (
+                <textarea rows={2} placeholder="Scrivi il motivo" {...bind("motivo")} />
+              )}
+            </label>
+          )}
         </section>
 
         <section className="hr-card">
