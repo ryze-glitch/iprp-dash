@@ -337,11 +337,39 @@ async function accedi(env, body) {
   return { profile, sessione, durata };
 }
 
+// ---------------------------------------------------------------- sito statico (KV)
+const TIPI = { html: "text/html; charset=utf-8", js: "text/javascript; charset=utf-8", css: "text/css; charset=utf-8", json: "application/json", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", svg: "image/svg+xml", ico: "image/x-icon", webp: "image/webp", woff2: "font/woff2", woff: "font/woff", txt: "text/plain; charset=utf-8", webmanifest: "application/manifest+json", map: "application/json" };
+async function servi(env, url) {
+  let chiave = decodeURIComponent(url.pathname);
+  if (chiave.endsWith("/")) chiave += "index.html";
+  let ext = (chiave.split(".").pop() || "").toLowerCase();
+  let corpo = await env.SITE.get(chiave, "arrayBuffer");
+  if (!corpo && !chiave.includes(".")) {
+    corpo = await env.SITE.get(chiave + ".html", "arrayBuffer");
+    if (corpo) ext = "html";
+  }
+  if (!corpo) {
+    // percorso dell'app (SPA): sempre la pagina principale
+    if (chiave.includes(".") && !chiave.endsWith(".html")) return new Response("Non trovato", { status: 404 });
+    corpo = await env.SITE.get("/index.html", "arrayBuffer");
+    ext = "html";
+    if (!corpo) return new Response("Sito non caricato", { status: 503 });
+  }
+  const immutabile = chiave.startsWith("/_next/static/");
+  return new Response(corpo, {
+    headers: {
+      "Content-Type": TIPI[ext] || "application/octet-stream",
+      "Cache-Control": immutabile ? "public, max-age=31536000, immutable" : "no-cache",
+      "X-Content-Type-Options": "nosniff",
+    },
+  });
+}
+
 // ---------------------------------------------------------------- router
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    if (!url.pathname.startsWith("/api/")) return env.ASSETS.fetch(request);
+    if (!url.pathname.startsWith("/api/")) return servi(env, url);
     try {
       if (request.method === "POST") {
         const origin = request.headers.get("Origin");

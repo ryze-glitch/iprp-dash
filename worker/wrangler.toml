@@ -2,11 +2,10 @@ name = "iprp-dash"
 main = "src/index.js"
 compatibility_date = "2025-01-01"
 
-[assets]
-directory = "../out"
-binding = "ASSETS"
-not_found_handling = "single-page-application"
-run_worker_first = ["/api/*"]
+# i file del sito stanno in KV (vedi ../scripts/carica-sito.mjs)
+[[kv_namespaces]]
+binding = "SITE"
+id = "a8b12fc3e21641cdb515b45a4d4993be"
 
 [[d1_databases]]
 binding = "DB"
