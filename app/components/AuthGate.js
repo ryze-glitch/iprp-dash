@@ -23,7 +23,7 @@ const SSO_KEY = "iprp_sso_tentativo"; // evita cicli: un solo tentativo silenzio
 const PROFILE_VERSION = 2;
 const SESSION_TTL = 1000 * 60 * 60 * 12; // 12 ore
 const ROLES_REFRESH_MS = 3 * 60 * 1000;
-const REMEMBER_MAX_MS = 1000 * 60 * 60 * 24 * 7; // con "Ricordami": al massimo 7 giorni (quanto dura il token Discord)
+const REMEMBER_MS = 1000 * 60 * 60 * 24 * 30; // con "Ricordami": 30 giorni. Il token Discord ne dura 7: dopo, i ruoli restano quelli dell'ultimo aggiornamento finché non si rifà il login
 
 function readStored(store) {
   try {
@@ -86,7 +86,7 @@ async function fetchRoleIds(accessToken) {
   }
 }
 
-async function completeLogin(accessToken, { remember = false, expiresIn = 0 } = {}) {
+async function completeLogin(accessToken, { remember = false } = {}) {
   const userRes = await fetch("https://discord.com/api/users/@me", {
     headers: { Authorization: `Bearer ${accessToken}` },
   });
@@ -112,7 +112,7 @@ async function completeLogin(accessToken, { remember = false, expiresIn = 0 } = 
     roleIds,
     accessToken,
     loginAt: Date.now(),
-    expires: Date.now() + (remember ? Math.min(REMEMBER_MAX_MS, (expiresIn > 0 ? expiresIn * 1000 : REMEMBER_MAX_MS) - 60000) : SESSION_TTL),
+    expires: Date.now() + (remember ? REMEMBER_MS : SESSION_TTL),
     remember: Boolean(remember),
     version: PROFILE_VERSION,
   };
@@ -256,7 +256,6 @@ export default function AuthGate() {
       const params = new URLSearchParams(hash.slice(1));
       const accessToken = params.get("access_token");
       const remember = takeRememberChoice();
-      const expiresIn = Number(params.get("expires_in")) || 0;
       let back = window.location.pathname;
       try {
         back = sessionStorage.getItem("iprp_after_login") || back;
@@ -266,7 +265,7 @@ export default function AuthGate() {
 
       setSigningIn(true);
       setState({ status: "unauthenticated", profile: null, reason: null });
-      completeLogin(accessToken, { remember, expiresIn })
+      completeLogin(accessToken, { remember })
         .then(applyResult)
         .catch(() => {
           setState({ status: "unauthenticated", profile: null, reason: "error" });

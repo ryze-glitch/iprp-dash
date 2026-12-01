@@ -25,7 +25,7 @@ export default function RememberCheck() {
       />
       <span>
         Ricorda il mio accesso su questo dispositivo
-        <small>Resti connesso fino a 7 giorni. Non usarlo su computer condivisi.</small>
+        <small>Resti connesso fino a 30 giorni. Non usarlo su computer condivisi.</small>
       </span>
     </label>
   );
