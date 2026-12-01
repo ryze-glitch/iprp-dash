@@ -13,7 +13,6 @@ import {
   CalendarDays,
   ChevronDown,
   ClipboardList,
-  Clock,
   FileText,
   Gavel,
   GraduationCap,
@@ -29,11 +28,10 @@ import {
   Sun,
   TrendingUp,
 } from "lucide-react";
-import { NEW_HOME } from "@/lib/features";
+import { APP_VERSION, NEW_HOME } from "@/lib/features";
 import { useTheme } from "@/lib/theme";
 import { canManagePhotos, rankLabel } from "@/lib/ranks";
 import { DiscordIcon } from "./icons";
-import SessionTimer from "./SessionTimer";
 import { initials } from "@/lib/initials";
 import { useAgentPhoto } from "./useLiveDoc";
 import { RankLine } from "./Rank";
@@ -339,9 +337,8 @@ export default function TopbarActions({
 
       <span className="tb-sep" aria-hidden="true" />
 
-      <span className="tb-timer" title="Durata sessione (riparte solo dopo il logout)">
-        <Clock size={13} strokeWidth={1.9} />
-        <SessionTimer since={profile.loginAt ?? Date.now()} />
+      <span className="tb-timer" title="Versione della dashboard">
+        <span className="mono">{APP_VERSION}</span>
       </span>
 
       <span className="tb-sep" aria-hidden="true" />
