@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { ClipboardCopy, Clock, Download, FilePlus2, Pencil, Plus, Sparkles, Trash2, X } from "lucide-react";
+import { ClipboardCopy, Clock, Download, FilePlus2, Pencil, Plus, Trash2, X } from "lucide-react";
 import { openView } from "../../useView";
+import EmbedPreview from "../../hr/EmbedPreview";
 import { ALTRO, GRUPPI, SEZIONI, campiDi, costruisciRapporto, ricavaOrari, testoRapido } from "./assistenteData";
 
 const BOZZA = "iprp_assistente_bozza_v1";
@@ -140,26 +141,6 @@ export default function AssistenteRapporti({ embedded = false, onApply = null })
   const sez = SEZIONI[sezione];
   return (
     <div className={`ar${embedded ? " ar--embedded" : ""}`}>
-      {!embedded && (
-        <header className="ar-hero">
-          <div className="ar-hero-glow" aria-hidden="true" />
-          <img className="ar-hero-logo" src="/dragonfire.png" alt="DragonFire" width={88} height={88} />
-          <div className="ar-hero-testo">
-            <span className="ar-hero-badge">
-              <Sparkles size={12} strokeWidth={2.2} />
-              Assistente intelligente
-            </span>
-            <h2>Sistema di Automazione Rapporti</h2>
-            <p>
-              by <b>DragonFire</b>
-            </p>
-            <div className="ar-hero-stato">
-              <i />
-              Pronto: scegli un reparto e genera il rapporto in pochi tocchi
-            </div>
-          </div>
-        </header>
-      )}
       {embedded ? (
         <div className="ar-actions">
           <button type="button" className="btn-accent" onClick={inserisci} disabled={!eventi.length}>
@@ -310,10 +291,15 @@ export default function AssistenteRapporti({ embedded = false, onApply = null })
 
         <section className="ar-anteprima">
           <div className="ar-live">Anteprima aggiornata in tempo reale</div>
-          <div className="ar-carta">
-            <div className="ar-carta-titolo">Polizia di Stato · Rapporto di servizio</div>
-            <pre>{rapporto || "Il rapporto comparirà qui man mano che aggiungi gli eventi."}</pre>
-          </div>
+          <EmbedPreview
+            embed={{
+              author: { name: "Sistema di Automazione Rapporti by DragonFire", icon_url: "/dragonfire.png" },
+              title: "RAPPORTO DI SERVIZIO",
+              description: rapporto || "Il rapporto comparirà qui man mano che aggiungi gli eventi.",
+              color: 0xe5432e,
+              footer: { text: `Rapporto del: ${oggi().split("-").reverse().join("/")}` },
+            }}
+          />
         </section>
       </div>
       {avviso ? <div className="toast" role="status">{avviso}</div> : null}
