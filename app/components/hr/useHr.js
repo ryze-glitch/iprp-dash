@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { collection, doc, getDoc, onSnapshot, serverTimestamp, setDoc } from "firebase/firestore";
 import { db } from "@/lib/firebaseClient";
 import { hasAnyRole } from "@/lib/discordRoles";
-import { HR_OWNER_ID, ROLE_ACCESS } from "@/lib/hr";
+import { ROLE_ACCESS, isOwnerId } from "@/lib/hr";
 
 // Accesso a una sezione riservata (hrAccess, invAccess): il responsabile
 // entra sempre, chi ha il ruolo Discord previsto pure; in Risorse Umane
@@ -12,7 +12,7 @@ import { HR_OWNER_ID, ROLE_ACCESS } from "@/lib/hr";
 export function useAccess(col, profile) {
   const discordId = profile?.discordId;
   const rule = ROLE_ACCESS[col];
-  const isOwner = discordId === HR_OWNER_ID;
+  const isOwner = isOwnerId(discordId);
   const byRole = hasAnyRole(profile?.roleIds, rule.roles);
   const fixed = isOwner || byRole ? true : rule.manual ? null : false;
   const [manual, setManual] = useState(undefined);
@@ -40,7 +40,7 @@ export function useRoleAccessSync(profile) {
   const roles = (profile?.roleIds || []).join(",");
 
   useEffect(() => {
-    if (!id || id === HR_OWNER_ID || profile.preview) return;
+    if (!id || isOwnerId(id) || profile.preview) return;
     for (const [col, rule] of Object.entries(ROLE_ACCESS)) {
       const byRole = hasAnyRole(profile.roleIds, rule.roles);
       getDoc(doc(db, col, id))

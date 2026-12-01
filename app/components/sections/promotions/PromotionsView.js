@@ -5,7 +5,7 @@ import { doc, serverTimestamp, setDoc } from "firebase/firestore";
 import { Check, Copy, ExternalLink, Link2, Lock, RefreshCw, Search, Sheet, TrendingUp } from "lucide-react";
 import { db } from "@/lib/firebaseClient";
 import { logAction } from "@/lib/audit";
-import { HR_OWNER_ID } from "@/lib/hr";
+import { isOwnerId } from "@/lib/hr";
 import { isManager } from "@/lib/perm";
 import { rankInfo } from "@/lib/ranks";
 import { Badge, EmptyState, Field, Status } from "../../ui/Kit";
@@ -113,7 +113,7 @@ function TickBox({ checked, disabled, busy, label, onChange }) {
 
 export default function PromotionsView({ profile }) {
   const manager = isManager(profile);
-  const owner = profile.discordId === HR_OWNER_ID;
+  const owner = isOwnerId(profile.discordId);
   const board = useSheetBoard(profile, { enabled: manager });
   const [q, setQ] = useState("");
   const [stato, setStato] = useState("tutti");

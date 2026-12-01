@@ -6,7 +6,7 @@ import { Bell, Check, Crown, Eye, EyeOff, Search, Send, UserMinus, UserPlus, Web
 import { db } from "@/lib/firebaseClient";
 import { logAction } from "@/lib/audit";
 import { DISCORD_KINDS, NOTIFY_KINDS } from "@/lib/notify";
-import { HR_OWNER_ID, ROLE_ACCESS } from "@/lib/hr";
+import { ROLE_ACCESS, isOwnerId } from "@/lib/hr";
 import { rankLabel } from "@/lib/ranks";
 import AppUsageList from "./AppUsageList";
 import { useAccessMembers, useEquipCounter, useHrConfig, useRoster } from "./useHr";
@@ -236,7 +236,7 @@ export function AccessList({ profile, col, title }) {
     const t = q.trim().toLowerCase();
     if (!roster || !t) return [];
     return roster
-      .filter((a) => a.id !== HR_OWNER_ID && !memberIds.has(a.id))
+      .filter((a) => !isOwnerId(a.id) && !memberIds.has(a.id))
       .filter((a) => a.nome.toLowerCase().includes(t) || (a.matricola || "").toLowerCase().includes(t))
       .slice(0, 8);
   }, [roster, q, memberIds]);
@@ -298,7 +298,7 @@ export function AccessList({ profile, col, title }) {
         <li className="is-owner">
           <div>
             <strong>
-              <Crown size={13} strokeWidth={2} /> {profile.discordId === HR_OWNER_ID ? profile.nome : "Responsabile"}
+              <Crown size={13} strokeWidth={2} /> {isOwnerId(profile.discordId) ? profile.nome : "Responsabile"}
             </strong>
             <small>Responsabile · accesso permanente</small>
           </div>

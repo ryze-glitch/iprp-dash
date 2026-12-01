@@ -41,7 +41,7 @@ import { openView, useView } from "./useView";
 import { useUnreadMail } from "./sections/mail/useMail";
 import { useNotifications } from "./notify/useNotifications";
 import { tsMillis } from "@/lib/dates";
-import { HR_OWNER_ID } from "@/lib/hr";
+import { isOwnerId } from "@/lib/hr";
 import { OPEN_SEARCH } from "./search/CommandPalette";
 
 function useDropdown() {
@@ -409,7 +409,7 @@ export default function TopbarActions({
                 Foto agenti in-game
               </button>
             ) : null}
-            {profile.discordId === HR_OWNER_ID ? (
+            {isOwnerId(profile.discordId) ? (
               <button
                 className="tb-item"
                 role="menuitem"

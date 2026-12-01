@@ -6,29 +6,7 @@ import { Bold, Clock, Italic, PencilLine, Plus, Save, Send, Trash2, Underline, U
 import { logAction } from "@/lib/audit";
 import { db } from "@/lib/firebaseClient";
 import { tsMillis, fmtTimestamp } from "@/lib/dates";
-import {
-  ARMERIA,
-  MAX_COLPI,
-  NON_RILASCIABILI,
-  CATEGORIE_CONSEGNA,
-  CREST_ICON,
-  EDIT_WINDOW_MS,
-  EQUIP_THREAD_ID,
-  HR_OWNER_ID,
-  MULTA_PERDITA,
-  WEBHOOK_AVATAR,
-  WEBHOOK_USERNAME,
-  buildEquipmentEmbed,
-  categoriaOf,
-  deliveryTotal,
-  embedProblems,
-  euro,
-  lineTotal,
-  maxQuantita,
-  multaOf,
-  parseMessageLink,
-  webhookMessageUrl,
-} from "@/lib/hr";
+import { ARMERIA, MAX_COLPI, NON_RILASCIABILI, CATEGORIE_CONSEGNA, CREST_ICON, EDIT_WINDOW_MS, EQUIP_THREAD_ID, MULTA_PERDITA, WEBHOOK_AVATAR, WEBHOOK_USERNAME, buildEquipmentEmbed, categoriaOf, deliveryTotal, embedProblems, euro, lineTotal, maxQuantita, multaOf, parseMessageLink, webhookMessageUrl, isOwnerId } from "@/lib/hr";
 import { useCollection } from "../ui/useCollection";
 import EmbedPreview from "./EmbedPreview";
 import { useEquipCounter, useHrConfig, useRoster } from "./useHr";
@@ -60,7 +38,7 @@ const formFrom = (d) => ({
 // solo entro 15 minuti dall'invio. Restituisce i ms rimasti (Infinity per
 // il responsabile) o 0 se non si può.
 function editTimeLeft(d, me, now) {
-  if (me === HR_OWNER_ID) return Infinity;
+  if (isOwnerId(me)) return Infinity;
   if (d.by !== me || (d.edits || 0) > 0 || d.status === "pending") return 0;
   const created = tsMillis(d.createdAt);
   if (!created) return 0;
@@ -137,7 +115,7 @@ export default function EquipmentRelease({ profile }) {
   const refs = useRef({});
   const [confirmDel, setConfirmDel] = useState(null);
   const [delLink, setDelLink] = useState("");
-  const isOwner = me === HR_OWNER_ID;
+  const isOwner = isOwnerId(me);
   const recentAll = useCollection("hrEquipment", [orderBy("number", "desc"), limit(20)], [], { sort: null });
   const recent = recentAll && recentAll.filter((d) => !d.deleted).slice(0, 12);
 

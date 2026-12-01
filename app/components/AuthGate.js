@@ -7,7 +7,7 @@ import { db } from "@/lib/firebaseClient";
 import { GUILD_ID } from "@/lib/discordRoles";
 import Sidebar from "./Sidebar";
 import { NEW_HOME } from "@/lib/features";
-import { HR_OWNER_ID } from "@/lib/hr";
+import { isOwnerId } from "@/lib/hr";
 import { PREVIEW_EVENT, readPreview } from "@/lib/preview";
 import Dashboard from "./Dashboard";
 import PhotoManager from "./PhotoManager";
@@ -301,7 +301,7 @@ export default function AuthGate() {
 
   if (state.status === "authenticated") {
     const real = state.profile;
-    const ownerMode = real.discordId === HR_OWNER_ID;
+    const ownerMode = isOwnerId(real.discordId);
     const profile = ownerMode && preview ? { ...preview, loginAt: real.loginAt } : real;
     return (
       <>

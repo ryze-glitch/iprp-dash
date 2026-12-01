@@ -5,7 +5,7 @@ import { Timestamp, where } from "firebase/firestore";
 import { History, Lock, Search } from "lucide-react";
 import { AUDIT_AREAS } from "@/lib/audit";
 import { fmtDay, isoDay, tsMillis } from "@/lib/dates";
-import { HR_OWNER_ID } from "@/lib/hr";
+import { isOwnerId } from "@/lib/hr";
 import { Badge, EmptyState } from "../../ui/Kit";
 import { useCollection } from "../../ui/useCollection";
 import { openView } from "../../useView";
@@ -77,7 +77,7 @@ export default function AuditView({ profile }) {
   const [q, setQ] = useState("");
   const [area, setArea] = useState("all");
 
-  if (profile.discordId !== HR_OWNER_ID) {
+  if (!isOwnerId(profile.discordId)) {
     return (
       <div className="hr-denied">
         <Lock size={22} strokeWidth={1.8} />

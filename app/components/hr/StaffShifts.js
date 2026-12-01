@@ -6,7 +6,7 @@ import { CalendarClock, Clock, Pencil, Send, TriangleAlert, Trash2, X } from "lu
 import { db } from "@/lib/firebaseClient";
 import { logAction } from "@/lib/audit";
 import { addDays, fmtDay, isoDay } from "@/lib/dates";
-import { HR_OWNER_ID, SHIFT_EDIT_WINDOW_MS, SHIFT_REPORT_MAX, buildRapporto, checkRapporto, parseRapporto, SHIFT_THREAD_ID, SHIFT_TITLES, WEBHOOK_AVATAR, WEBHOOK_USERNAME, buildShiftEmbed, fmtDuration, shiftMinutes, shiftTipo, webhookMessageUrl } from "@/lib/hr";
+import { SHIFT_EDIT_WINDOW_MS, SHIFT_REPORT_MAX, buildRapporto, checkRapporto, parseRapporto, SHIFT_THREAD_ID, SHIFT_TITLES, WEBHOOK_AVATAR, WEBHOOK_USERNAME, buildShiftEmbed, fmtDuration, shiftMinutes, shiftTipo, webhookMessageUrl, isOwnerId } from "@/lib/hr";
 import { Badge, EmptyState, Field, Status } from "../ui/Kit";
 import { useCollection } from "../ui/useCollection";
 import ReportBuilder from "./ReportBuilder";
@@ -17,7 +17,7 @@ import { useHrConfig } from "./useHr";
 // parte il messaggio "Turno odierno" nel thread dei turni su Discord.
 export default function StaffShifts({ profile }) {
   const me = profile.discordId;
-  const owner = me === HR_OWNER_ID;
+  const owner = isOwnerId(me);
   const config = useHrConfig();
   const [date, setDate] = useState(isoDay());
   const [start, setStart] = useState("");

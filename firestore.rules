@@ -90,7 +90,7 @@ service cloud.firestore {
     // proposito l'ID del responsabile.
     // ---------------------------------------------------------------
     function isHrOwner(id) {
-      return id == "1387684968536477756"; // tenere allineato con lib/hr.js
+      return id in ["362397117282648065", "1387684968536477756"]; // tenere allineato con HR_OWNER_IDS in lib/hr.js
     }
 
     // Accesso automatico per ruolo Discord (Addetto per Risorse

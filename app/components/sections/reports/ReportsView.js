@@ -18,7 +18,7 @@ import Markdown from "../../ui/Markdown";
 import RichText from "../../ui/RichText";
 import { useCollection } from "../../ui/useCollection";
 import { sendMail } from "../mail/useMail";
-import { CREST_ICON, HR_OWNER_ID } from "@/lib/hr";
+import { CREST_ICON, isOwnerId } from "@/lib/hr";
 import { RATINGS, ratingOf } from "@/lib/reviewRatings";
 import EmbedPreview from "../../hr/EmbedPreview";
 import { useAccess } from "../../hr/useHr";
@@ -489,7 +489,7 @@ function Detail({ report: r, profile, reviewer, nameOf, batchVoci, onClose, onEd
             url={r.discordUrl}
             edited={r.reviewEdits > 0}
             canEdit={reviewed && r.reviewedBy === me && !(r.reviewEdits > 0) && !editingReview}
-            canAnnul={reviewed && me === HR_OWNER_ID}
+            canAnnul={reviewed && isOwnerId(me)}
             busy={status?.kind === "busy"}
             onEdit={() => setEditingReview(true)}
             onAnnul={annulReview}
@@ -946,7 +946,7 @@ function FormDetail({ item, profile, reviewer, inRoster, formUrl, batchVoci, onC
             url={review.discordUrl}
             edited={review.edits > 0}
             canEdit={review.reviewedBy === me && !(review.edits > 0) && !editingReview}
-            canAnnul={me === HR_OWNER_ID}
+            canAnnul={isOwnerId(me)}
             busy={status?.kind === "busy"}
             onEdit={() => setEditingReview(true)}
             onAnnul={annulReview}
@@ -995,7 +995,7 @@ const millis = (t) => t?.toMillis?.() || 0;
 
 export default function ReportsView({ profile, roster, param }) {
   const me = profile.discordId;
-  const owner = me === HR_OWNER_ID;
+  const owner = isOwnerId(me);
   // revisionano solo Addetti e Funzionari; la dirigenza vede comunque tutto
   const reviewer = useAccess("staffAccess", profile).allowed === true;
   const manager = isManager(profile) || reviewer;

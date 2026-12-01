@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Timestamp, doc, onSnapshot, serverTimestamp, setDoc, where } from "firebase/firestore";
 import { db } from "@/lib/firebaseClient";
-import { HR_OWNER_ID } from "@/lib/hr";
+import { isOwnerId } from "@/lib/hr";
 import { isManager } from "@/lib/perm";
 import { tsMillis } from "@/lib/dates";
 import { useCollection } from "../ui/useCollection";
@@ -13,7 +13,7 @@ const WINDOW_DAYS = 30;
 export function audienceOf(profile) {
   const a = ["*", profile.discordId];
   if (isManager(profile)) a.push("managers");
-  if (profile.discordId === HR_OWNER_ID) a.push("owner");
+  if (isOwnerId(profile.discordId)) a.push("owner");
   return a;
 }
 

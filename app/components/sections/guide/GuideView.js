@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowRight, ChevronDown, Lock, PlayCircle } from "lucide-react";
-import { HR_OWNER_ID } from "@/lib/hr";
+import { isOwnerId } from "@/lib/hr";
 import { isManager } from "@/lib/perm";
 import { openView } from "../../useView";
 import { useAccess } from "../../hr/useHr";
@@ -17,7 +17,7 @@ const WHO_LABEL = { manager: "Dirigenza", owner: "Responsabile", access: "Su abi
 
 export default function GuideView({ profile }) {
   const manager = isManager(profile);
-  const owner = profile.discordId === HR_OWNER_ID;
+  const owner = isOwnerId(profile.discordId);
   const { allowed: hrAllowed } = useAccess("hrAccess", profile);
   const { allowed: invAllowed } = useAccess("invAccess", profile);
   const [open, setOpen] = useState(null);
