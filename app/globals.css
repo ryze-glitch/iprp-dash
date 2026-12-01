@@ -11182,3 +11182,11 @@ button.gx-chip {
 .rp-scelta-card.is-ai:hover { border-color: #ff6a4d; background: linear-gradient(135deg, rgba(255, 70, 40, 0.2), transparent 70%); }
 .rp-scelta-card.is-ai .rp-scelta-icona { background: rgba(255, 70, 40, 0.18); }
 @media (max-width: 640px) { .rp-scelta { grid-template-columns: 1fr; } }
+
+.rp-hero { margin-bottom: 16px; padding: 16px 18px; }
+.rp-hero .ar-hero-logo { width: 72px; height: 72px; }
+.rp-scelta-card { position: relative; }
+.rp-scelta-card ul { margin: 4px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 5px; font-size: 12px; color: var(--ink-dim); }
+.rp-scelta-card li::before { content: "✓"; margin-right: 8px; color: var(--c-ok); font-weight: 700; }
+.rp-scelta-tag { position: absolute; top: 14px; right: 14px; font-size: 10px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: #ffd2c9; background: rgba(255, 90, 60, 0.18); border: 1px solid rgba(255, 120, 90, 0.4); padding: 3px 9px; border-radius: 999px; }
+.rp-scelta-card > span:not(.rp-scelta-icona):not(.rp-scelta-tag) { font-size: 12.5px; line-height: 1.5; color: var(--ink-dim); }

@@ -267,28 +267,42 @@ function Editor({ profile, roster, report, prefill, onClose }) {
   if (modo === null) {
     return (
       <Dialog title="Nuovo rapporto" kicker="Revisione Rapporti" onClose={() => onClose()} wide>
+        <div className="ar-hero rp-hero">
+          <div className="ar-hero-glow" aria-hidden="true" />
+          <img className="ar-hero-logo" src="/dragonfire.png" alt="DragonFire" width={88} height={88} />
+          <div className="ar-hero-testo">
+            <span className="ar-hero-badge">Assistente intelligente</span>
+            <h2>Sistema di Automazione Rapporti</h2>
+            <p>
+              by <b>DragonFire</b>
+            </p>
+          </div>
+        </div>
         <p className="rp-scelta-intro">Come vuoi compilare il rapporto?</p>
         <div className="rp-scelta">
+          <button type="button" className="rp-scelta-card is-ai" onClick={() => { setType(SERVICE_TYPE); setModo("assistente"); }}>
+            <span className="rp-scelta-tag">Consigliato</span>
+            <span className="rp-scelta-icona">
+              <img src="/dragonfire.png" alt="" width={26} height={26} />
+            </span>
+            <strong>Genera con il sistema</strong>
+            <span>Scegli il reparto, tocca le frasi rapide e il rapporto si scrive da solo, con orari e anteprima in tempo reale.</span>
+            <ul>
+              <li>Frasi pronte per ogni reparto</li>
+              <li>Orari di inizio e fine automatici</li>
+              <li>Modificabile prima dell'invio</li>
+            </ul>
+          </button>
           <button type="button" className="rp-scelta-card" onClick={() => setModo("manuale")}>
             <span className="rp-scelta-icona">
               <FilePen size={22} strokeWidth={1.8} />
             </span>
             <strong>Da zero</strong>
             <span>Scrivi tutto a mano, senza aiuti: tipo, titolo, luogo e testo del rapporto.</span>
-          </button>
-          <button
-            type="button"
-            className="rp-scelta-card is-ai"
-            onClick={() => {
-              setType(SERVICE_TYPE);
-              setModo("assistente");
-            }}
-          >
-            <span className="rp-scelta-icona">
-              <img src="/dragonfire.png" alt="" width={26} height={26} />
-            </span>
-            <strong>Con il Sistema di Automazione Rapporti</strong>
-            <span>Genera il rapporto di servizio con frasi rapide per ogni reparto. By DragonFire.</span>
+            <ul>
+              <li>Qualsiasi tipo di rapporto</li>
+              <li>Pieno controllo del testo</li>
+            </ul>
           </button>
         </div>
       </Dialog>
