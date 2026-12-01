@@ -293,7 +293,6 @@ export default function AssistenteRapporti({ embedded = false, onApply = null })
           <div className="ar-live">Anteprima aggiornata in tempo reale</div>
           <EmbedPreview
             embed={{
-              author: { name: "Sistema di Automazione Rapporti by DragonFire", icon_url: "/dragonfire.png" },
               title: "RAPPORTO DI SERVIZIO",
               description: rapporto || "Il rapporto comparirà qui man mano che aggiungi gli eventi.",
               color: 0xe5432e,
@@ -301,6 +300,12 @@ export default function AssistenteRapporti({ embedded = false, onApply = null })
             }}
           />
         </section>
+      </div>
+      <div className="ar-credito">
+        <img src="/dragonfire.png" alt="" width={18} height={18} />
+        <span>
+          Sistema di Automazione Rapporti · by <b>DragonFire</b>
+        </span>
       </div>
       {avviso ? <div className="toast" role="status">{avviso}</div> : null}
     </div>
