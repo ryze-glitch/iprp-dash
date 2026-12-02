@@ -11,11 +11,11 @@ export function RankLine({ qualifica, className = "" }) {
   if (gallone) {
     return (
       <span className={`rank-line rank-line--gallone tier-${info.tier} ${className}`} title={tooltip(info)}>
-        <img className="rank-gallone" src={gallone} alt="" width={200} height={14} />
         <span className="rank-gallone-row">
           {spallinaOf(info.rank) ? <img className="rank-spallina" src={spallinaOf(info.rank)} alt="" width={26} height={44} /> : null}
           {info.rank}
         </span>
+        <img className="rank-gallone" src={gallone} alt="" width={200} height={14} />
       </span>
     );
   }
