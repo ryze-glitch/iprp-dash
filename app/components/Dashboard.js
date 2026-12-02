@@ -223,6 +223,9 @@ export default function Dashboard({ profile, ownerMode = false, onLogout, onSync
       )}
       </motion.div>
       </AnimatePresence>
+      <footer className="dash-disclaimer">
+        Questo Documento è creato per Fini Ludici nel Contesto di un Gioco di Ruolo. I dati presenti sono Fittizi e non possiedono Validità Legale.
+      </footer>
     </main>
     <AnimatePresence>{picker ? <PreviewPicker key="preview" onClose={() => setPicker(false)} /> : null}</AnimatePresence>
     {NEW_HOME ? <PillNav view={view} unreadMail={unreadMail.length} /> : null}

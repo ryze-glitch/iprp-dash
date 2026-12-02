@@ -11320,3 +11320,5 @@ button.gx-chip {
 .service-count { font-size: 12px; font-weight: 600; color: var(--c-accent-ink); background: color-mix(in srgb, var(--accent) 14%, transparent); padding: 3px 10px; border-radius: 999px; }
 .section-head:has(.service-count) { flex-direction: row; align-items: center; justify-content: flex-start; gap: 12px; margin-bottom: 18px; text-align: left; }
 .section-head:has(.service-count) h2 { margin: 0; }
+
+.dash-disclaimer { margin-top: 40px; padding: 16px 0 8px; border-top: 1px solid var(--line); text-align: center; font-size: 11.5px; line-height: 1.6; color: var(--ink-dim); }
