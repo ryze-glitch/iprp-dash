@@ -302,9 +302,8 @@ export default function AssistenteRapporti({ embedded = false, onApply = null })
         </section>
       </div>
       <div className="ar-credito">
-        <img src="/dragonfire.png" alt="" width={18} height={18} />
         <span>
-          Sistema di Automazione Rapporti · by <b>DragonFire</b>
+          Sistema di Automazione Rapporti · creato da <b>DragonFire</b>
         </span>
       </div>
       {avviso ? <div className="toast" role="status">{avviso}</div> : null}

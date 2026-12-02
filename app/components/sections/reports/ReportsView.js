@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import AssistenteRapporti from "../assistente/AssistenteRapporti";
+import GeminiStar from "../../GeminiStar";
 import { AnimatePresence, motion } from "framer-motion";
 import { addDoc, collection, doc, getDocs, serverTimestamp, setDoc, updateDoc, where } from "@/lib/db";
 import { Check, ClipboardList, Copy, FilePen, Link2, ListChecks, Printer, FileText, Inbox, Library, MapPin, Plus, RefreshCw, RotateCcw, Search, Users, X } from "lucide-react";
@@ -301,7 +302,7 @@ function Editor({ profile, roster, report, prefill, onClose }) {
           <button type="button" className="rp-scelta-card is-ai" onClick={() => { setType(SERVICE_TYPE); setOrigine("assistente"); setModo("assistente"); }}>
             <span className="rp-scelta-tag">Consigliato</span>
             <span className="rp-scelta-icona">
-              <img src="/dragonfire.png" alt="" width={26} height={26} />
+              <GeminiStar size={28} />
             </span>
             <strong>Genera con il sistema</strong>
             <span>Scegli il reparto, tocca le frasi rapide e il rapporto si scrive da solo, con orari e anteprima in tempo reale.</span>
@@ -310,6 +311,7 @@ function Editor({ profile, roster, report, prefill, onClose }) {
               <li>Orari di inizio e fine automatici</li>
               <li>Modificabile prima dell'invio</li>
             </ul>
+            <small className="rp-scelta-firma">Sistema creato da DragonFire</small>
           </button>
           <button type="button" className="rp-scelta-card" onClick={() => { setOrigine("manuale"); setModo("manuale"); }}>
             <span className="rp-scelta-icona">

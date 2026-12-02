@@ -11338,3 +11338,6 @@ button.gx-chip {
 
 .rank-line--compact { display: inline-flex; align-items: center; gap: 8px; }
 .rank-spallina--sm { width: 16px; height: auto; border-radius: 3px; border: 1px solid rgba(255, 255, 255, 0.18); box-shadow: none; }
+
+.rp-scelta-card.is-ai .rp-scelta-icona { background: linear-gradient(145deg, rgba(66, 133, 244, 0.14), rgba(155, 114, 203, 0.14) 55%, rgba(217, 101, 112, 0.14)); border: 1px solid rgba(155, 114, 203, 0.35); }
+.rp-scelta-firma { margin-top: 2px; font-size: 11px; color: var(--ink-dim); letter-spacing: 0.04em; }
