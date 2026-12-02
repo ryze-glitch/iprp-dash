@@ -300,7 +300,7 @@ function Editor({ profile, roster, report, prefill, onClose }) {
         <p className="rp-scelta-intro">Come vuoi compilare il rapporto?</p>
         <div className="rp-scelta">
           <button type="button" className="rp-scelta-card is-ai" onClick={() => { setType(SERVICE_TYPE); setOrigine("assistente"); setModo("assistente"); }}>
-            <span className="rp-scelta-tag">Consigliato</span>
+            <span className="rp-scelta-tag">Beta</span>
             <span className="rp-scelta-icona">
               <GeminiStar size={28} />
             </span>
