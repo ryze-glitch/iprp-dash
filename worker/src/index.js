@@ -409,6 +409,8 @@ async function accedi(env, body) {
 
 // ---------------------------------------------------------------- sito statico (KV)
 const TIPI = { zip: "application/zip", exe: "application/octet-stream", html: "text/html; charset=utf-8", js: "text/javascript; charset=utf-8", css: "text/css; charset=utf-8", json: "application/json", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", svg: "image/svg+xml", ico: "image/x-icon", webp: "image/webp", woff2: "font/woff2", woff: "font/woff", txt: "text/plain; charset=utf-8", webmanifest: "application/manifest+json", map: "application/json" };
+// Ritocco temporaneo: stesso CSS di app/globals.css (footer "Nuovo rapporto"), applicato finche' non si ripubblica il sito.
+const PATCH_CSS = "<style>.rp-scelta-footer{background:none!important;padding:0!important}.rp-scelta-anello{background:none!important;padding:0!important;box-shadow:none!important;width:26px!important;height:26px!important}.rp-scelta-anello img{border:0!important}</style>";
 async function servi(env, url) {
   let chiave = decodeURIComponent(url.pathname);
   if (chiave.endsWith("/")) chiave += "index.html";
@@ -428,6 +430,7 @@ async function servi(env, url) {
   const download = chiave.startsWith("/download/");
   if (download) ext = "zip";
   const immutabile = chiave.startsWith("/_next/static/");
+  if (ext === "html") corpo = new TextDecoder().decode(corpo).replace("</head>", PATCH_CSS + "</head>");
   return new Response(corpo, {
     headers: {
       "Content-Type": TIPI[ext] || "application/octet-stream",
