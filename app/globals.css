@@ -11365,3 +11365,4 @@ button.gx-chip {
 .rp-scelta-footer .rp-scelta-firma, .rp-scelta-footer small { background: none !important; padding: 0 !important; border: 0 !important; box-shadow: none !important; }
 .rp-scelta-footer { width: 100% !important; align-self: stretch !important; justify-content: center !important; text-align: center; }
 .rp-scelta-footer .rp-scelta-firma { text-align: center !important; }
+.rp-scelta-card.is-ai{position:relative;border-color:transparent!important}.rp-scelta-card.is-ai::after{content:"";position:absolute;inset:0;border-radius:inherit;padding:1.5px;background:linear-gradient(135deg,#4285f4,#9b72cb,#d96570);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);pointer-events:none}
