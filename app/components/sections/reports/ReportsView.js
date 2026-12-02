@@ -350,7 +350,6 @@ function Editor({ profile, roster, report, prefill, onClose }) {
           ) : (
             <div className="rp-uso-titolo">Le percentuali di utilizzo compariranno dopo i primi rapporti.</div>
           )}
-          <p className="rp-uso-consiglio">Ti consigliamo la compilazione con il sistema: più veloce, con orari automatici e senza errori di formato.</p>
         </div>
       </Dialog>
     );

@@ -11370,3 +11370,4 @@ button.gx-chip {
 .rp-scelta-tag{color:#facc15!important;background:rgba(250,204,21,.14)!important;border:1px solid #facc15!important}
 .rp-scelta-footer .rp-scelta-firma{font-size:10.5px!important}.rp-scelta-anello{width:22px!important;height:22px!important}
 .rp-scelta-footer{margin-top:auto!important;padding-top:16px!important;margin-left:auto!important;margin-right:auto!important;justify-content:center!important}.rp-scelta-card.is-ai{padding-bottom:20px!important}
+.rp-uso-consiglio{display:none!important}.rp-uso>.rp-uso-titolo:only-child,.rp-uso>.rp-uso-titolo:first-child:nth-last-child(2){text-align:center!important}
