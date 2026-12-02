@@ -5,7 +5,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { ArrowUpRight, Search, UsersRound } from "lucide-react";
 import { NEW_HOME } from "@/lib/features";
 import { isManager } from "@/lib/perm";
-import { TIERS, rankInfo } from "@/lib/ranks";
+import { TIERS, galloneOf, rankInfo } from "@/lib/ranks";
 import { initials } from "@/lib/initials";
 import { fade } from "@/lib/motion";
 import HierarchyLegacy from "./HierarchyLegacy";
@@ -231,7 +231,11 @@ function HierarchyV2({ profile, onlineIds }) {
                 {tier.levels.map(({ rank, level, agents }) => (
                   <div key={rank} className={`gx-level${agents.length ? "" : " is-vacant"}`}>
                     <div className="gx-level-head">
-                      <span className="gx-roman">{ROMAN[level - 1]}</span>
+                      {galloneOf(rank) ? (
+                        <img className="gx-gallone" src={galloneOf(rank)} alt="" width={64} height={5} />
+                      ) : (
+                        <span className="gx-roman">{ROMAN[level - 1]}</span>
+                      )}
                       <h4>{rank}</h4>
                       <b>{agents.length}</b>
                     </div>

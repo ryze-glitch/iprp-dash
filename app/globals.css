@@ -11302,3 +11302,9 @@ button.gx-chip {
 .app-griglia { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .app-nota { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--ink-dim); }
 @media (max-width: 760px) { .app-griglia { grid-template-columns: 1fr; } .app-hero { flex-direction: column; } }
+
+/* Gallone al posto del distintivo (prova) */
+.rank-line--gallone { flex-direction: column; align-items: center; gap: 7px; }
+.rank-gallone { width: 150px; height: auto; filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.55)); }
+.gx-gallone { width: 64px; height: auto; flex: none; filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.5)); }
+.hx-gallone { width: 128px; height: auto; flex: none; filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.55)); }
