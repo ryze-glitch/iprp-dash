@@ -11341,3 +11341,10 @@ button.gx-chip {
 
 .rp-scelta-card.is-ai .rp-scelta-icona { background: linear-gradient(145deg, rgba(66, 133, 244, 0.14), rgba(155, 114, 203, 0.14) 55%, rgba(217, 101, 112, 0.14)); border: 1px solid rgba(155, 114, 203, 0.35); }
 .rp-scelta-firma { margin-top: 2px; font-size: 11px; color: var(--ink-dim); letter-spacing: 0.04em; }
+
+/* Footer della card "Genera con il sistema": logo DragonFire centrato con anello nei colori della stella Gemini */
+.rp-scelta-footer { margin-top: auto; padding-top: 14px; width: 100%; display: flex; flex-direction: column; align-items: center; gap: 7px; }
+.rp-scelta-card > .rp-scelta-footer { font-size: inherit; }
+.rp-scelta-anello { width: 52px; height: 52px; border-radius: 50%; padding: 3px; display: inline-grid; place-items: center; background: conic-gradient(from 210deg, #4285f4, #9b72cb, #d96570, #9b72cb, #4285f4); box-shadow: 0 0 18px rgba(155, 114, 203, 0.35); }
+.rp-scelta-anello img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; border: 2px solid #0a0f17; }
+.rp-scelta-footer .rp-scelta-firma { margin: 0; text-align: center; }

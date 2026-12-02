@@ -311,7 +311,12 @@ function Editor({ profile, roster, report, prefill, onClose }) {
               <li>Orari di inizio e fine automatici</li>
               <li>Modificabile prima dell'invio</li>
             </ul>
-            <small className="rp-scelta-firma">Sistema creato da DragonFire</small>
+            <span className="rp-scelta-footer">
+              <span className="rp-scelta-anello">
+                <img src="/dragonfire.png" alt="DragonFire" width={44} height={44} />
+              </span>
+              <small className="rp-scelta-firma">Sistema creato da DragonFire</small>
+            </span>
           </button>
           <button type="button" className="rp-scelta-card" onClick={() => { setOrigine("manuale"); setModo("manuale"); }}>
             <span className="rp-scelta-icona">
