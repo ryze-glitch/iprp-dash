@@ -6,11 +6,12 @@ import { Bold, Clock, Italic, PencilLine, Plus, Save, Send, Trash2, Underline, U
 import { logAction } from "@/lib/audit";
 import { db } from "@/lib/firebaseClient";
 import { tsMillis, fmtTimestamp } from "@/lib/dates";
-import { ARMERIA, MAX_COLPI, NON_RILASCIABILI, CATEGORIE_CONSEGNA, CREST_ICON, EDIT_WINDOW_MS, EQUIP_THREAD_ID, MOTIVI_SUPPLEMENTARE, MULTA_PERDITA, WEBHOOK_AVATAR, WEBHOOK_USERNAME, buildEquipmentEmbed, categoriaOf, deliveryTotal, embedProblems, euro, lineTotal, maxQuantita, multaOf, parseMessageLink, webhookMessageUrl, isOwnerId } from "@/lib/hr";
+import { ARMERIA, MAX_COLPI, NON_RILASCIABILI, CATEGORIE_CONSEGNA, CREST_ICON, EDIT_WINDOW_MS, EQUIP_THREAD_ID, MOTIVI_SUPPLEMENTARE, MULTA_PERDITA, motiviJoin, motiviParse, WEBHOOK_AVATAR, WEBHOOK_USERNAME, buildEquipmentEmbed, categoriaOf, deliveryTotal, embedProblems, euro, lineTotal, maxQuantita, multaOf, parseMessageLink, webhookMessageUrl, isOwnerId } from "@/lib/hr";
 import { useCollection } from "../ui/useCollection";
 import EmbedPreview from "./EmbedPreview";
 import { useEquipCounter, useHrConfig, useRoster } from "./useHr";
 
+const MOTIVI_VUOTI = { sel: [], altro: "", altroOn: false };
 const EMPTY_ITEM = { quantita: 1, oggetto: "" };
 const emptyForm = () => ({
   discordId: "",
@@ -108,7 +109,7 @@ export default function EquipmentRelease({ profile }) {
   const counter = useEquipCounter();
   const me = profile.discordId;
   const [form, setForm] = useState(emptyForm);
-  const [motivoAltro, setMotivoAltro] = useState(false);
+  const [motivi, setMotivi] = useState(MOTIVI_VUOTI);
   const [active, setActive] = useState(null);
   const [status, setStatus] = useState(null);
   const [editing, setEditing] = useState(null);
@@ -152,6 +153,11 @@ export default function EquipmentRelease({ profile }) {
   }, [roster, form.discordId, form.nome]);
 
   const getValue = (key) => form[key];
+  // il motivo che parte (Discord e database) è la somma delle scelte e del testo libero
+  const motivoFinale = motiviJoin(motivi.sel, motivi.altroOn ? motivi.altro : "");
+  useEffect(() => {
+    setForm((f) => (f.motivo === motivoFinale ? f : { ...f, motivo: motivoFinale }));
+  }, [motivoFinale]);
   const setValue = (key, value) => setForm((f) => ({ ...f, [key]: value }));
 
   function applyFormat(kind, key = active) {
@@ -227,13 +233,16 @@ export default function EquipmentRelease({ profile }) {
   function startEdit(d) {
     setEditing(d);
     setForm(formFrom(d));
+    const mp = motiviParse(d.motivo);
+    setMotivi({ sel: mp.sel, altro: mp.altro, altroOn: Boolean(mp.altro) });
     setStatus(null);
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   function stopEdit() {
     setEditing(null);
-    setForm(emptyForm());setMotivoAltro(false);
+    setForm(emptyForm());
+    setMotivi(MOTIVI_VUOTI);
   }
 
   async function saveEdit() {
@@ -441,7 +450,8 @@ export default function EquipmentRelease({ profile }) {
 
     if (ok) {
       setStatus({ kind: "ok", text: `Consegna #${number} inviata su Discord.` });
-      setForm(emptyForm());setMotivoAltro(false);
+      setForm(emptyForm());
+    setMotivi(MOTIVI_VUOTI);
     } else {
       setStatus({
         kind: "error",
@@ -532,26 +542,43 @@ export default function EquipmentRelease({ profile }) {
             <input placeholder="BERETTA PMX -> 711972YKC819151" {...bind("seriale")} />
           </label>
           {kind === "supplementare" && (
-            <label>
-              <span>Motivo richiesta</span>
-              <select
-                value={MOTIVI_SUPPLEMENTARE.includes(form.motivo) ? form.motivo : motivoAltro || form.motivo ? "__altro" : ""}
-                onChange={(e) => {
-                  const v = e.target.value;
-                  setMotivoAltro(v === "__altro");
-                  setValue("motivo", v === "__altro" || v === "" ? "" : v);
-                }}
-              >
-                <option value="">Scegli il motivo…</option>
-                {MOTIVI_SUPPLEMENTARE.map((m) => (
-                  <option key={m} value={m}>{m}</option>
-                ))}
-                <option value="__altro">Altro</option>
-              </select>
-              {!MOTIVI_SUPPLEMENTARE.includes(form.motivo) && (motivoAltro || form.motivo) && (
-                <textarea rows={2} placeholder="Scrivi il motivo" {...bind("motivo")} />
+            <div className="hr-motivi">
+              <span className="hr-motivi-label">Motivo richiesta <em>(puoi sceglierne più di uno)</em></span>
+              <div className="hr-motivi-chips" role="group" aria-label="Motivo richiesta">
+                {MOTIVI_SUPPLEMENTARE.map((m) => {
+                  const on = motivi.sel.includes(m);
+                  return (
+                    <button
+                      key={m}
+                      type="button"
+                      className={`hr-motivo${on ? " is-on" : ""}`}
+                      aria-pressed={on}
+                      onClick={() => setMotivi({ ...motivi, sel: on ? motivi.sel.filter((x) => x !== m) : [...motivi.sel, m] })}
+                    >
+                      <span aria-hidden="true">{on ? "✓" : "+"}</span>
+                      {m}
+                    </button>
+                  );
+                })}
+                <button
+                  type="button"
+                  className={`hr-motivo${motivi.altroOn ? " is-on" : ""}`}
+                  aria-pressed={motivi.altroOn}
+                  onClick={() => setMotivi({ ...motivi, altroOn: !motivi.altroOn })}
+                >
+                  <span aria-hidden="true">{motivi.altroOn ? "✓" : "+"}</span>
+                  Altro
+                </button>
+              </div>
+              {motivi.altroOn && (
+                <textarea
+                  rows={2}
+                  placeholder="Scrivi il motivo"
+                  value={motivi.altro}
+                  onChange={(e) => setMotivi({ ...motivi, altro: e.target.value })}
+                />
               )}
-            </label>
+            </div>
           )}
         </section>
 
@@ -682,7 +709,7 @@ export default function EquipmentRelease({ profile }) {
             </>
           ) : (
             <>
-              <button type="button" className="btn-ghost" onClick={() => setForm(emptyForm())}>
+              <button type="button" className="btn-ghost" onClick={() => { setForm(emptyForm()); setMotivi(MOTIVI_VUOTI); }}>
                 <Trash2 size={14} strokeWidth={2} />
                 Svuota
               </button>
