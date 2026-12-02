@@ -215,7 +215,7 @@ export default function TopbarActions({
                     {p.nome}
                     {p.self ? <em> (tu)</em> : null}
                     <small>
-                      <RankLine qualifica={p.qualifica} />
+                      <RankLine qualifica={p.qualifica} compact />
                     </small>
                   </span>
                 </li>
