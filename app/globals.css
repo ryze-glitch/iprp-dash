@@ -11362,3 +11362,4 @@ button.gx-chip {
 .rp-scelta-footer { background: none; padding: 0; }
 .rp-scelta-anello { background: none; padding: 0; box-shadow: none; width: 26px; height: 26px; }
 .rp-scelta-anello img { border: 0; }
+.rp-scelta-footer .rp-scelta-firma, .rp-scelta-footer small { background: none !important; padding: 0 !important; border: 0 !important; box-shadow: none !important; }

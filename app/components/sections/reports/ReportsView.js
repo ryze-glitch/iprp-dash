@@ -315,7 +315,7 @@ function Editor({ profile, roster, report, prefill, onClose }) {
               <span className="rp-scelta-anello">
                 <img src="/dragonfire.png" alt="DragonFire" width={24} height={24} />
               </span>
-              <small className="rp-scelta-firma">Sistema di Automazione&nbsp; | &nbsp;by DragonFire</small>
+              <small className="rp-scelta-firma">Sistema di Automazione Rapporti by Ryze</small>
             </span>
           </button>
           <button type="button" className="rp-scelta-card" onClick={() => { setOrigine("manuale"); setModo("manuale"); }}>
