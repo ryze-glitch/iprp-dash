@@ -22,7 +22,7 @@ import { NEW_HOME } from "@/lib/features";
 import { pageSwap } from "@/lib/motion";
 import { authorizeUrl } from "@/lib/discordAuth";
 import { DiscordIcon } from "./icons";
-import LoginN from "./LoginN";
+import LoginG from "./LoginG";
 
 const REASONS = {
   denied: "Accesso disabilitato: risulti licenziato dal dipartimento.",
@@ -161,5 +161,5 @@ function LoginV2({ reason, signingIn }) {
 }
 
 export default function LoginScreen(props) {
-  return NEW_HOME ? <LoginV2 {...props} /> : <LoginN {...props} />;
+  return NEW_HOME ? <LoginV2 {...props} /> : <LoginG {...props} />;
 }

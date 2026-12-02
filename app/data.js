@@ -103,4 +103,11 @@ export const services = [
     desc: "Come funziona ogni sezione e domande frequenti",
     view: "guida",
   },
+  {
+    category: "personale",
+    icon: "Download",
+    title: "Installa l'app",
+    desc: "Programma per Windows, leggero e sempre aggiornato",
+    view: "app",
+  },
 ];

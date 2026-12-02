@@ -14,6 +14,7 @@ import AuditView from "./audit/AuditView";
 import StatsView from "./stats/StatsView";
 import GuideView from "./guide/GuideView";
 import AssistenteRapporti from "./assistente/AssistenteRapporti";
+import InstallaApp from "./app/InstallaApp";
 
 // Intestazione e contenuto di ogni sezione aperta dalla dashboard.
 // title: [parte normale, parte in accento]
@@ -52,6 +53,11 @@ export const SECTIONS = {
     title: ["Assistente", "Rapporti"],
     sub: "Compila il rapporto di servizio evento per evento, con frasi rapide per ogni reparto.",
     Component: AssistenteRapporti,
+  },
+  app: {
+    title: ["Installa", "l'app"],
+    sub: "Scarica la dashboard come programma a parte, leggero e sempre aggiornato.",
+    Component: InstallaApp,
   },
   udienze: {
     title: ["", "Udienze"],

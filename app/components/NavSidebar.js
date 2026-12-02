@@ -19,6 +19,7 @@ import {
   Search,
   TrendingUp,
   PenLine,
+  Download,
 } from "lucide-react";
 import { openView } from "./useView";
 import { isComingSoon } from "@/lib/features";
@@ -35,6 +36,7 @@ const MAIN = [
   { view: "fascicolo", label: "Fascicolo Operatore", Icon: FolderOpen },
   { view: "regolamento", label: "Regolamento", Icon: BookOpenCheck },
   { view: "gerarchia", label: "Gerarchia", Icon: Network },
+  { view: "app", label: "Installa l'app", Icon: Download },
 ];
 
 const RESERVED = [

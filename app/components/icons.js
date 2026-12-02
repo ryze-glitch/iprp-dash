@@ -13,6 +13,7 @@ import {
   Search,
   TrendingUp,
   PenLine,
+  Download,
 } from "lucide-react";
 
 // Icone usate dalle card dei servizi (app/data.js), per nome.
@@ -31,6 +32,7 @@ export const ICONS = {
   Search,
   TrendingUp,
   PenLine,
+  Download,
 };
 
 export function DiscordIcon({ size = 16 }) {
