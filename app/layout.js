@@ -1,4 +1,5 @@
 import "./globals.css";
+import "./tailwind.css";
 import Guard from "./components/Guard";
 import { NEW_HOME } from "@/lib/features";
 import { themeBootScript } from "@/lib/themeBoot";
