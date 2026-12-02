@@ -32,7 +32,7 @@ import { useNotifications } from "../notify/useNotifications";
 import { RoleChip } from "../Sidebar";
 import { Dialog } from "../ui/Kit";
 import { useCollection } from "../ui/useCollection";
-import { useAgentPhoto, useRoleMeta } from "../useLiveDoc";
+import { portraitOf, useAgentPhoto, useRoleMeta } from "../useLiveDoc";
 import { openView } from "../useView";
 import { OPEN_SEARCH } from "../search/CommandPalette";
 import { useUnreadMail } from "../sections/mail/useMail";
@@ -277,8 +277,8 @@ export default function HomeOverview({ profile, onSync, syncing, onManagePhotos 
               </div>
             </div>
             <div className="hv4-card-bottom">
-              <span className={`hv4-photo${photo || profile.avatar ? " has-photo" : ""}`}>
-                {photo || profile.avatar ? <img src={photo || profile.avatar} alt="" /> : initials}
+              <span className={`hv4-photo${portraitOf(photo, profile.avatar) ? " has-photo" : ""}`}>
+                {portraitOf(photo, profile.avatar) ? <img src={portraitOf(photo, profile.avatar)} alt="" /> : initials}
                 {canManagePhotos(profile.qualifica) && onManagePhotos ? (
                   <button type="button" onClick={() => onManagePhotos(me)} aria-label="Cambia foto in-game" title="Cambia foto in-game">
                     <Camera size={10} strokeWidth={2.4} />

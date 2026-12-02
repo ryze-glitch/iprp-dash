@@ -431,7 +431,8 @@ button {
 
 .sidebar-meta dd.mono {
   font-family: var(--font);
-  font-size: 10.5px;
+  font-size: inherit;
+  letter-spacing: 0;
 }
 
 .sidebar-roles-label {

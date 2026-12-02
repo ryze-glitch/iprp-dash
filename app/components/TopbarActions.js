@@ -33,7 +33,7 @@ import { useTheme } from "@/lib/theme";
 import { canManagePhotos, rankLabel } from "@/lib/ranks";
 import { DiscordIcon } from "./icons";
 import { initials } from "@/lib/initials";
-import { useAgentPhoto } from "./useLiveDoc";
+import { portraitOf, useAgentPhoto } from "./useLiveDoc";
 import { RankLine } from "./Rank";
 import { openView, useView } from "./useView";
 import { useUnreadMail } from "./sections/mail/useMail";
@@ -179,7 +179,7 @@ export default function TopbarActions({
   const notif = useDropdown();
   const menu = useDropdown();
   const photo = useAgentPhoto(profile.discordId);
-  const avatar = photo || profile.avatar;
+  const avatar = portraitOf(photo, profile.avatar);
   const canEdit = canManagePhotos(profile.qualifica);
   const view = useView();
   const { inbox, unread: unreadMail } = useUnreadMail(profile.discordId);

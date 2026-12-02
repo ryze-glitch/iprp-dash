@@ -4,7 +4,7 @@ import { Camera, LogOut } from "lucide-react";
 import { resolveRoles } from "@/lib/discordRoles";
 import { canManagePhotos, rankLabel } from "@/lib/ranks";
 import { initials } from "@/lib/initials";
-import { useAgentPhoto, useRoleMeta } from "./useLiveDoc";
+import { portraitOf, useAgentPhoto, useRoleMeta } from "./useLiveDoc";
 import { RankLine } from "./Rank";
 
 export function RoleChip({ role, index }) {
@@ -36,7 +36,7 @@ export default function Sidebar({ profile, onLogout, onManagePhotos }) {
   const roleMeta = useRoleMeta();
   const roles = resolveRoles(profile.roleIds ?? profile.ruoli ?? [], roleMeta);
   const canEdit = canManagePhotos(profile.qualifica);
-  const portrait = photo || profile.avatar;
+  const portrait = portraitOf(photo, profile.avatar);
 
   return (
     <aside className="sidebar">
