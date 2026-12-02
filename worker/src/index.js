@@ -430,7 +430,7 @@ async function servi(env, url) {
   const download = chiave.startsWith("/download/");
   if (download) ext = "zip";
   const immutabile = chiave.startsWith("/_next/static/");
-  if (ext === "js" && chiave.includes("/chunks/app/page-")) corpo = new TextDecoder().decode(corpo).replace("Automazione\\xa0 | \\xa0by DragonFire", "Automazione Rapporti by Ryze");
+  if (ext === "js" && chiave.includes("/chunks/app/page-")) corpo = new TextDecoder().decode(corpo).replace("Automazione\\xa0 | \\xa0by DragonFire", "Automazione Rapporti by DragonFire");
   if (ext === "html") corpo = new TextDecoder().decode(corpo).replace("</head>", PATCH_CSS + "</head>");
   return new Response(corpo, {
     headers: {
