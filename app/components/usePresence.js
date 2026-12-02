@@ -9,6 +9,7 @@ import {
   setDoc,
 } from "@/lib/db";
 import { db } from "@/lib/firebaseClient";
+import { rankInfo } from "@/lib/ranks";
 
 const HEARTBEAT_MS = 20000;
 const ONLINE_WINDOW_MS = 45000;
@@ -57,7 +58,9 @@ export function usePresence(profile) {
         }
       }
       list.push({ id: discordId, nome, qualifica, self: true });
-      list.sort((a, b) => a.nome.localeCompare(b.nome));
+      // dal grado più alto al più basso; a parità di grado, in ordine alfabetico
+      const pos = (q) => rankInfo(q)?.pos ?? 999;
+      list.sort((a, b) => pos(a.qualifica) - pos(b.qualifica) || a.nome.localeCompare(b.nome));
 
       setPeople(list);
     };
