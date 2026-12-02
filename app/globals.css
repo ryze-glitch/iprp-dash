@@ -11308,3 +11308,9 @@ button.gx-chip {
 .rank-gallone { width: 150px; height: auto; filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.55)); }
 .gx-gallone { width: 64px; height: auto; flex: none; filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.5)); }
 .hx-gallone { width: 128px; height: auto; flex: none; filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.55)); }
+
+.rank-gallone { width: min(100%, 230px); }
+.rank-gallone-row { display: inline-flex; align-items: center; gap: 9px; }
+.rank-spallina { width: 26px; height: auto; border-radius: 4px; border: 1px solid rgba(255, 255, 255, 0.18); box-shadow: 0 3px 8px rgba(0, 0, 0, 0.5); }
+.hx-gallone { width: 170px; }
+.hx-spallina { width: 22px; height: auto; flex: none; border-radius: 3px; border: 1px solid rgba(255, 255, 255, 0.18); }

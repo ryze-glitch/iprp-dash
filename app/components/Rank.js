@@ -1,4 +1,4 @@
-import { galloneOf, rankInfo } from "@/lib/ranks";
+import { galloneOf, rankInfo, spallinaOf } from "@/lib/ranks";
 
 function tooltip(info) {
   return `${info.rank} · ${info.pos}° grado su ${info.total} · ${info.tierName}`;
@@ -11,8 +11,11 @@ export function RankLine({ qualifica, className = "" }) {
   if (gallone) {
     return (
       <span className={`rank-line rank-line--gallone tier-${info.tier} ${className}`} title={tooltip(info)}>
-        <img className="rank-gallone" src={gallone} alt="" width={120} height={8} />
-        {info.rank}
+        <img className="rank-gallone" src={gallone} alt="" width={200} height={14} />
+        <span className="rank-gallone-row">
+          {spallinaOf(info.rank) ? <img className="rank-spallina" src={spallinaOf(info.rank)} alt="" width={26} height={44} /> : null}
+          {info.rank}
+        </span>
       </span>
     );
   }

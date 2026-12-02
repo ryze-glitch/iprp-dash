@@ -5,7 +5,7 @@
 import { useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Search } from "lucide-react";
-import { TIERS, galloneOf, rankInfo } from "@/lib/ranks";
+import { TIERS, galloneOf, rankInfo, spallinaOf } from "@/lib/ranks";
 import { initials } from "@/lib/initials";
 import { fade } from "@/lib/motion";
 import { useRoster } from "./hr/useHr";
@@ -122,7 +122,10 @@ export default function HierarchyLegacy({ profile, onlineIds }) {
                 <div key={rank} className={`hx-level${agents.length ? "" : " is-vacant"}`}>
                   <div className="hx-level-head" title={`${info.pos}° grado su ${info.total}`}>
                     {galloneOf(rank) ? (
-                      <img className="hx-gallone" src={galloneOf(rank)} alt="" width={86} height={6} />
+                      <>
+                        {spallinaOf(rank) ? <img className="hx-spallina" src={spallinaOf(rank)} alt="" width={22} height={36} /> : null}
+                        <img className="hx-gallone" src={galloneOf(rank)} alt="" width={170} height={12} />
+                      </>
                     ) : (
                       <span className="hx-roman">{ROMAN[level - 1]}</span>
                     )}
