@@ -11363,3 +11363,5 @@ button.gx-chip {
 .rp-scelta-anello { background: none; padding: 0; box-shadow: none; width: 26px; height: 26px; }
 .rp-scelta-anello img { border: 0; }
 .rp-scelta-footer .rp-scelta-firma, .rp-scelta-footer small { background: none !important; padding: 0 !important; border: 0 !important; box-shadow: none !important; }
+.rp-scelta-footer { width: 100% !important; align-self: stretch !important; justify-content: center !important; text-align: center; }
+.rp-scelta-footer .rp-scelta-firma { text-align: center !important; }
