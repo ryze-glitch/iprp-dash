@@ -356,14 +356,32 @@ export default function RulesView({ profile, param }) {
   const [q, setQ] = useState("");
   const [form, setForm] = useState(null);
   const [confirm, setConfirm] = useState(null);
-  const [config, setConfig] = useState(null);
+  // L'emblema caricato dalla dirigenza ha la precedenza: si ricorda sul dispositivo e,
+  // finché non si sa se esiste, non si mostra quello di default (niente sfarfallio).
+  const [config, setConfig] = useState(() => {
+    try {
+      const e = localStorage.getItem("iprp_reg_emblem");
+      return e ? { emblem: e } : null;
+    } catch {
+      return null;
+    }
+  });
 
   useEffect(
     () =>
       onSnapshot(
         doc(db, "regConfig", "main"),
-        (snap) => setConfig(snap.exists() ? snap.data() : {}),
-        () => setConfig({}),
+        (snap) => {
+          const d = snap.exists() ? snap.data() : {};
+          try {
+            if (d.emblem) localStorage.setItem("iprp_reg_emblem", d.emblem);
+            else localStorage.removeItem("iprp_reg_emblem");
+          } catch {
+            /* storage non disponibile */
+          }
+          setConfig(d);
+        },
+        () => setConfig((c) => c ?? {}),
       ),
     [],
   );
@@ -580,7 +598,9 @@ export default function RulesView({ profile, param }) {
               <motion.div key={book.id} className="section" {...stepSwap}>
                 <div className="rules-head">
                   <div className="rules-letterhead">
-                    {config?.emblem ? (
+                    {config === null ? (
+                      <div className="rules-emblem" style={{ width: 110, height: 125 }} aria-hidden="true" />
+                    ) : config.emblem ? (
                       <img className="rules-emblem" src={config.emblem} alt="Emblema della Repubblica Italiana" />
                     ) : (
                       <Emblem size={110} className="rules-emblem" />
