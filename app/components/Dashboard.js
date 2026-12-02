@@ -7,7 +7,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { ArrowLeft, CalendarDays, Eye, FolderOpen, Home, Mail } from "lucide-react";
 import { stopPreview } from "@/lib/preview";
 import PreviewPicker from "./PreviewPicker";
-import { categories, services } from "../data";
+import { services } from "../data";
 import { rankInfo, rankLabel } from "@/lib/ranks";
 import { fade, pageSwap } from "@/lib/motion";
 import ServiceCard from "./ServiceCard";
@@ -66,7 +66,6 @@ const greeting = () => {
 };
 
 export default function Dashboard({ profile, ownerMode = false, onLogout, onSync, syncing, onManagePhotos }) {
-  const [active, setActive] = useState("tutto");
   const [picker, setPicker] = useState(false);
   const route = useRoute();
   const section = SECTIONS[route.view];
@@ -92,16 +91,8 @@ export default function Dashboard({ profile, ownerMode = false, onLogout, onSync
   const onlineIds = useMemo(() => new Set(onlinePeople.map((p) => p.id)), [onlinePeople]);
   const { unread: unreadMail } = useUnreadMail(profile.discordId);
 
-  const counts = useMemo(() => {
-    const c = { tutto: services.length };
-    for (const cat of categories) {
-      c[cat.key] = services.filter((s) => s.category === cat.key).length;
-    }
-    return c;
-  }, []);
-
-  const visibleCategories =
-    active === "tutto" ? categories : categories.filter((c) => c.key === active);
+  // Solo le sezioni aperte: quelle "in arrivo" restano nascoste finché non sono pronte.
+  const disponibili = useMemo(() => services.filter((s) => s.view && SECTIONS[s.view] && !isComingSoon(s.view)), []);
 
   return (
     <>
@@ -207,55 +198,25 @@ export default function Dashboard({ profile, ownerMode = false, onLogout, onSync
         {NEW_HOME ? null : (
         <>
         <div className="section-head" id="servizi">
-          <h2>Servizi disponibili</h2>
-          <div className="tabs" role="tablist">
-            <button
-              className={`tab${active === "tutto" ? " is-active" : ""}`}
-              onClick={() => setActive("tutto")}
-              role="tab"
-              aria-selected={active === "tutto"}
-            >
-              Tutto <span>{counts.tutto}</span>
-            </button>
-            {categories.map((c) => (
-              <button
-                key={c.key}
-                className={`tab${active === c.key ? " is-active" : ""}`}
-                onClick={() => setActive(c.key)}
-                role="tab"
-                aria-selected={active === c.key}
-              >
-                {c.label} <span>{counts[c.key]}</span>
-              </button>
-            ))}
-          </div>
+          <h2>Sezioni disponibili</h2>
+          <span className="service-count">{disponibili.length}</span>
         </div>
 
-        <AnimatePresence mode="wait" initial={false}>
-        <motion.div className="service-sections" key={active} {...fade}>
-          {visibleCategories.map((cat, ci) => {
-            const items = services.filter((s) => s.category === cat.key);
-            return (
-              <section className="service-section" key={cat.key} style={{ "--s": ci }}>
-                <h3 className="service-section-title">{cat.label}</h3>
-                <div className="service-grid">
-                  {items.map((item, i) => (
-                    <ServiceCard
-                      key={item.title}
-                      index={i}
-                      {...item}
-                      locked={item.view in restricted ? !restricted[item.view] : item.locked}
-                      beta={Boolean(item.view) && isBeta(item.view)}
-                      soon={!item.view || !SECTIONS[item.view] || isComingSoon(item.view)}
-                      onOpen={item.view && SECTIONS[item.view] && !isComingSoon(item.view) ? () => openView(item.view) : undefined}
-                    />
-                  ))}
-                </div>
-              </section>
-            );
-          })}
-        </motion.div>
-        </AnimatePresence>
+        <section className="service-space" aria-label="Sezioni disponibili">
+          <div className="service-grid">
+            {disponibili.map((item, i) => (
+              <ServiceCard
+                key={item.title}
+                index={i}
+                {...item}
+                locked={item.view in restricted ? !restricted[item.view] : item.locked}
+                beta={isBeta(item.view)}
+                soon={false}
+                onOpen={() => openView(item.view)}
+              />
+            ))}
+          </div>
+        </section>
         </>
         )}
         </>

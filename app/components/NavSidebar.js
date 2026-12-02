@@ -85,11 +85,11 @@ export default function NavSidebar({ view, restricted, unreadMail = 0, onlineCou
         </div>
       </div>
       <ul className="nav-list">
-        {MAIN.map((m) => item(m))}
+        {MAIN.filter((m) => !isComingSoon(m.view)).map((m) => item(m))}
         <li className="nav-sep">
           <p>Riservate</p>
         </li>
-        {RESERVED.map((r) => item(r, restricted[r.view] !== true))}
+        {RESERVED.filter((r) => !isComingSoon(r.view)).map((r) => item(r, restricted[r.view] !== true))}
         {onPreview ? (
           <li>
             <button type="button" onClick={onPreview}>

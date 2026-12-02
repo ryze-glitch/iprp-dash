@@ -11314,3 +11314,8 @@ button.gx-chip {
 .rank-spallina { width: 26px; height: auto; border-radius: 4px; border: 1px solid rgba(255, 255, 255, 0.18); box-shadow: 0 3px 8px rgba(0, 0, 0, 0.5); }
 .hx-gallone { width: 170px; }
 .hx-spallina { width: 22px; height: auto; flex: none; border-radius: 3px; border: 1px solid rgba(255, 255, 255, 0.18); }
+
+.service-space { border: 1px solid var(--line); border-radius: 16px; padding: 18px; background: color-mix(in srgb, var(--bg) 94%, white 3%); }
+.service-count { font-size: 12px; font-weight: 600; color: var(--c-accent-ink); background: color-mix(in srgb, var(--accent) 14%, transparent); padding: 3px 10px; border-radius: 999px; }
+.section-head:has(.service-count) { flex-direction: row; align-items: center; justify-content: flex-start; gap: 12px; margin-bottom: 18px; text-align: left; }
+.section-head:has(.service-count) h2 { margin: 0; }
