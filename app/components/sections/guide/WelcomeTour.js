@@ -1,5 +1,6 @@
 "use client";
 
+import { isComingSoon } from "@/lib/features";
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowLeft, ArrowRight, BookOpen, X } from "lucide-react";
@@ -83,17 +84,19 @@ export default function WelcomeTour({ profile }) {
               )}
               {last ? (
                 <>
-                  <button
-                    type="button"
-                    className="btn-ghost"
-                    onClick={() => {
-                      close();
-                      openView("guida");
-                    }}
-                  >
-                    <BookOpen size={14} strokeWidth={2} />
-                    Guida completa
-                  </button>
+                  {isComingSoon("guida") ? null : (
+                    <button
+                      type="button"
+                      className="btn-ghost"
+                      onClick={() => {
+                        close();
+                        openView("guida");
+                      }}
+                    >
+                      <BookOpen size={14} strokeWidth={2} />
+                      Guida completa
+                    </button>
+                  )}
                   <button type="button" className="btn-accent" onClick={close}>
                     Inizia
                   </button>

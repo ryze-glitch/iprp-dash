@@ -31,7 +31,7 @@
 const SHEET_PERSONALE = "Gestione Personale PDS";
 const SHEET_VAGLIO = "Vaglio Promozioni";
 const SHEET_LOG = "Registro Dashboard";
-const OWNER_ID = "1387684968536477756";
+const OWNER_ID = "362397117282648065";
 const HIGH_RANK = /questore|dirigente|prefetto|capo della polizia/i;
 const TICKS = ["Prima", "Seconda", "Terza", "Quarta"];
 

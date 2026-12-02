@@ -100,10 +100,12 @@ export default function NavSidebar({ view, restricted, unreadMail = 0, onlineCou
         ) : null}
       </ul>
       <div className="nav-foot">
-        <button type="button" className={view === "guida" ? "is-active" : undefined} onClick={() => openView("guida")}>
-          <LifeBuoy size={16} strokeWidth={1.9} />
-          Guida
-        </button>
+        {isComingSoon("guida") ? null : (
+          <button type="button" className={view === "guida" ? "is-active" : undefined} onClick={() => openView("guida")}>
+            <LifeBuoy size={16} strokeWidth={1.9} />
+            Guida
+          </button>
+        )}
         <span className="nav-online" title="Agenti sulla dashboard in questo momento">
           <i aria-hidden="true" />
           {onlineCount} online

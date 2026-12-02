@@ -28,7 +28,7 @@ import {
   Sun,
   TrendingUp,
 } from "lucide-react";
-import { APP_VERSION, NEW_HOME } from "@/lib/features";
+import { APP_VERSION, NEW_HOME, isComingSoon } from "@/lib/features";
 import { useTheme } from "@/lib/theme";
 import { canManagePhotos, rankLabel } from "@/lib/ranks";
 import { DiscordIcon } from "./icons";
@@ -184,7 +184,7 @@ export default function TopbarActions({
   const view = useView();
   const { inbox, unread: unreadMail } = useUnreadMail(profile.discordId);
   const { items: notifications, seenAt, markSeen } = useNotifications(profile);
-  const events = useMemo(() => toEvents(inbox ? unreadMail : [], notifications), [inbox, unreadMail, notifications]);
+  const events = useMemo(() => toEvents(inbox && !isComingSoon("posta") ? unreadMail : [], notifications), [inbox, unreadMail, notifications]);
   const ready = inbox !== null && notifications !== null && seenAt !== null;
   const toasts = useToasts(events, ready);
   const unread = ready ? events.filter((e) => e.unread || e.at > seenAt).length : 0;
@@ -254,7 +254,7 @@ export default function TopbarActions({
         </button>
       )}
 
-      {v2 ? null : (
+      {v2 || isComingSoon("posta") ? null : (
       <button
         className={`tb-btn${view === "posta" ? " is-open" : ""}`}
         aria-label={unreadMail.length ? `Posta Interna, ${unreadMail.length} da leggere` : "Posta Interna"}
@@ -382,17 +382,19 @@ export default function TopbarActions({
               <DiscordIcon size={15} />
               Profilo Discord
             </a>
-            <button
-              className="tb-item"
-              role="menuitem"
-              onClick={() => {
-                menu.setOpen(false);
-                openView("guida");
-              }}
-            >
-              <LifeBuoy size={15} strokeWidth={1.9} />
-              Guida alla dashboard
-            </button>
+            {isComingSoon("guida") ? null : (
+              <button
+                className="tb-item"
+                role="menuitem"
+                onClick={() => {
+                  menu.setOpen(false);
+                  openView("guida");
+                }}
+              >
+                <LifeBuoy size={15} strokeWidth={1.9} />
+                Guida alla dashboard
+              </button>
+            )}
             {canEdit ? (
               <button
                 className="tb-item"

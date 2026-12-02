@@ -51,7 +51,7 @@
 var DR_VERSIONE = "2026-10-06.2";
 var DR_FORM_ID = "1CGcFvVOVO2gfpik25VdGyqe6jqvm-c3HVMlVfBWDeSI";
 var DR_FIREBASE_PROJECT = "dash-pds";
-var DR_OWNER_ID = "1387684968536477756";
+var DR_OWNER_ID = "362397117282648065";
 var DR_HIGH_RANK = /questore|dirigente|prefetto|capo della polizia/i;
 
 // Revisione: la valutazione va nel canale dei rapporti tramite lo stesso
