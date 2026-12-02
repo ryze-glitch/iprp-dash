@@ -88,7 +88,7 @@ const mask = (value) => {
 export default function HomeOverview({ profile, onSync, syncing, onManagePhotos }) {
   const me = profile.discordId;
   const today = isoDay();
-  const photo = useAgentPhoto(me);
+  const photo = useAgentPhoto(me, true);
   const roleMeta = useRoleMeta();
   const roles = resolveRoles(profile.roleIds ?? profile.ruoli ?? [], roleMeta);
   const realRoles = roles.filter((r) => !r.separator);

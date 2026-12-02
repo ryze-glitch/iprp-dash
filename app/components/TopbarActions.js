@@ -178,7 +178,7 @@ export default function TopbarActions({
   const { theme, toggle: toggleTheme } = useTheme();
   const notif = useDropdown();
   const menu = useDropdown();
-  const photo = useAgentPhoto(profile.discordId);
+  const photo = useAgentPhoto(profile.discordId, true);
   const avatar = portraitOf(photo, profile.avatar);
   const canEdit = canManagePhotos(profile.qualifica);
   const view = useView();

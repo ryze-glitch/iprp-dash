@@ -32,7 +32,7 @@ export function RoleChip({ role, index }) {
 }
 
 export default function Sidebar({ profile, onLogout, onManagePhotos }) {
-  const photo = useAgentPhoto(profile.discordId);
+  const photo = useAgentPhoto(profile.discordId, true);
   const roleMeta = useRoleMeta();
   const roles = resolveRoles(profile.roleIds ?? profile.ruoli ?? [], roleMeta);
   const canEdit = canManagePhotos(profile.qualifica);
