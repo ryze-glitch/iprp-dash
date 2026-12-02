@@ -11358,3 +11358,7 @@ button.gx-chip {
 .rp-scelta-footer .rp-scelta-firma { font-size: 12px; white-space: normal; text-align: left; line-height: 1.25; min-width: 0; }
 .rp-scelta-anello { width: 28px; height: 28px; }
 .rp-scelta-footer .rp-scelta-firma { white-space: nowrap; }
+/* Footer senza riquadro scuro e senza anello attorno alla foto */
+.rp-scelta-footer { background: none; padding: 0; }
+.rp-scelta-anello { background: none; padding: 0; box-shadow: none; width: 26px; height: 26px; }
+.rp-scelta-anello img { border: 0; }
