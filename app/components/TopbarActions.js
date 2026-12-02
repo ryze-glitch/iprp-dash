@@ -369,7 +369,7 @@ export default function TopbarActions({
               <div>
                 <strong>{profile.nome}</strong>
                 <span>@{profile.username}</span>
-                <RankLine qualifica={profile.qualifica} className="tb-profile-rank" />
+                <RankLine qualifica={profile.qualifica} className="tb-profile-rank" compact />
               </div>
             </div>
             <a
