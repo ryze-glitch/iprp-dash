@@ -11322,3 +11322,5 @@ button.gx-chip {
 .section-head:has(.service-count) h2 { margin: 0; }
 
 .dash-disclaimer { margin-top: 40px; padding: 16px 0 8px; border-top: 1px solid var(--line); text-align: center; font-size: 11.5px; line-height: 1.6; color: var(--ink-dim); }
+
+.rank-gallone, .hx-gallone, .gx-gallone { filter: drop-shadow(0 0 1.2px rgba(255, 255, 255, 0.4)) drop-shadow(0 3px 6px rgba(0, 0, 0, 0.55)); }
