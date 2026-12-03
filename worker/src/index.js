@@ -1,4 +1,4 @@
-import { OG_BANNER_B64 } from "./ogbanner.js";
+import { OG_BANNER_B64, ICON_512_B64 } from "./ogbanner.js";
 // Worker "iprp-dash": serve il sito, fa da server dei dati (D1) e controlla l'accesso con Discord.
 import { sincronizza } from "./sync.js";
 
@@ -432,6 +432,10 @@ function metaOg(url) {
   return `<meta name="description" content="${e(OG_DESC)}"/><meta name="theme-color" content="#3498db"/><meta property="og:type" content="website"/><meta property="og:site_name" content="Dashboard PDS XI"/><meta property="og:title" content="${e(OG_TITLE)}"/><meta property="og:description" content="${e(OG_DESC)}"/><meta property="og:image" content="${img}"/><meta property="og:image:width" content="1200"/><meta property="og:image:height" content="630"/><meta name="twitter:card" content="summary_large_image"/><meta name="twitter:title" content="${e(OG_TITLE)}"/><meta name="twitter:image" content="${img}"/>`;
 }
 async function servi(env, url) {
+  if (url.pathname === "/icon-512.png") {
+    const bin = Uint8Array.from(atob(ICON_512_B64), (c) => c.charCodeAt(0));
+    return new Response(bin, { headers: { "Content-Type": "image/png", "Cache-Control": "public, max-age=3600" } });
+  }
   if (url.pathname === "/og-banner.png") {
     const bin = Uint8Array.from(atob(OG_BANNER_B64), (c) => c.charCodeAt(0));
     return new Response(bin, { headers: { "Content-Type": "image/png", "Cache-Control": "public, max-age=3600" } });
@@ -454,7 +458,8 @@ async function servi(env, url) {
   const download = chiave.startsWith("/download/");
   if (download) ext = "zip";
   const immutabile = chiave.startsWith("/_next/static/");
-  if (ext === "js" && chiave.includes("/chunks/app/page-")) corpo = new TextDecoder().decode(corpo).replace("Automazione\\xa0 | \\xa0by DragonFire", "Automazione Rapporti by DragonFire");
+  if (ext === "js" && chiave.startsWith("/_next/static/")) corpo = new TextDecoder().decode(corpo).split("https://i.imgur.com/GrpzQKN.png").join("https://dash.polizia-iprp.com/icon-512.png?v=5").split("icon-512.png?v=4").join("icon-512.png?v=5");
+  if (ext === "js" && chiave.includes("/chunks/app/page-")) corpo = (typeof corpo === "string" ? corpo : new TextDecoder().decode(corpo)).replace("Automazione\\xa0 | \\xa0by DragonFire", "Automazione Rapporti by DragonFire");
   if (ext === "js" && chiave.includes("/chunks/app/page-")) corpo = (typeof corpo === "string" ? corpo : new TextDecoder().decode(corpo)).replace('"rp-scelta-tag",children:"Consigliato"', '"rp-scelta-tag",children:"Beta"');
   if (ext === "html") corpo = new TextDecoder().decode(corpo).replace(/<meta name="description"[^>]*>/g, "").replace(/<meta name="theme-color"[^>]*>/g, "").replace(/<meta (?:property="og:|name="twitter:)[^>]*>/g, "").replace("</head>", metaOg(url) + PATCH_CSS + "</head>");
   return new Response(corpo, {
