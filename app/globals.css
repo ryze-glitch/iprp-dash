@@ -11372,3 +11372,4 @@ button.gx-chip {
 .rp-scelta-footer{margin-top:auto!important;padding-top:16px!important;margin-left:auto!important;margin-right:auto!important;justify-content:center!important}.rp-scelta-card.is-ai{padding-bottom:20px!important}
 .rp-uso-consiglio{display:none!important}.rp-uso>.rp-uso-titolo:only-child,.rp-uso>.rp-uso-titolo:first-child:nth-last-child(2){text-align:center!important}
 @media (min-width:861px){.sidebar{position:sticky!important;top:0;height:100vh;overflow-y:auto;align-self:start;scrollbar-width:thin}}img[src$="stemma-polizia.png"]{object-fit:contain}
+@media (min-width:861px){.shell{grid-template-columns:332px 1fr!important}.sidebar{scrollbar-width:none!important;-ms-overflow-style:none}.sidebar::-webkit-scrollbar{display:none!important;width:0}}.role-chip{white-space:nowrap}
