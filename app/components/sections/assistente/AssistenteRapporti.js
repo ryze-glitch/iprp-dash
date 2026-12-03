@@ -27,7 +27,7 @@ function leggiBozza() {
   }
 }
 
-export default function AssistenteRapporti({ embedded = false, onApply = null }) {
+export default function AssistenteRapporti({ embedded = false, onApply = null, extraRight = null }) {
   const [eventi, setEventi] = useState([]);
   const [pronto, setPronto] = useState(false);
   const [sezione, setSezione] = useState("entrata");
@@ -299,6 +299,7 @@ export default function AssistenteRapporti({ embedded = false, onApply = null })
               footer: { text: `Rapporto del: ${oggi().split("-").reverse().join("/")}` },
             }}
           />
+          {extraRight}
         </section>
       </div>
       <div className="ar-credito">

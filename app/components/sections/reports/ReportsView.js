@@ -225,6 +225,8 @@ function Editor({ profile, roster, report, prefill, onClose }) {
   const formConfig = useReportForm();
   const formUrl = formConfig?.webAppUrl || "";
   const isService = type === SERVICE_TYPE;
+  // con l'Assistente la finestra si allarga: dati a sinistra, eventi e anteprima a destra (niente scroll in basso)
+  const ampio = isService && modo === "assistente";
   const deskItem = schema?.items?.find((it) => it.campo === "desk") || null;
 
   // domande del modulo (per le scelte della fascia desk)
@@ -355,10 +357,41 @@ function Editor({ profile, roster, report, prefill, onClose }) {
     );
   }
 
+  const testoRapporto = (
+<RichText
+          label={isService ? "Elenco e descrizione dettagliata degli eventi" : "Descrizione dei fatti"}
+          value={body}
+          onChange={setBody}
+          rows={ampio ? 7 : 12}
+          max={12000}
+          placeholder={
+            isService
+              ? "[16:46] Entro in servizio\n[16:57] Apro il desk\n[17:41] Esco dal servizio"
+              : "Ricostruisci i fatti in ordine: orario, persone, azioni svolte, esito."
+          }
+        />
+  );
+
+  const azioni = (
+    <>
+      <Status status={status} />
+      <div className="hr-actions">
+        <button type="button" className="btn-ghost" onClick={() => onClose()}>
+          Annulla
+        </button>
+        <button type="button" className="btn-accent" onClick={save} disabled={status?.kind === "busy"}>
+          <FileText size={14} strokeWidth={2} />
+          {editing ? "Invia correzione" : "Invia in revisione"}
+        </button>
+      </div>
+    </>
+  );
+
   return (
-    <Dialog title={editing ? `Correggi ${reportCode(report)}` : "Nuovo rapporto"} kicker="Revisione Rapporti" onClose={() => onClose()} wide>
-      <div className="hr-card is-plain">
+    <Dialog title={editing ? `Correggi ${reportCode(report)}` : "Nuovo rapporto"} kicker="Revisione Rapporti" onClose={() => onClose()} wide xwide={ampio}>
+      <div className={`hr-card is-plain${ampio ? " rp-ed" : ""}`}>
         {editing && report.reviewNote ? <p className="rec-card-note">Nota del revisore: “{report.reviewNote}”</p> : null}
+        <div className="rp-ed-meta">
         <div className="grid-2">
           <Field label="Tipo">
             <select value={type} onChange={(e) => setType(e.target.value)}>
@@ -414,11 +447,15 @@ function Editor({ profile, roster, report, prefill, onClose }) {
         <Field label="Agenti coinvolti">
           <AgentMultiPicker roster={(roster || []).filter((a) => a.id !== profile.discordId)} value={involved} onChange={setInvolved} />
         </Field>
+        {ampio ? azioni : null}
+        </div>
+        <div className="rp-ed-main">
         {isService && modo === "assistente" ? (
           <details className="ar-dettagli" open>
             <summary>Genera gli eventi con l'Assistente Rapporti</summary>
             <AssistenteRapporti
               embedded
+              extraRight={testoRapporto}
               onApply={(r) => {
                 setBody(r.body);
                 if (r.start) setStart(r.start);
@@ -428,27 +465,8 @@ function Editor({ profile, roster, report, prefill, onClose }) {
             />
           </details>
         ) : null}
-        <RichText
-          label={isService ? "Elenco e descrizione dettagliata degli eventi" : "Descrizione dei fatti"}
-          value={body}
-          onChange={setBody}
-          rows={12}
-          max={12000}
-          placeholder={
-            isService
-              ? "[16:46] Entro in servizio\n[16:57] Apro il desk\n[17:41] Esco dal servizio"
-              : "Ricostruisci i fatti in ordine: orario, persone, azioni svolte, esito."
-          }
-        />
-        <Status status={status} />
-        <div className="hr-actions">
-          <button type="button" className="btn-ghost" onClick={() => onClose()}>
-            Annulla
-          </button>
-          <button type="button" className="btn-accent" onClick={save} disabled={status?.kind === "busy"}>
-            <FileText size={14} strokeWidth={2} />
-            {editing ? "Invia correzione" : "Invia in revisione"}
-          </button>
+        {ampio ? null : testoRapporto}
+        {ampio ? null : azioni}
         </div>
       </div>
     </Dialog>

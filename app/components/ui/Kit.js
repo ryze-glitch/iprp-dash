@@ -22,7 +22,7 @@ export function EmptyState({ icon: Icon, title, text, children }) {
 }
 
 // Finestra modale animata: da montare dentro <AnimatePresence>.
-export function Dialog({ title, kicker, onClose, children, wide = false }) {
+export function Dialog({ title, kicker, onClose, children, wide = false, xwide = false }) {
   useEffect(() => {
     const onKey = (e) => {
       if (e.key === "Escape") onClose();
@@ -38,7 +38,7 @@ export function Dialog({ title, kicker, onClose, children, wide = false }) {
   // portale su <body>: nessun contenitore animato può spostare la finestra
   return createPortal(
     <motion.div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()} {...fade}>
-      <motion.div className={`modal${wide ? " is-wide" : ""}`} role="dialog" aria-modal="true" aria-label={title} {...popUp}>
+      <motion.div className={`modal${wide ? " is-wide" : ""}${xwide ? " is-xwide" : ""}`} role="dialog" aria-modal="true" aria-label={title} {...popUp}>
         <div className="modal-head">
           <div>
             {kicker ? <p className="topbar-kicker">{kicker}</p> : null}

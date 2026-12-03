@@ -11372,3 +11372,18 @@ button.gx-chip {
 .rp-scelta-footer{margin-top:auto!important;padding-top:16px!important;margin-left:auto!important;margin-right:auto!important;justify-content:center!important}.rp-scelta-card.is-ai{padding-bottom:20px!important}
 .rp-uso-consiglio{display:none!important}.rp-uso>.rp-uso-titolo:only-child,.rp-uso>.rp-uso-titolo:first-child:nth-last-child(2){text-align:center!important}
 img[src$="stemma-polizia.png"]{object-fit:contain}
+
+/* Nuovo rapporto con l'Assistente: dati a sinistra, eventi e anteprima a destra (prova) */
+.modal.is-xwide { width: min(1380px, 100%); }
+.rp-ed-meta, .rp-ed-main { display: contents; }
+.hr-card.rp-ed { display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 22px; align-items: start; }
+.rp-ed .rp-ed-meta, .rp-ed .rp-ed-main { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.rp-ed .rp-ed-meta { position: sticky; top: 0; }
+.rp-ed .rp-ed-meta .grid-2 { grid-template-columns: 1fr; }
+.rp-ed .rp-ed-meta .grid-3 { grid-template-columns: 1fr 1fr; }
+.rp-ed .rp-ed-meta .grid-3 > :nth-child(3) { grid-column: 1 / -1; }
+.rp-ed .ar--embedded .ar-grid { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 18px; }
+.rp-ed .ar--embedded .ar-carta { max-height: 360px; }
+.rp-ed .rp-ed-meta .hr-actions { justify-content: stretch; }
+.rp-ed .rp-ed-meta .hr-actions > * { flex: 1; }
+@media (max-width: 1100px) { .hr-card.rp-ed { grid-template-columns: 1fr; } .rp-ed .rp-ed-meta { position: static; } .rp-ed .ar--embedded .ar-grid { grid-template-columns: 1fr; } }
