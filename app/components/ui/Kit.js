@@ -38,7 +38,7 @@ export function Dialog({ title, kicker, onClose, children, wide = false, xwide =
   // portale su <body>: nessun contenitore animato può spostare la finestra
   return createPortal(
     <motion.div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()} {...fade}>
-      <motion.div className={`modal${wide ? " is-wide" : ""}${xwide ? " is-xwide" : ""}`} role="dialog" aria-modal="true" aria-label={title} {...popUp}>
+      <motion.div className={`modal${wide ? " is-wide" : ""}${xwide ? " is-xwide" : ""}${xwide === "m" ? " is-xwide-m" : ""}`} role="dialog" aria-modal="true" aria-label={title} {...popUp}>
         <div className="modal-head">
           <div>
             {kicker ? <p className="topbar-kicker">{kicker}</p> : null}

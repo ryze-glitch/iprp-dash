@@ -227,6 +227,7 @@ function Editor({ profile, roster, report, prefill, onClose }) {
   const isService = type === SERVICE_TYPE;
   // con l'Assistente la finestra si allarga: dati a sinistra, eventi e anteprima a destra (niente scroll in basso)
   const ampio = isService && modo === "assistente";
+  const colonne = ampio || editing; // anche la correzione: dati a sinistra, testo a destra
   const deskItem = schema?.items?.find((it) => it.campo === "desk") || null;
 
   // domande del modulo (per le scelte della fascia desk)
@@ -362,7 +363,7 @@ function Editor({ profile, roster, report, prefill, onClose }) {
           label={isService ? "Elenco e descrizione dettagliata degli eventi" : "Descrizione dei fatti"}
           value={body}
           onChange={setBody}
-          rows={ampio ? 7 : 12}
+          rows={ampio ? 7 : editing ? 20 : 12}
           max={12000}
           placeholder={
             isService
@@ -388,8 +389,8 @@ function Editor({ profile, roster, report, prefill, onClose }) {
   );
 
   return (
-    <Dialog title={editing ? `Correggi ${reportCode(report)}` : "Nuovo rapporto"} kicker="Revisione Rapporti" onClose={() => onClose()} wide xwide={ampio}>
-      <div className={`hr-card is-plain${ampio ? " rp-ed" : ""}`}>
+    <Dialog title={editing ? `Correggi ${reportCode(report)}` : "Nuovo rapporto"} kicker="Revisione Rapporti" onClose={() => onClose()} wide xwide={ampio ? true : editing ? "m" : false}>
+      <div className={`hr-card is-plain${colonne ? " rp-ed" : ""}`}>
         {editing && report.reviewNote ? <p className="rec-card-note">Nota del revisore: “{report.reviewNote}”</p> : null}
         <div className="rp-ed-meta">
         <div className="grid-2">
@@ -447,7 +448,7 @@ function Editor({ profile, roster, report, prefill, onClose }) {
         <Field label="Agenti coinvolti">
           <AgentMultiPicker roster={(roster || []).filter((a) => a.id !== profile.discordId)} value={involved} onChange={setInvolved} />
         </Field>
-        {ampio ? azioni : null}
+        {colonne ? azioni : null}
         </div>
         <div className="rp-ed-main">
         {isService && modo === "assistente" ? (
@@ -466,7 +467,7 @@ function Editor({ profile, roster, report, prefill, onClose }) {
           </details>
         ) : null}
         {ampio ? null : testoRapporto}
-        {ampio ? null : azioni}
+        {colonne ? null : azioni}
         </div>
       </div>
     </Dialog>
