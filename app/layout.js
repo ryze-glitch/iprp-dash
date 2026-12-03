@@ -5,6 +5,7 @@ import { NEW_HOME } from "@/lib/features";
 import { themeBootScript } from "@/lib/themeBoot";
 
 export const metadata = {
+  metadataBase: new URL("https://dash.polizia-iprp.com"),
   title: "Dashboard\u00a0 -\u00a0 PDS XI",
   description: "Il portale operativo della community IPRP XI: rapporti di servizio, gerarchia, risorse umane, regolamento e turni in un unico posto. Progetto di gioco di ruolo, non affiliato alla Polizia di Stato né al Ministero dell'Interno.",
   openGraph: {
