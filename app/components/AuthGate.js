@@ -73,25 +73,57 @@ function storeProfile(profile) {
 
 // null = impossibile leggere (token scaduto, rete): il chiamante tiene i
 // ruoli che aveva già invece di svuotarli.
-async function fetchRoleIds(accessToken) {
-  // Discord ogni tanto risponde 429/5xx: si riprova prima di arrendersi (null = lascia i ruoli com'erano)
-  for (let i = 0; i < 3; i++) {
-    try {
-      const res = await fetch(
-        `https://discord.com/api/users/@me/guilds/${GUILD_ID}/member`,
-        { headers: { Authorization: `Bearer ${accessToken}` } }
-      );
-      if (res.ok) {
-        const member = await res.json();
-        return member.roles || [];
-      }
-      if (res.status === 401 || res.status === 403 || res.status === 404) return null;
-    } catch {
-      /* rete: si riprova */
-    }
-    await new Promise((ok) => setTimeout(ok, 700 * (i + 1)));
+// Discord limita le richieste (429): con più schede aperte i ruoli venivano riletti troppo spesso.
+// Si rilegge al massimo ogni 90 secondi in tutto il browser (condiviso fra le schede) e, se Discord
+// dice di aspettare, si aspetta senza insistere. null = lascia i ruoli com'erano.
+const ROLES_MIN_GAP_MS = 90 * 1000;
+const ROLES_TS_KEY = "iprp_roles_fetch_ts";
+let rolesInFlight = null;
+function rolesRecenti() {
+  try {
+    return Date.now() < Number(localStorage.getItem(ROLES_TS_KEY) || 0);
+  } catch {
+    return false;
   }
-  return null;
+}
+function rolesProssimaLettura(ms) {
+  try {
+    localStorage.setItem(ROLES_TS_KEY, String(Date.now() + ms));
+  } catch {
+    /* storage non disponibile */
+  }
+}
+async function fetchRoleIds(accessToken, { force = false } = {}) {
+  if (!force && rolesRecenti()) return null;
+  if (rolesInFlight) return rolesInFlight;
+  rolesInFlight = (async () => {
+    rolesProssimaLettura(ROLES_MIN_GAP_MS);
+    for (let i = 0; i < 3; i++) {
+      try {
+        const res = await fetch(
+          `https://discord.com/api/users/@me/guilds/${GUILD_ID}/member`,
+          { headers: { Authorization: `Bearer ${accessToken}` } }
+        );
+        if (res.ok) {
+          const member = await res.json();
+          return member.roles || [];
+        }
+        if (res.status === 429) {
+          const attesa = Number(res.headers.get("retry-after")) || 30;
+          rolesProssimaLettura(Math.max(ROLES_MIN_GAP_MS, attesa * 1000));
+          return null;
+        }
+        if (res.status < 500) return null;
+      } catch {
+        /* rete: si riprova */
+      }
+      await new Promise((ok) => setTimeout(ok, 700 * (i + 1)));
+    }
+    return null;
+  })().finally(() => {
+    rolesInFlight = null;
+  });
+  return rolesInFlight;
 }
 
 async function completeLogin(accessToken, { remember = false } = {}) {
@@ -142,7 +174,7 @@ async function refreshProfile(profile) {
   const data = rosterSnap.data();
   if (data.disabled) return { reason: "denied" };
 
-  const roleIds = profile.accessToken ? await fetchRoleIds(profile.accessToken) : null;
+  const roleIds = profile.accessToken ? await fetchRoleIds(profile.accessToken, { force: true }) : null;
   const updated = {
     ...profile,
     nome: data.nome,
