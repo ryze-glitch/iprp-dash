@@ -369,6 +369,22 @@ async function scrivi(env, s, body) {
 }
 
 // ---------------------------------------------------------------- accesso con Discord
+// Legge i ruoli del membro. Discord ogni tanto risponde 429/5xx: si riprova, e se non si riesce
+// il login viene rifiutato (meglio riprovare che salvare una sessione senza ruoli).
+async function ruoliDiscord(h) {
+  for (let i = 0; i < 4; i++) {
+    try {
+      const mr = await fetch(`https://discord.com/api/users/@me/guilds/${GUILD_ID}/member`, { headers: h });
+      if (mr.ok) return (await mr.json()).roles || [];
+      if (mr.status === 404 || mr.status === 403) return []; // non e' nel server
+      const attesa = mr.status === 429 ? Math.min(2500, (Number(mr.headers.get("retry-after")) || 1) * 1000) : 400 * (i + 1);
+      await new Promise((ok) => setTimeout(ok, attesa));
+    } catch {
+      await new Promise((ok) => setTimeout(ok, 400 * (i + 1)));
+    }
+  }
+  throw new Rifiuto("Discord non risponde: non riesco a leggere i ruoli, riprova tra qualche secondo", 503);
+}
 async function accedi(env, body) {
   const token = String(body.token || "");
   if (env.DEV_FAKE_LOGIN === "1" && token.startsWith("dev:")) {
@@ -385,11 +401,7 @@ async function accedi(env, body) {
   const ur = await fetch("https://discord.com/api/users/@me", { headers: h });
   if (!ur.ok) throw new Rifiuto("accesso Discord non valido", 401);
   const user = await ur.json();
-  let roles = [];
-  try {
-    const mr = await fetch(`https://discord.com/api/users/@me/guilds/${GUILD_ID}/member`, { headers: h });
-    if (mr.ok) roles = (await mr.json()).roles || [];
-  } catch {}
+  const roles = await ruoliDiscord(h);
   const r = await leggi(env, "roster", user.id);
   if (!r) return { reason: "not_found" };
   if (r.data.disabled) return { reason: "denied" };
