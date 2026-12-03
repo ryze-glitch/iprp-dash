@@ -6,7 +6,15 @@ import { themeBootScript } from "@/lib/themeBoot";
 
 export const metadata = {
   title: "Dashboard\u00a0 -\u00a0 PDS XI",
-  description: "Dashboard di una community di gioco di ruolo (IPRP XI). Non affiliata alla Polizia di Stato né al Ministero dell'Interno.",
+  description: "Il portale operativo della community IPRP XI: rapporti di servizio, gerarchia, risorse umane, regolamento e turni in un unico posto. Progetto di gioco di ruolo, non affiliato alla Polizia di Stato né al Ministero dell'Interno.",
+  openGraph: {
+    type: "website",
+    siteName: "Dashboard PDS XI",
+    title: "Dashboard PDS XI · Polizia di Stato IPRP",
+    description: "Il portale operativo della community IPRP XI: rapporti di servizio, gerarchia, risorse umane, regolamento e turni in un unico posto. Progetto di gioco di ruolo, non affiliato alla Polizia di Stato né al Ministero dell'Interno.",
+    images: [{ url: "/og-banner.png", width: 1200, height: 630, alt: "Dashboard PDS XI" }],
+  },
+  twitter: { card: "summary_large_image", title: "Dashboard PDS XI · Polizia di Stato IPRP", images: ["/og-banner.png"] },
   manifest: "/manifest.webmanifest",
   robots: { index: false, follow: false, nocache: true, googleBot: { index: false, follow: false } },
   icons: {
@@ -19,7 +27,7 @@ export const metadata = {
 };
 
 export const viewport = {
-  themeColor: "#070a0f",
+  themeColor: "#3498db",
 };
 
 export default function RootLayout({ children }) {
