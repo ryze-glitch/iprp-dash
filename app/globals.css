@@ -11394,3 +11394,9 @@ img[src$="stemma-polizia.png"]{object-fit:contain}
 .rp-ed .ar-anteprima .dc-desc { min-height: 104px; max-height: 104px; overflow-y: auto; scrollbar-width: thin; }
 .rp-ed .ar-anteprima .dc-embed { max-width: 100%; }
 .rp-ed textarea { resize: none; height: 128px; }
+/* frasi rapide e relativi campi: spazio riservato, cambiando sezione la finestra non si ridimensiona */
+.rp-ed .ar-zona { position: relative; min-height: 176px; }
+.rp-ed .ar-campi { position: absolute; inset: 0; z-index: 2; overflow-y: auto; background: var(--bg-card, var(--bg-side, #0d131c)); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; align-content: start; }
+.rp-ed .ar-campi-testa { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ar-campi-testa { display: none; }
+.rp-ed .ar-campi-testa { display: flex; }

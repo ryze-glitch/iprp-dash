@@ -207,6 +207,7 @@ export default function AssistenteRapporti({ embedded = false, onApply = null, e
             </div>
           ))}
 
+          <div className="ar-zona">
           <div className="ar-chips">
             {sez.rapidi.map((r) => (
               <button
@@ -228,6 +229,13 @@ export default function AssistenteRapporti({ embedded = false, onApply = null, e
 
           {rapido && campiDi(rapido).length > 0 && (
             <div className="ar-campi">
+              <div className="ar-campi-testa">
+                <strong>{rapido.label}</strong>
+                <button type="button" className="btn-ghost is-small" onClick={() => { setRapido(null); setCampi({}); }}>
+                  <X size={13} strokeWidth={2.2} />
+                  Cambia frase
+                </button>
+              </div>
               {campiDi(rapido).map((c) => (
                 <label key={c} className={c === ALTRO ? "is-largo" : undefined}>
                   <span>{c}</span>
@@ -236,6 +244,7 @@ export default function AssistenteRapporti({ embedded = false, onApply = null, e
               ))}
             </div>
           )}
+          </div>
 
           <div className="ar-add">
             <label>
