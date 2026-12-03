@@ -45,7 +45,7 @@ export const SECTIONS = {
     Component: ShiftsView,
   },
   rapporti: {
-    title: ["Revisione", "Rapporti"],
+    title: ["Rapporto di", "Servizio"],
     sub: "Rapporti e verbali di servizio: scrivili, inviali in revisione e seguine l'esito.",
     Component: ReportsView,
   },

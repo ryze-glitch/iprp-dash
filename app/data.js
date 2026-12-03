@@ -8,7 +8,7 @@ export const services = [
   {
     category: "reparti",
     icon: "ClipboardCheck",
-    title: "Revisione Rapporti",
+    title: "Rapporto di Servizio",
     desc: "Verifica rapporti di reparto",
     view: "rapporti",
   },

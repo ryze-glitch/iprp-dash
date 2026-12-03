@@ -32,7 +32,7 @@ const MODULES = [
   { Icon: Mail, label: "Posta Interna" },
   { Icon: CalendarDays, label: "Turni di Servizio" },
   { Icon: ClipboardList, label: "Richieste Permesso" },
-  { Icon: ClipboardCheck, label: "Revisione Rapporti" },
+  { Icon: ClipboardCheck, label: "Rapporto di Servizio" },
   { Icon: CalendarClock, label: "Udienze" },
   { Icon: GraduationCap, label: "Formazione" },
   { Icon: BookOpenCheck, label: "Regolamento" },

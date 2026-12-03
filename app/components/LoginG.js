@@ -15,9 +15,9 @@ const REASONS = {
 };
 
 const STEPS = ["Autorizza l'accesso su Discord", "Verifica della matricola", "Apertura della dashboard"];
-const MENU = ["Home", "Posta Interna", "Turni di Servizio", "Revisione Rapporti", "Udienze", "Formazione", "Regolamento"];
+const MENU = ["Home", "Posta Interna", "Turni di Servizio", "Rapporto di Servizio", "Udienze", "Formazione", "Regolamento"];
 const CARDS = [
-  ["Revisione Rapporti", "Verifica rapporti di reparto"],
+  ["Rapporto di Servizio", "Verifica rapporti di reparto"],
   ["Turni di Servizio", "Calendario settimanale"],
   ["Posta Interna", "Messaggi e circolari"],
   ["Gerarchia", "Organico per grado"],

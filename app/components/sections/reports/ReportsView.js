@@ -299,7 +299,7 @@ function Editor({ profile, roster, report, prefill, onClose }) {
 
   if (modo === null) {
     return (
-      <Dialog title="Nuovo rapporto" kicker="Revisione Rapporti" onClose={() => onClose()} wide>
+      <Dialog title="Nuovo rapporto" kicker="Rapporto di Servizio" onClose={() => onClose()} wide>
         <p className="rp-scelta-intro">Come vuoi compilare il rapporto?</p>
         <div className="rp-scelta">
           <button type="button" className="rp-scelta-card is-ai" onClick={() => { setType(SERVICE_TYPE); setOrigine("assistente"); setModo("assistente"); }}>
@@ -389,7 +389,7 @@ function Editor({ profile, roster, report, prefill, onClose }) {
   );
 
   return (
-    <Dialog title={editing ? `Correggi ${reportCode(report)}` : "Nuovo rapporto"} kicker="Revisione Rapporti" onClose={() => onClose()} wide xwide={ampio ? true : editing ? "m" : false}>
+    <Dialog title={editing ? `Correggi ${reportCode(report)}` : "Nuovo rapporto"} kicker="Rapporto di Servizio" onClose={() => onClose()} wide xwide={ampio ? true : editing ? "m" : false}>
       <div className={`hr-card is-plain${colonne ? " rp-ed" : ""}`}>
         {editing && report.reviewNote ? <p className="rec-card-note">Nota del revisore: “{report.reviewNote}”</p> : null}
         <div className="rp-ed-meta">
@@ -514,7 +514,7 @@ function Detail({ report: r, profile, reviewer, nameOf, batchVoci, onClose, onEd
         [r.by],
         `Rapporto ${reportCode(r)}: ${rating.label}`,
         `Il tuo rapporto **${r.title}** (${r.type}) è stato revisionato: ${rating.emoji} **${rating.label}**.${note ? `\n\n> ${note}` : ""}${
-          rating.status === "revise" ? "\n\nAprilo in *Revisione Rapporti* per correggerlo e inviarlo di nuovo." : ""
+          rating.status === "revise" ? "\n\nAprilo in *Rapporto di Servizio* per correggerlo e inviarlo di nuovo." : ""
         }`
       );
       onClose(warn ? `Revisione salvata, ma la risposta su Discord non è partita: ${warn}.` : discordUrl ? "Revisione salvata e pubblicata su Discord." : "Revisione salvata.");
@@ -848,7 +848,7 @@ function listEmbed(me, rows) {
   const ids = rows.map(({ it }) => (it.n ? `N° ${it.n}` : "")).filter(Boolean);
   return {
     color: 0x3498db,
-    author: { name: "Revisione Rapporti - IPRP XI", icon_url: CREST_ICON },
+    author: { name: "Rapporto di Servizio - IPRP XI", icon_url: CREST_ICON },
     title: "REVISIONE RAPPORTI DI SERVIZIO",
     description: `**Revisionato Da:** <@${me}>\n${DIVIDER}\n${blocks.join(`\n${DIVIDER}\n`)}`,
     thumbnail: { url: CREST_ICON },
@@ -988,7 +988,7 @@ function FormDetail({ item, profile, reviewer, inRoster, formUrl, batchVoci, onC
           [f.discordId],
           `Rapporto di servizio: ${rating.label}`,
           `Il tuo rapporto di servizio del **${dataServizio(f.data)}** è stato revisionato: ${rating.emoji} **${rating.label}**.${note ? `\n\n> ${note}` : ""}${
-            rating.status === "revise" ? "\n\nAprilo in *Revisione Rapporti* e usa “Compila di nuovo” per inviarlo corretto." : ""
+            rating.status === "revise" ? "\n\nAprilo in *Rapporto di Servizio* e usa “Compila di nuovo” per inviarlo corretto." : ""
           }`
         );
       }

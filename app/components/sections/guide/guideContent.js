@@ -46,7 +46,7 @@ export const GUIDE_SECTIONS = [
   {
     view: "rapporti",
     icon: "ClipboardCheck",
-    title: "Revisione Rapporti",
+    title: "Rapporto di Servizio",
     who: "all",
     intro: "Rapporti di servizio e verbali, con revisione della dirigenza.",
     all: [

@@ -12,7 +12,7 @@ export const VIEW_HASH = {
   posta: "posta-interna",
   permessi: "richieste-permesso",
   turni: "turni-di-servizio",
-  rapporti: "revisione-rapporti",
+  rapporti: "rapporti",
   assistente: "assistente-rapporti",
   app: "installa-app",
   udienze: "udienze",
@@ -27,8 +27,12 @@ export const VIEW_HASH = {
 };
 const EVENT = "iprp:view";
 
+// vecchi indirizzi: /revisione-rapporti è diventato /rapporti
+const VECCHI = { "revisione-rapporti": "rapporti" };
+
 function parsePath(path) {
-  const [key, ...rest] = path.replace(/^[#/]+/, "").split("/");
+  const [chiave, ...rest] = path.replace(/^[#/]+/, "").split("/");
+  const key = VECCHI[chiave] || chiave;
   const param = rest.length ? rest.map(decodeURIComponent).join("/") : null;
   const view = Object.keys(VIEW_HASH).find((v) => VIEW_HASH[v] === key);
   return view && !isComingSoon(view) ? { view, param } : { view: "home", param: null };
@@ -62,6 +66,8 @@ export function useRoute() {
       setRoute((prev) => {
         migrateHash();
         const next = parsePath(window.location.pathname);
+        const vecchio = window.location.pathname.replace(/^\/+/, "").split("/")[0];
+        if (VECCHI[vecchio] && next.view !== "home") window.history.replaceState(null, "", viewPath(next.view, next.param));
         return prev.view === next.view && prev.param === next.param ? prev : next;
       });
     read();
