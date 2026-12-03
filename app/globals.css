@@ -11389,3 +11389,8 @@ img[src$="stemma-polizia.png"]{object-fit:contain}
 @media (max-width: 1100px) { .hr-card.rp-ed { grid-template-columns: 1fr; } .rp-ed .rp-ed-meta { position: static; } .rp-ed .ar--embedded .ar-grid { grid-template-columns: 1fr; } }
 .modal.is-xwide.is-xwide-m { width: min(1120px, 100%); }
 .rp-ed > .rec-card-note { grid-column: 1 / -1; margin: 0; }
+/* Generatore: le zone non crescono con gli eventi (niente pagina che scende e zone che si ridimensionano) */
+.rp-ed .ar-log { min-height: 104px; max-height: 104px; overflow-y: auto; scrollbar-width: thin; padding-right: 2px; }
+.rp-ed .ar-anteprima .dc-desc { min-height: 104px; max-height: 104px; overflow-y: auto; scrollbar-width: thin; }
+.rp-ed .ar-anteprima .dc-embed { max-width: 100%; }
+.rp-ed textarea { resize: none; height: 128px; }

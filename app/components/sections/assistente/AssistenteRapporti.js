@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ClipboardCopy, Clock, Download, FilePlus2, Pencil, Plus, Trash2, X } from "lucide-react";
 import { openView } from "../../useView";
 import EmbedPreview from "../../hr/EmbedPreview";
@@ -38,6 +38,16 @@ export default function AssistenteRapporti({ embedded = false, onApply = null, e
   const [campi, setCampi] = useState({});
   const [modifica, setModifica] = useState(null);
   const [avviso, setAvviso] = useState("");
+  const radice = useRef(null);
+  // con molti eventi le liste scorrono da sole: si resta sull'ultimo evento inserito
+  useEffect(() => {
+    const r = radice.current;
+    if (!r) return;
+    for (const sel of [".ar-log", ".ar-anteprima .dc-desc"]) {
+      const el = r.querySelector(sel);
+      if (el) el.scrollTop = el.scrollHeight;
+    }
+  }, [eventi.length]);
 
   useEffect(() => {
     const b = leggiBozza();
@@ -140,7 +150,7 @@ export default function AssistenteRapporti({ embedded = false, onApply = null, e
 
   const sez = SEZIONI[sezione];
   return (
-    <div className={`ar${embedded ? " ar--embedded" : ""}`}>
+    <div ref={radice} className={`ar${embedded ? " ar--embedded" : ""}`}>
       {embedded ? (
         <div className="ar-actions">
           <button type="button" className="btn-accent" onClick={inserisci} disabled={!eventi.length}>
