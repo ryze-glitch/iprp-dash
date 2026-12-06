@@ -1,5 +1,5 @@
 // Worker "iprp-dash": serve il sito, fa da server dei dati (D1) e controlla l'accesso con Discord.
-import { sincronizza } from "./sync.js";
+import { applicaFoglio, sincronizza } from "./sync.js";
 
 const GUILD_ID = "960929150808506368";
 const OWNER_IDS = ["362397117282648065"]; // responsabili
@@ -468,6 +468,28 @@ export default {
       }
       if (url.pathname === "/api/logout") {
         return json({ ok: true }, 200, { "Set-Cookie": "sid=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0" });
+      }
+      // il foglio Google manda Gerarchia e personale (ogni ora): si entra solo con il codice SYNC_TOKEN
+      if (url.pathname === "/api/sync/foglio" && request.method === "POST") {
+        const t = request.headers.get("X-Sync-Token") || "";
+        const atteso = env.SYNC_TOKEN || "";
+        let uguale = atteso.length >= 24 && t.length === atteso.length;
+        if (uguale) {
+          let diff = 0;
+          for (let i = 0; i < t.length; i++) diff |= t.charCodeAt(i) ^ atteso.charCodeAt(i);
+          uguale = diff === 0;
+        }
+        if (!uguale) return errore(401, "codice non valido");
+        const raw = await request.text();
+        if (raw.length > 900000) return errore(413, "dati troppo grandi");
+        let dati;
+        try {
+          dati = JSON.parse(raw);
+        } catch {
+          return errore(400, "dati non validi");
+        }
+        const esito = await applicaFoglio(env, dati);
+        return esito.errore ? errore(esito.status || 400, esito.errore) : json(esito);
       }
       // lettura pubblica per lo script Google del modulo rapporti (stessi dati che prima erano pubblici su Firestore)
       const pub = url.pathname.match(/^\/api\/pub\/([A-Za-z]+)\/([^/]+)$/);
