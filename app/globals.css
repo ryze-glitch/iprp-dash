@@ -11400,3 +11400,13 @@ img[src$="stemma-polizia.png"]{object-fit:contain}
 .rp-ed .ar-campi-testa { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .ar-campi-testa { display: none; }
 .rp-ed .ar-campi-testa { display: flex; }
+
+/* Assistente: due riquadri separati come nel sito Rapporto-Servizio ("Servizio e Reparti" e "Richieste e Azioni Rapide") */
+.ar-colonna { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.ar--embedded .ar-colonna .hr-card { border: 1px solid var(--line); background: color-mix(in srgb, var(--ink) 3%, transparent); padding: 14px 16px; border-radius: 12px; }
+.ar-sezioni .ar-count { font-family: var(--mono, ui-monospace, monospace); }
+.rp-ed .ar-zona { min-height: 176px; }
+.ar--embedded .ar-colonna .hr-card { padding: 12px 14px; }
+.ar--embedded .ar-colonna { gap: 10px; }
+.rp-ed .ar-zona { min-height: 164px; }
+.rp-ed .ar-log { min-height: 92px; max-height: 92px; }

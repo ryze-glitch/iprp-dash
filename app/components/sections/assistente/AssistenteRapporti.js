@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ClipboardCopy, Clock, Download, FilePlus2, Pencil, Plus, Trash2, X } from "lucide-react";
+import { ClipboardCopy, Clock, Download, FilePlus2, Pencil, Plus, Shield, Trash2, X } from "lucide-react";
 import { openView } from "../../useView";
 import EmbedPreview from "../../hr/EmbedPreview";
 import { ALTRO, GRUPPI, SEZIONI, campiDi, costruisciRapporto, ricavaOrari, testoRapido } from "./assistenteData";
@@ -187,11 +187,12 @@ export default function AssistenteRapporti({ embedded = false, onApply = null, e
       )}
 
       <div className="ar-grid">
-        <section className="hr-card ar-compila">
+        <div className="ar-colonna">
+        <section className="hr-card ar-compila ar-sezioni">
           <h3>
-            <Clock size={16} strokeWidth={1.9} />
-            Eventi del servizio
-            <span className="ar-count">{eventi.length} inseriti</span>
+            <Shield size={16} strokeWidth={1.9} />
+            Servizio e Reparti
+            <span className="ar-count">{SEZIONI[sezione].label}</span>
           </h3>
 
           {GRUPPI.map((g) => (
@@ -206,6 +207,14 @@ export default function AssistenteRapporti({ embedded = false, onApply = null, e
               </div>
             </div>
           ))}
+        </section>
+
+        <section className="hr-card ar-compila ar-azioni">
+          <h3>
+            <Clock size={16} strokeWidth={1.9} />
+            Richieste e Azioni Rapide
+            <span className="ar-count">{eventi.length} inseriti</span>
+          </h3>
 
           <div className="ar-zona">
           <div className="ar-chips">
@@ -307,6 +316,7 @@ export default function AssistenteRapporti({ embedded = false, onApply = null, e
             ))}
           </div>
         </section>
+        </div>
 
         <section className="ar-anteprima">
           <div className="ar-live">Anteprima aggiornata in tempo reale</div>
