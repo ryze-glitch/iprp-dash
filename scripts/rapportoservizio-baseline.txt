@@ -1,0 +1,8 @@
+# Sito esterno rapportoservizio-pds.web.app: versione già portata nell'Assistente Rapporti.
+# Se etag, file o impronte cambiano, il sito è stato aggiornato: va rifatto il confronto con app/components/sections/assistente/assistenteData.js.
+controllato: 2026-12-08
+etag: "4b678265ffc4e789be822fa19e91a0d4a2dd3ce6a30ded8d3eb5676334eb6900"
+last-modified: Wed, 02 Dec 2026 20:07:58 GMT
+js: /assets/index-D_7CM5ju.js sha256=b60316d77351e7c67fedbcb784f35cea62b40a8c4cb60dcde3b2b2932649f676
+css: /assets/index-NTAL2Spo.css sha256=8b88bf3f8c64476d20bba79a5fc941249a7f5a1fa378d6e5ab7c96ace321116d
+html: sha256=f2dacf4d7b2ba1ce20538b915348c5ffb8e8c8d682aca51f46898034655f259a
