@@ -11467,3 +11467,18 @@ img[src$="stemma-polizia.png"]{object-fit:contain}
 @keyframes ai-scorri { to { background-position: -200% 0; } }
 .ai-pensa i { background: linear-gradient(135deg, #4285f4, #d96570); }
 @media (prefers-reduced-motion: reduce) { .ai-msg, .ai-sugg button, .ai-persona, .ai-icona, .ai-icona::after, .ai-cursore, .ai-pensa { animation: none !important; } }
+
+/* Assistente AI: ricerca sul web e fonti */
+.ai-attesa { display: flex; flex-direction: column; gap: 6px; padding: 12px 16px; }
+.ai-attesa .ai-pensa { padding: 0; border: 0; background: none; animation: none; }
+.ai-passo { margin: 0; font-size: 13px; color: var(--ink-dim); animation: ai-entra .3s both; }
+.ai-siti { display: flex; flex-wrap: wrap; gap: 6px; }
+.ai-siti span { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; padding: 4px 10px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent); background: color-mix(in srgb, var(--accent) 12%, transparent); animation: ai-entra .35s both, ai-respira 1.6s ease-in-out infinite; animation-delay: calc(var(--i, 0) * 200ms), calc(var(--i, 0) * 200ms + .35s); }
+@keyframes ai-respira { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
+.ai-fonti { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; font-size: 12px; color: var(--ink-dim); }
+.ai-fonti a { display: inline-flex; align-items: center; gap: 5px; color: var(--c-accent-ink, var(--accent)); text-decoration: none; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--line); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ai-fonti a:hover { border-color: var(--accent); }
+.ai-web { display: inline-flex; align-items: center; gap: 6px; font: inherit; font-size: 13px; min-height: 48px; padding: 0 14px; border-radius: 12px; cursor: pointer; color: var(--ink-dim); background: transparent; border: 1px solid var(--line); transition: all .2s; }
+.ai-web.is-on { color: #fff; background: linear-gradient(135deg, #4285f4, #9b72cb); border-color: transparent; box-shadow: 0 0 14px rgba(155, 114, 203, .4); }
+@media (max-width: 600px) { .ai-form { flex-wrap: wrap; } .ai-form textarea { flex-basis: 100%; } }
+@media (prefers-reduced-motion: reduce) { .ai-siti span, .ai-passo { animation: none !important; } }

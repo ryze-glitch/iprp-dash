@@ -453,7 +453,7 @@ async function servi(env, url) {
 
 // ---------------------------------------------------------------- router
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (!url.pathname.startsWith("/api/")) return servi(env, url);
     try {
@@ -515,8 +515,23 @@ export default {
         return json({ docs: await cerca(env, body) });
       }
       if (url.pathname === "/api/ai" && request.method === "POST") {
-        const out = await rispondiAi(env, s, body);
-        return out.errore ? errore(out.status || 400, out.errore) : json(out);
+        // risposta a flusso: una riga JSON per ogni passo (cerco su..., fonti) e l'ultima con la risposta
+        const { readable, writable } = new TransformStream();
+        const w = writable.getWriter();
+        const enc = new TextEncoder();
+        const scrivi = (o) => w.write(enc.encode(JSON.stringify(o) + "\n")).catch(() => {});
+        ctx.waitUntil(
+          (async () => {
+            try {
+              const out = await rispondiAi(env, s, body, scrivi);
+              await scrivi(out.errore ? { t: "errore", testo: out.errore, status: out.status || 400 } : { t: "fine", ...out });
+            } catch {
+              await scrivi({ t: "errore", testo: "Errore del server: riprova.", status: 500 });
+            }
+            await w.close().catch(() => {});
+          })()
+        );
+        return new Response(readable, { headers: { "Content-Type": "application/x-ndjson; charset=utf-8", "Cache-Control": "no-store" } });
       }
       if (url.pathname === "/api/write") {
         return json({ ids: await scrivi(env, s, body) });
