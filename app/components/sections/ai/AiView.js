@@ -1,17 +1,16 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ArrowUp, BookOpenCheck, CalendarDays, Gavel, Globe, Network, Plus, Sparkles } from "lucide-react";
+import { ArrowUp, Globe, Plus } from "lucide-react";
 import Markdown from "../../ui/Markdown";
 import { RankLine } from "../../Rank";
 
 const SUGGERIMENTI = [
-  { Icon: Network, titolo: "Gerarchia", testo: "Chi ha il giorno libero domenica?" },
-  { Icon: Network, titolo: "Organico", testo: "Quanti funzionari e quanti addetti ci sono?" },
-  { Icon: BookOpenCheck, titolo: "Regolamento", testo: "Cosa dice il regolamento sul servizio di pattuglia?" },
-  { Icon: CalendarDays, titolo: "I miei turni", testo: "Quali sono i miei ultimi turni?" },
-  { Icon: Gavel, titolo: "Diritto (cerca sul web)", testo: "Cosa dice l'art. 52 del codice penale sulla legittima difesa?" },
-  { Icon: Network, titolo: "Vertice", testo: "Chi è il Dirigente Generale?" },
+  "Chi ha il giorno libero domenica?",
+  "Quanti funzionari e addetti ci sono?",
+  "Cosa dice il regolamento sul servizio di pattuglia?",
+  "Quali sono i miei ultimi turni?",
+  "Cosa dice l'art. 52 del codice penale?",
 ];
 const MAX = 400;
 
@@ -95,6 +94,17 @@ export default function AiView() {
   const [passo, setPasso] = useState({ testo: "", siti: [], fonti: [] });
   const [web, setWeb] = useState(false);
   const fine = useRef(null);
+  const domande = msgs.filter((m) => m.ruolo === "u").length;
+
+  // stesso carattere del sito Wrapped (Figtree)
+  useEffect(() => {
+    if (document.getElementById("font-figtree")) return;
+    const l = document.createElement("link");
+    l.id = "font-figtree";
+    l.rel = "stylesheet";
+    l.href = "https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800;900&display=swap";
+    document.head.appendChild(l);
+  }, []);
 
   useEffect(() => {
     fine.current?.scrollIntoView({ behavior: "smooth", block: "end" });
@@ -165,133 +175,101 @@ export default function AiView() {
   };
 
   return (
-    <div className="ai2">
-      <div className="ai2-pannello">
-        <header className="ai2-testa">
-          <span className="ai2-orb is-sm" aria-hidden="true">
-            <Sparkles size={16} strokeWidth={2} />
-          </span>
-          <div>
-            <strong>Assistente PDS</strong>
-            <small>
-              <i /> Sola lettura · dati della dashboard
-            </small>
-          </div>
-          <div className="ai2-testa-dx">
-            {restanti !== null ? <span className="ai2-badge">{restanti} domande oggi</span> : null}
-            <button type="button" className="ai2-nuova" onClick={nuova} disabled={!msgs.length || attesa} title="Nuova conversazione">
-              <Plus size={14} strokeWidth={2.2} />
-              Nuova
-            </button>
-          </div>
-        </header>
+    <div className="aw">
+      <div className="aw-sfondo" aria-hidden="true">
+        <i className="b1" />
+        <i className="b2" />
+        <i className="b3" />
+      </div>
+      <div className="aw-card">
+        <div className="aw-prog" aria-hidden="true">
+          {Array.from({ length: 12 }, (_, k) => (
+            <i key={k} className={k <= domande ? "on" : ""} />
+          ))}
+        </div>
+        <div className="aw-ctl">
+          {restanti !== null ? <span className="aw-conta">{restanti} oggi</span> : null}
+          <button type="button" className={`aw-tondo${web ? " is-on" : ""}`} aria-pressed={web} title="Cerca anche sul web (Brocardi, Normattiva)" onClick={() => setWeb((v) => !v)}>
+            <Globe size={17} strokeWidth={2.2} />
+          </button>
+          <button type="button" className="aw-tondo" onClick={nuova} disabled={!msgs.length || attesa} title="Nuova conversazione">
+            <Plus size={19} strokeWidth={2.4} />
+          </button>
+        </div>
 
-        <div className="ai2-chat" role="log" aria-live="polite">
+        <div className="aw-chat" role="log" aria-live="polite">
           {!msgs.length ? (
-            <div className="ai2-vuoto">
-              <span className="ai2-orb" aria-hidden="true">
-                <Sparkles size={30} strokeWidth={1.7} />
-              </span>
-              <h3>Come posso aiutarti?</h3>
-              <p>Cerco nella Gerarchia, nel Regolamento e tra i tuoi turni e rapporti. Per le domande di diritto posso anche cercare sul web.</p>
-              <div className="ai2-sugg">
-                {SUGGERIMENTI.map(({ Icon, titolo, testo: t }, k) => (
+            <div className="aw-vuoto">
+              <img src="/icon-512.png" alt="" width={104} height={104} />
+              <h3>Chiedimi tutto sulla dashboard</h3>
+              <p>Gerarchia, regolamento, turni e rapporti. Per il diritto cerco anche sul web.</p>
+              <div className="aw-sugg">
+                {SUGGERIMENTI.map((t, k) => (
                   <button key={t} type="button" style={{ "--i": k }} onClick={() => invia(t)}>
-                    <span className="ai2-sugg-ic">
-                      <Icon size={16} strokeWidth={1.9} />
-                    </span>
-                    <span>
-                      <b>{titolo}</b>
-                      <em>{t}</em>
-                    </span>
+                    {t}
                   </button>
                 ))}
               </div>
             </div>
           ) : null}
           {msgs.map((m, i) => (
-            <div key={i} className={`ai2-riga is-${m.ruolo}`}>
-              {m.ruolo !== "u" ? (
-                <span className={`ai2-orb is-xs${m.ruolo === "e" ? " is-err" : ""}`} aria-hidden="true">
-                  <Sparkles size={13} strokeWidth={2} />
-                </span>
-              ) : null}
-              <div className="ai-msg-corpo">
-                {m.ruolo === "u" ? (
-                  <p>{m.testo}</p>
-                ) : m.ruolo === "a" ? (
-                  <Scrittura testo={m.testo} animare={i === msgs.length - 1} onPasso={() => fine.current?.scrollIntoView({ block: "end" })}>
-                    <Persone lista={m.persone} />
-                    <Fonti lista={m.fonti} />
-                  </Scrittura>
-                ) : (
-                  <Markdown text={m.testo} />
-                )}
-              </div>
+            <div key={i} className={`aw-msg is-${m.ruolo}`}>
+              {m.ruolo === "u" ? (
+                <p>{m.testo}</p>
+              ) : m.ruolo === "a" ? (
+                <Scrittura testo={m.testo} animare={i === msgs.length - 1} onPasso={() => fine.current?.scrollIntoView({ block: "end" })}>
+                  <Persone lista={m.persone} />
+                  <Fonti lista={m.fonti} />
+                </Scrittura>
+              ) : (
+                <Markdown text={m.testo} />
+              )}
             </div>
           ))}
           {attesa ? (
-            <div className="ai2-riga is-a">
-              <span className="ai2-orb is-xs is-gira" aria-hidden="true">
-                <Sparkles size={13} strokeWidth={2} />
-              </span>
-              <div className="ai-msg-corpo ai-attesa" aria-label="Sto cercando">
-                <div className="ai-pensa">
-                  <i />
-                  <i />
-                  <i />
-                </div>
-                {passo.testo ? <p className="ai-passo">{passo.testo}</p> : null}
-                {passo.siti.length ? (
-                  <div className="ai-siti">
-                    {passo.siti.map((x, k) => (
-                      <span key={x} style={{ "--i": k }}>
-                        <Globe size={12} strokeWidth={2} />
-                        {x}
-                      </span>
-                    ))}
-                  </div>
-                ) : null}
-                {passo.fonti.length ? <p className="ai-passo">Trovato: {passo.fonti.join(" · ")}</p> : null}
+            <div className="aw-msg is-a aw-attesa" aria-label="Sto cercando">
+              <div className="ai-pensa">
+                <i />
+                <i />
+                <i />
               </div>
+              {passo.testo ? <p className="ai-passo">{passo.testo}</p> : null}
+              {passo.siti.length ? (
+                <div className="ai-siti">
+                  {passo.siti.map((x, k) => (
+                    <span key={x} style={{ "--i": k }}>
+                      <Globe size={12} strokeWidth={2.2} />
+                      {x}
+                    </span>
+                  ))}
+                </div>
+              ) : null}
+              {passo.fonti.length ? <p className="ai-passo">Trovato: {passo.fonti.join(" · ")}</p> : null}
             </div>
           ) : null}
           <div ref={fine} />
         </div>
 
         <form
-          className="ai2-form"
+          className="aw-form"
           onSubmit={(e) => {
             e.preventDefault();
             invia();
           }}
         >
-          <textarea
+          <input
             value={testo}
             maxLength={MAX}
-            rows={Math.min(4, testo.split("\n").length)}
             placeholder="Scrivi una domanda…"
+            enterKeyHint="send"
             onChange={(e) => setTesto(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey) {
-                e.preventDefault();
-                invia();
-              }
-            }}
           />
-          <div className="ai2-barra">
-            <button type="button" className={`ai-web${web ? " is-on" : ""}`} aria-pressed={web} title="Cerca anche sul web (Brocardi, Normattiva)" onClick={() => setWeb((v) => !v)}>
-              <Globe size={14} strokeWidth={2} />
-              Cerca sul web
-            </button>
-            <span className="ai2-conta">{testo.length}/{MAX}</span>
-            <button type="submit" className="ai2-invia" disabled={attesa || !testo.trim()} aria-label="Invia">
-              <ArrowUp size={18} strokeWidth={2.4} />
-            </button>
-          </div>
+          <button type="submit" className="aw-invia" disabled={attesa || !testo.trim()} aria-label="Invia">
+            <ArrowUp size={20} strokeWidth={2.8} />
+          </button>
         </form>
+        <p className="aw-piede">Risponde con i dati della dashboard e può sbagliare.</p>
       </div>
-      <p className="ai-nota">Risponde solo con i dati della dashboard e può sbagliare: controlla le cose importanti.</p>
     </div>
   );
 }
