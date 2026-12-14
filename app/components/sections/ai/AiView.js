@@ -26,7 +26,7 @@ function Scrittura({ testo, animare, onFine, children }) {
       return undefined;
     }
     const tot = parole.current.length;
-    const passo = Math.max(1, Math.round(tot / 70));
+    const passo = Math.max(2, Math.round(tot / 28));
     const id = setInterval(() => {
       setN((v) => {
         const nx = Math.min(tot, v + passo);
@@ -36,7 +36,7 @@ function Scrittura({ testo, animare, onFine, children }) {
         }
         return nx;
       });
-    }, 22);
+    }, 12);
     return () => clearInterval(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

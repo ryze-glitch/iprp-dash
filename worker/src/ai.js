@@ -83,7 +83,49 @@ Regole:
 Rispondi SOLO con un oggetto JSON, senza altro testo: {"risposta": "testo in markdown semplice", "persone": ["NOME COGNOME", ...]}
 "persone" elenca, come scritti nella GERARCHIA, i nomi delle persone di cui parla la risposta (massimo 12, altrimenti []).`;
 
-async function chiamaModello(env, messaggi) {
+// Fornitori con piano gratuito, tutti compatibili con il formato OpenAI. Si usano quelli per cui è stata
+// impostata la chiave (segreto su Cloudflare), nell'ordine: prima gli esterni, poi Workers AI come riserva.
+// I nomi dei modelli si possono cambiare con le variabili GROQ_MODEL, CEREBRAS_MODEL, ecc.
+function fornitori(env) {
+  const l = [];
+  // un gateway tipo FreeLLMAPI già in funzione: LLM_BASE_URL, LLM_API_KEY, LLM_MODEL
+  if (env.LLM_BASE_URL && env.LLM_API_KEY && env.LLM_MODEL) l.push({ nome: "gateway", url: env.LLM_BASE_URL, chiave: env.LLM_API_KEY, modello: env.LLM_MODEL });
+  if (env.GROQ_API_KEY) l.push({ nome: "groq", url: "https://api.groq.com/openai/v1", chiave: env.GROQ_API_KEY, modello: env.GROQ_MODEL || "llama-3.3-70b-versatile" });
+  if (env.CEREBRAS_API_KEY) l.push({ nome: "cerebras", url: "https://api.cerebras.ai/v1", chiave: env.CEREBRAS_API_KEY, modello: env.CEREBRAS_MODEL || "llama-3.3-70b" });
+  if (env.GEMINI_API_KEY) l.push({ nome: "gemini", url: "https://generativelanguage.googleapis.com/v1beta/openai", chiave: env.GEMINI_API_KEY, modello: env.GEMINI_MODEL || "gemini-2.5-flash" });
+  if (env.OPENROUTER_API_KEY) l.push({ nome: "openrouter", url: "https://openrouter.ai/api/v1", chiave: env.OPENROUTER_API_KEY, modello: env.OPENROUTER_MODEL || "meta-llama/llama-3.3-70b-instruct:free" });
+  return l;
+}
+
+async function chiamaCompatibile(f, messaggi) {
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), 20000);
+  try {
+    const res = await fetch(`${f.url.replace(/\/$/, "")}/chat/completions`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${f.chiave}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ model: f.modello, messages: messaggi, max_tokens: 700, temperature: 0.2 }),
+      signal: ctrl.signal,
+    });
+    if (!res.ok) throw new Error(`${f.nome} ${res.status}`);
+    const j = await res.json();
+    const testo = j?.choices?.[0]?.message?.content;
+    if (typeof testo !== "string" || !testo.trim()) throw new Error(`${f.nome} vuoto`);
+    return testo;
+  } finally {
+    clearTimeout(t);
+  }
+}
+
+export async function chiamaModello(env, messaggi) {
+  // se uno non risponde (limite raggiunto, errore) si passa al successivo
+  for (const f of fornitori(env)) {
+    try {
+      return await chiamaCompatibile(f, messaggi);
+    } catch {
+      /* prossimo fornitore */
+    }
+  }
   const corpo = { messages: messaggi, max_tokens: 700, temperature: 0.2 };
   let r;
   if (env.DEV_AI_REST !== "1" && env.AI) r = await env.AI.run(MODELLO, corpo);
