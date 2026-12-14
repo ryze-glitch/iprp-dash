@@ -14,12 +14,47 @@ const SUGGERIMENTI = [
 ];
 const MAX = 400;
 
+// la risposta appare parola per parola, poi compaiono le schede delle persone
+function Scrittura({ testo, animare, onFine, children }) {
+  const parole = useRef(testo.split(/(\s+)/));
+  const [n, setN] = useState(animare ? 0 : parole.current.length);
+  useEffect(() => {
+    const ridotto = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    if (!animare || ridotto) {
+      setN(parole.current.length);
+      onFine?.();
+      return undefined;
+    }
+    const tot = parole.current.length;
+    const passo = Math.max(1, Math.round(tot / 70));
+    const id = setInterval(() => {
+      setN((v) => {
+        const nx = Math.min(tot, v + passo);
+        if (nx >= tot) {
+          clearInterval(id);
+          onFine?.();
+        }
+        return nx;
+      });
+    }, 22);
+    return () => clearInterval(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const finito = n >= parole.current.length;
+  return (
+    <>
+      <Markdown text={parole.current.slice(0, n).join("")} />
+      {finito ? children : <span className="ai-cursore" aria-hidden="true" />}
+    </>
+  );
+}
+
 function Persone({ lista }) {
   if (!lista?.length) return null;
   return (
     <div className="ai-persone">
       {lista.map((p) => (
-        <div key={p.nome} className="ai-persona">
+        <div key={p.nome} className="ai-persona" style={{ "--i": lista.indexOf(p) }}>
           <strong>{p.nome}</strong>
           <RankLine qualifica={p.grado} compact />
           <small>
@@ -81,7 +116,7 @@ export default function AiView() {
             <p>Posso cercare nella Gerarchia, nel Regolamento e tra i tuoi turni e rapporti. Leggo e spiego, non modifico niente.</p>
             <div className="ai-sugg">
               {SUGGERIMENTI.map((s) => (
-                <button key={s} type="button" onClick={() => invia(s)}>
+                <button key={s} type="button" style={{ "--i": SUGGERIMENTI.indexOf(s) }} onClick={() => invia(s)}>
                   {s}
                 </button>
               ))}
@@ -90,8 +125,15 @@ export default function AiView() {
         ) : null}
         {msgs.map((m, i) => (
           <div key={i} className={`ai-msg is-${m.ruolo}`}>
-            {m.ruolo === "u" ? <p>{m.testo}</p> : <Markdown text={m.testo} />}
-            {m.ruolo === "a" ? <Persone lista={m.persone} /> : null}
+            {m.ruolo === "u" ? (
+              <p>{m.testo}</p>
+            ) : m.ruolo === "a" ? (
+              <Scrittura testo={m.testo} animare={i === msgs.length - 1}>
+                <Persone lista={m.persone} />
+              </Scrittura>
+            ) : (
+              <Markdown text={m.testo} />
+            )}
           </div>
         ))}
         {attesa ? (

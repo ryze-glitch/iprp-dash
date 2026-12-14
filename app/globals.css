@@ -11441,3 +11441,29 @@ img[src$="stemma-polizia.png"]{object-fit:contain}
 .ai-nota { margin: 0; font-size: 12px; color: var(--ink-dim); }
 @media (prefers-reduced-motion: reduce) { .ai-pensa i { animation: none; opacity: .6; } }
 .ai-persona .rank-line{font-size:13px}
+
+/* Assistente AI: animazioni */
+.ai-msg { animation: ai-entra .38s cubic-bezier(.2,.8,.2,1) both; }
+.ai-msg.is-u { transform-origin: right bottom; }
+@keyframes ai-entra { from { opacity: 0; transform: translateY(12px) scale(.97); } to { opacity: 1; transform: none; } }
+.ai-sugg button { animation: ai-entra .45s cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(var(--i, 0) * 70ms + 120ms); transition: transform .15s, border-color .15s, background .15s; }
+.ai-sugg button:hover { transform: translateY(-2px); background: color-mix(in srgb, var(--accent) 20%, transparent); }
+.ai-icona { position: relative; animation: ai-fluttua 3.2s ease-in-out infinite; box-shadow: 0 0 0 0 rgba(155, 114, 203, .5); }
+.ai-icona::after { content: ""; position: absolute; inset: -2px; border-radius: 16px; border: 2px solid rgba(155, 114, 203, .55); animation: ai-onda 2.4s ease-out infinite; }
+@keyframes ai-fluttua { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+@keyframes ai-onda { from { opacity: .9; transform: scale(1); } to { opacity: 0; transform: scale(1.5); } }
+.ai-persona { animation: ai-entra .4s cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(var(--i, 0) * 80ms); }
+.ai-cursore { display: inline-block; width: 8px; height: 15px; margin-left: 2px; vertical-align: -2px; background: var(--accent); border-radius: 2px; animation: ai-lampeggia .8s steps(2) infinite; }
+@keyframes ai-lampeggia { 50% { opacity: 0; } }
+.ai-form { position: relative; }
+.ai-form textarea { transition: border-color .2s, box-shadow .2s; }
+.ai-form textarea:focus { border-color: transparent; box-shadow: 0 0 0 2px #4285f4, 0 0 18px rgba(155, 114, 203, .35); outline: none; }
+.ai-form .btn-accent { transition: transform .15s, filter .15s; }
+.ai-form .btn-accent:not(:disabled):hover { transform: translateY(-1px); filter: brightness(1.1); }
+.ai-form .btn-accent:not(:disabled):active { transform: scale(.95); }
+.ai-form .btn-accent svg { transition: transform .25s; }
+.ai-form .btn-accent:not(:disabled):hover svg { transform: translateX(3px) rotate(-12deg); }
+.ai-pensa { background: linear-gradient(90deg, color-mix(in srgb, #4285f4 18%, transparent), color-mix(in srgb, #d96570 18%, transparent), color-mix(in srgb, #4285f4 18%, transparent)); background-size: 200% 100%; animation: ai-entra .3s both, ai-scorri 2s linear infinite; }
+@keyframes ai-scorri { to { background-position: -200% 0; } }
+.ai-pensa i { background: linear-gradient(135deg, #4285f4, #d96570); }
+@media (prefers-reduced-motion: reduce) { .ai-msg, .ai-sugg button, .ai-persona, .ai-icona, .ai-icona::after, .ai-cursore, .ai-pensa { animation: none !important; } }
