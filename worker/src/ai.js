@@ -219,10 +219,15 @@ export async function rispondiAi(env, s, body, emit = () => {}) {
   await incrementa(env, chiaveT);
 
   // domande di diritto (o richiesta esplicita): prima la ricerca sul web
+  let notaWeb = "";
   if (serveWeb(domanda, body.web)) {
-    if (!env.GEMINI_API_KEY) emit({ t: "fase", testo: "Ricerca sul web non attiva" });
-    else if ((await conta(env, `${giorno}:web:${s.id}`)) >= LIMITE_WEB_UTENTE) emit({ t: "fase", testo: "Limite di ricerche web di oggi raggiunto" });
-    else {
+    if (!env.GEMINI_API_KEY) {
+      notaWeb = "\n\n> La ricerca sul web non è ancora attiva: manca la chiave `GEMINI_API_KEY` su Cloudflare. Questa risposta usa solo i dati della dashboard.";
+      emit({ t: "fase", testo: "Ricerca sul web non attiva" });
+    } else if ((await conta(env, `${giorno}:web:${s.id}`)) >= LIMITE_WEB_UTENTE) {
+      notaWeb = `\n\n> Hai usato le ${LIMITE_WEB_UTENTE} ricerche sul web di oggi: questa risposta usa solo i dati della dashboard.`;
+      emit({ t: "fase", testo: "Limite di ricerche web di oggi raggiunto" });
+    } else {
       emit({ t: "web", siti: SITI_LEGALI });
       await incrementa(env, `${giorno}:web:${s.id}`);
       try {
@@ -231,8 +236,18 @@ export async function rispondiAi(env, s, body, emit = () => {}) {
           if (w.fonti.length) emit({ t: "fonti", lista: w.fonti.map((f) => f.nome) });
           return { risposta: String(w.testo).slice(0, 2500), persone: [], fonti: w.fonti, web: true, restanti: LIMITE_UTENTE - usate - 1 };
         }
-      } catch {
-        emit({ t: "fase", testo: "Ricerca web non riuscita: uso i dati della dashboard" });
+      } catch (e) {
+        const m = /gemini (\d+)/.exec(String(e?.message));
+        const codice = m ? Number(m[1]) : 0;
+        notaWeb =
+          codice === 429
+            ? "\n\n> La ricerca sul web ha raggiunto il limite gratuito di Google: riprova più tardi."
+            : codice === 400 || codice === 401 || codice === 403
+            ? `\n\n> La ricerca sul web non parte: Google rifiuta la chiave (errore ${codice}). Controlla \`GEMINI_API_KEY\` e che sia di Google AI Studio.`
+            : codice === 404
+            ? "\n\n> La ricerca sul web non parte: il modello Gemini indicato non esiste più (imposta `GEMINI_SEARCH_MODEL`)."
+            : "\n\n> La ricerca sul web non ha risposto: questa risposta usa solo i dati della dashboard.";
+        emit({ t: "fase", testo: "Ricerca web non riuscita" });
       }
     }
   }
@@ -265,7 +280,7 @@ export async function rispondiAi(env, s, body, emit = () => {}) {
     if (p && !schede.includes(p)) schede.push(p);
   }
   return {
-    risposta: String(risposta).slice(0, 2500),
+    risposta: (String(risposta).slice(0, 2300) + notaWeb).slice(0, 2700),
     persone: schede.map((p) => ({ nome: p.nome, grado: p.grado, blocco: p.blocco, giorno: p.giorno === "//" ? "" : p.giorno, incarico: p.incarico })),
     fonti: [],
     restanti: LIMITE_UTENTE - usate - 1,
