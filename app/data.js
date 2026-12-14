@@ -20,13 +20,6 @@ export const services = [
     view: "assistente",
   },
   {
-    category: "personale",
-    icon: "Sparkles",
-    title: "Assistente AI",
-    desc: "Domande su Gerarchia, Regolamento, turni e rapporti",
-    view: "ai",
-  },
-  {
     category: "reparti",
     icon: "Search",
     title: "Investigativa",

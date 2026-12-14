@@ -515,6 +515,8 @@ export default {
         return json({ docs: await cerca(env, body) });
       }
       if (url.pathname === "/api/ai" && request.method === "POST") {
+        // disattivato per ora: si riattiva con la variabile AI_ATTIVA=1
+        if (env.AI_ATTIVA !== "1") return errore(404, "Assistente AI disattivato");
         // risposta a flusso: una riga JSON per ogni passo (cerco su..., fonti) e l'ultima con la risposta
         const { readable, writable } = new TransformStream();
         const w = writable.getWriter();
