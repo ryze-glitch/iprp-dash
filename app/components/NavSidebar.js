@@ -20,6 +20,7 @@ import {
   TrendingUp,
   PenLine,
   Download,
+  Sparkles,
 } from "lucide-react";
 import { openView } from "./useView";
 import { isComingSoon } from "@/lib/features";
@@ -30,6 +31,7 @@ const MAIN = [
   { view: "turni", label: "Turni di Servizio", Icon: CalendarDays },
   { view: "rapporti", label: "Rapporto di Servizio", Icon: ClipboardCheck, beta: true },
   { view: "assistente", label: "Assistente Rapporti", Icon: PenLine, beta: true },
+  { view: "ai", label: "Assistente AI", Icon: Sparkles, beta: true },
   { view: "permessi", label: "Richieste Permesso", Icon: ClipboardList },
   { view: "udienze", label: "Udienze", Icon: CalendarClock },
   { view: "formazione", label: "Formazione", Icon: GraduationCap },

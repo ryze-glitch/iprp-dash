@@ -15,6 +15,7 @@ import StatsView from "./stats/StatsView";
 import GuideView from "./guide/GuideView";
 import AssistenteRapporti from "./assistente/AssistenteRapporti";
 import InstallaApp from "./app/InstallaApp";
+import AiView from "./ai/AiView";
 
 // Intestazione e contenuto di ogni sezione aperta dalla dashboard.
 // title: [parte normale, parte in accento]
@@ -53,6 +54,11 @@ export const SECTIONS = {
     title: ["Assistente", "Rapporti"],
     sub: "Compila il rapporto di servizio evento per evento, con frasi rapide per ogni reparto.",
     Component: AssistenteRapporti,
+  },
+  ai: {
+    title: ["Assistente", "AI"],
+    sub: "Fai una domanda su Gerarchia, Regolamento, turni e rapporti: risponde con i dati della dashboard.",
+    Component: AiView,
   },
   app: {
     title: ["Installa", "l'app"],

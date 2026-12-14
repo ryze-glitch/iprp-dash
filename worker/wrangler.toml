@@ -15,3 +15,7 @@ database_id = "6f3b0dcf-9c0e-411b-83a0-29563a9c6efa"
 # Sincronizzazioni dal foglio e da Discord (ogni ora)
 [triggers]
 crons = ["17 * * * *"]
+
+# Assistente AI (Workers AI, quota gratuita)
+[ai]
+binding = "AI"

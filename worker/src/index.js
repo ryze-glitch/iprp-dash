@@ -1,5 +1,6 @@
 // Worker "iprp-dash": serve il sito, fa da server dei dati (D1) e controlla l'accesso con Discord.
 import { applicaFoglio, sincronizza } from "./sync.js";
+import { rispondiAi } from "./ai.js";
 
 const GUILD_ID = "960929150808506368";
 const OWNER_IDS = ["362397117282648065"]; // responsabili
@@ -512,6 +513,10 @@ export default {
         if (!colOk(body.col)) return errore(400, "richiesta non valida");
         if (!(await puoLeggere(env, s, body.col, null))) return errore(403, `${body.col}: lettura non permessa`);
         return json({ docs: await cerca(env, body) });
+      }
+      if (url.pathname === "/api/ai" && request.method === "POST") {
+        const out = await rispondiAi(env, s, body);
+        return out.errore ? errore(out.status || 400, out.errore) : json(out);
       }
       if (url.pathname === "/api/write") {
         return json({ ids: await scrivi(env, s, body) });

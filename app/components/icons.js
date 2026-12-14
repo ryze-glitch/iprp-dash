@@ -14,6 +14,7 @@ import {
   TrendingUp,
   PenLine,
   Download,
+  Sparkles,
 } from "lucide-react";
 
 // Icone usate dalle card dei servizi (app/data.js), per nome.
@@ -33,6 +34,7 @@ export const ICONS = {
   TrendingUp,
   PenLine,
   Download,
+  Sparkles,
 };
 
 export function DiscordIcon({ size = 16 }) {
