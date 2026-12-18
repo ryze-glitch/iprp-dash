@@ -19,3 +19,7 @@ crons = ["17 * * * *"]
 # Assistente AI (Workers AI, quota gratuita)
 [ai]
 binding = "AI"
+
+# PDS Intelligence acceso (mettere "0" per spegnerlo)
+[vars]
+AI_ATTIVA = "1"

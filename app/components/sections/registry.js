@@ -56,8 +56,8 @@ export const SECTIONS = {
     Component: AssistenteRapporti,
   },
   ai: {
-    title: ["Assistente", "AI"],
-    sub: "Fai una domanda su Gerarchia, Regolamento, turni e rapporti: risponde con i dati della dashboard.",
+    title: ["PDS", "Intelligence"],
+    sub: "L'assistente AI della dashboard: Gerarchia, Regolamento, turni, rapporti e bozze di documenti.",
     Component: AiView,
   },
   app: {

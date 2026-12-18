@@ -31,6 +31,7 @@ const MAIN = [
   { view: "turni", label: "Turni di Servizio", Icon: CalendarDays },
   { view: "rapporti", label: "Rapporto di Servizio", Icon: ClipboardCheck, beta: true },
   { view: "assistente", label: "Assistente Rapporti", Icon: PenLine, beta: true },
+  { view: "ai", label: "PDS Intelligence", Icon: Sparkles, beta: true },
   { view: "permessi", label: "Richieste Permesso", Icon: ClipboardList },
   { view: "udienze", label: "Udienze", Icon: CalendarClock },
   { view: "formazione", label: "Formazione", Icon: GraduationCap },
