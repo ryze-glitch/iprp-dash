@@ -11587,3 +11587,53 @@ img[src$="stemma-polizia.png"]{object-fit:contain}
   .pi-chat { max-height: none; }
 }
 @media (prefers-reduced-motion: reduce) { .pi, .pi * { animation: none !important; transition: none !important; } }
+
+/* =====================================================================
+   RESTYLING (classe "rs" sull'elemento html, interruttore RESTYLE in lib/features.js)
+   Identità chiara e istituzionale: sfondo azzurro-grigio, barra laterale antracite,
+   superfici bianche con bordo sottile, angoli morbidi e ombre leggere. Solo aspetto.
+   Nota: qui --bg è il colore delle SUPERFICI (card, pannelli); lo sfondo pagina è --page.
+===================================================================== */
+html.rs {
+  color-scheme: light;
+  --page: #e7eff7;
+  --bg: #ffffff;
+  --bg-side: #191b1f;
+  --ink: #101828;
+  --ink-dim: #5b6679;
+  --line: rgba(16, 24, 40, 0.09);
+  --accent: #2f80c8;
+  --ink-rgb: 16 24 40;
+  --font: "Figtree", "Lexend", system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+  --field: #f4f7fb;
+  --field-focus: #ffffff;
+  --shadow-k: 0.22;
+  --c-ok: #1f8a57;
+  --c-warn: #b4690f;
+  --c-danger: #c2413b;
+  --c-accent-ink: #1f6fb2;
+  --surface: #ffffff;
+  --surface-2: #f3f6fa;
+  --hero: #ffffff;
+  --hero-ink: #101828;
+  --hero-dim: #5b6679;
+  --pill-bg: #eef3f9;
+  --pill-ink: #101828;
+  --pill-on: #191b1f;
+  --pill-on-ink: #ffffff;
+  --nav-active: #191b1f;
+  --nav-active-ink: #ffffff;
+  --nav-hover: #eef3f9;
+  --card-shadow: 0 1px 2px rgba(16, 24, 40, 0.04), 0 12px 28px -16px rgba(30, 64, 110, 0.22);
+  --seg-1: #2f80c8;
+  --seg-2: #7fbbe8;
+  --seg-3: #6f6cf2;
+  --seg-4: #d49b1f;
+}
+html.rs body {
+  background: var(--page);
+  background-image: radial-gradient(900px 520px at 12% -8%, rgba(255, 255, 255, 0.85), transparent 70%),
+    radial-gradient(800px 600px at 100% 100%, rgba(185, 212, 240, 0.45), transparent 70%);
+  background-attachment: fixed;
+}
+html.rs .shell-grid { display: none; }

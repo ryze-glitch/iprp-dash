@@ -20,6 +20,6 @@ crons = ["17 * * * *"]
 [ai]
 binding = "AI"
 
-# PDS Intelligence acceso (mettere "0" per spegnerlo)
+# PDS Intelligence: "1" acceso, "0" spento
 [vars]
-AI_ATTIVA = "1"
+AI_ATTIVA = "0"

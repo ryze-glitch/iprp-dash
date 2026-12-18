@@ -20,13 +20,6 @@ export const services = [
     view: "assistente",
   },
   {
-    category: "personale",
-    icon: "Sparkles",
-    title: "PDS Intelligence",
-    desc: "L'assistente AI: Gerarchia, Regolamento, turni e bozze",
-    view: "ai",
-  },
-  {
     category: "reparti",
     icon: "Search",
     title: "Investigativa",

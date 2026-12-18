@@ -1,7 +1,7 @@
 import "./globals.css";
 import "./tailwind.css";
 import Guard from "./components/Guard";
-import { NEW_HOME } from "@/lib/features";
+import { NEW_HOME, RESTYLE } from "@/lib/features";
 import { themeBootScript } from "@/lib/themeBoot";
 
 export const metadata = {
@@ -33,9 +33,9 @@ export const viewport = {
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="it" suppressHydrationWarning>
+    <html lang="it" className={RESTYLE ? "rs" : undefined} suppressHydrationWarning>
       <head>
-        <meta name="color-scheme" content={NEW_HOME ? "dark light" : "dark"} />
+        <meta name="color-scheme" content={RESTYLE ? "light" : NEW_HOME ? "dark light" : "dark"} />
         {NEW_HOME ? <script dangerouslySetInnerHTML={{ __html: themeBootScript }} /> : null}
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link
@@ -47,6 +47,12 @@ export default function RootLayout({ children }) {
           rel="stylesheet"
           href="https://fonts.googleapis.com/css2?family=Lexend:wght@300..800&display=swap"
         />
+        {RESTYLE ? (
+          <link
+            rel="stylesheet"
+            href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap"
+          />
+        ) : null}
       </head>
       <body>
         <Guard />
