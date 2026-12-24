@@ -1,0 +1,13 @@
+# Sito pubblico su https://polizia-iprp.com (il contenuto resta su Firebase: polizia-iprp.web.app)
+name = "polizia-iprp-sito"
+main = "src/index.js"
+compatibility_date = "2025-01-01"
+workers_dev = false
+
+[[routes]]
+pattern = "polizia-iprp.com"
+custom_domain = true
+
+[[routes]]
+pattern = "www.polizia-iprp.com"
+custom_domain = true
