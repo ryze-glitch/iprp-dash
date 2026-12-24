@@ -60,7 +60,13 @@ export default {
     if (MODULI.test(via) && env.MODULI_QUI !== "1") return Response.redirect(destinazione, 302);
 
     if (/^\/sportello(\.html|\.txt)?(\/|$)/.test(via) || via.startsWith("/_next/static/")) {
-      const chiave = via.replace(/\/$/, "").replace(/\.html$/, "");
+      let chiaro = via; // il browser codifica le parentesi di "(site)"
+      try {
+        chiaro = decodeURIComponent(via);
+      } catch {
+        /* indirizzo malformato: resta com'è */
+      }
+      const chiave = chiaro.replace(/\/$/, "").replace(/\.html$/, "");
       const ext = (chiave.match(/\.([a-z0-9]+)$/) || [])[1];
       const corpo = await env.PAGINE.get(ext ? chiave : `${chiave}.html`, "stream");
       if (corpo) {
