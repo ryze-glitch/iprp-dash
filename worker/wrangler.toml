@@ -20,6 +20,12 @@ crons = ["17 * * * *"]
 [ai]
 binding = "AI"
 
+# Worker dello Sportello: avvisi su Discord quando una pratica viene aggiornata
+[[services]]
+binding = "SPORTELLO"
+service = "iprp-sportello"
+entrypoint = "Interno"
+
 # PDS Intelligence: "1" acceso, "0" spento
 [vars]
 AI_ATTIVA = "0"

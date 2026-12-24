@@ -10,3 +10,5 @@ public/apps-script-dashboard.txt
 public/apps-script-modulo-rapporti.txt
 worker/.dev.vars
 worker/.wrangler/
+sito-principale/.wrangler/
+worker/.wrangler/

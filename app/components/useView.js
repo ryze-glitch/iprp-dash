@@ -16,6 +16,7 @@ export const VIEW_HASH = {
   assistente: "assistente-rapporti",
   ai: "assistente-ai",
   app: "installa-app",
+  pratiche: "pratiche",
   udienze: "udienze",
   formazione: "formazione",
   fascicolo: "fascicolo-operatore",

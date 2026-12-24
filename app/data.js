@@ -28,6 +28,13 @@ export const services = [
   },
   {
     category: "giudiziario",
+    icon: "Inbox",
+    title: "Pratiche Sportello",
+    desc: "Denunce, porto d'armi e colloqui dei cittadini",
+    view: "pratiche",
+  },
+  {
+    category: "giudiziario",
     icon: "FolderOpen",
     title: "Fascicolo Operatore",
     desc: "Fascicolo personale di servizio dell'operatore",

@@ -1,0 +1,56 @@
+diff --git a/portal/app/layout.js b/portal/app/layout.js
+index 5432a6f..96669cf 100644
+--- a/portal/app/layout.js
++++ b/portal/app/layout.js
+@@ -9,7 +9,7 @@ const DESC =
+   'Portale della Questura IPRP: sportello cittadino per denunce e porto d’armi, reclutamento, organigramma e comunicati. Servizio in-character del server roleplay Italian Paradise XI.';
+ 
+ export const metadata = {
+-  metadataBase: new URL('https://polizia-iprp.web.app'),
++  metadataBase: new URL('https://polizia-iprp.com'),
+   title: TITLE,
+   description: DESC,
+   openGraph: {
+diff --git a/portal/lib/sportello.js b/portal/lib/sportello.js
+index c7aa7e4..e505638 100644
+--- a/portal/lib/sportello.js
++++ b/portal/lib/sportello.js
+@@ -1,5 +1,3 @@
+-import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
+-import { db } from './firebase';
+ import { CODE_REGEX, normalizzaCodice } from './forms';
+ 
+ // URL pubblico del Cloudflare Worker che inoltra le pratiche su Discord.
+@@ -30,22 +28,20 @@ export async function inviaPratica(formId, values) {
+     throw new SubmitError(data.error || 'Lo Sportello non ha accettato la richiesta. Riprova tra poco.', data.fields, !!data.needLogin);
+   }
+ 
+-  // Registra lo stato (senza dati personali) per il tracciamento pubblico.
+-  // Non si attende: l'invio su Discord è già avvenuto e non deve restare
+-  // bloccato se Firestore è lento o offline.
+-  setDoc(doc(db, 'pratiche', data.code), {
+-    tipo: formId,
+-    stato: 'ricevuta',
+-    creatoIl: serverTimestamp(),
+-    aggiornamenti: [],
+-  }).catch((e) => console.warn('Stato pratica non registrato', e));
++  // Lo stato della pratica lo registra il Worker (database Cloudflare D1).
+   return data;
+ }
+ 
+ export async function cercaPratica(input) {
+   const code = normalizzaCodice(input);
+   if (!CODE_REGEX.test(code)) return { error: 'Il codice non è nel formato corretto (es. POL-2026-K7M2QX).' };
+-  const snap = await getDoc(doc(db, 'pratiche', code));
+-  if (!snap.exists()) return { error: 'Nessuna pratica trovata con questo codice. Se l’hai appena inviata, riprova tra qualche istante.' };
+-  return { code, pratica: snap.data() };
++  const res = await fetch(`/api/pratica/${code}`);
++  if (res.status === 404) return { error: 'Nessuna pratica trovata con questo codice. Se l’hai appena inviata, riprova tra qualche istante.' };
++  if (!res.ok) throw new Error(`pratica ${res.status}`);
++  const p = await res.json();
++  const data = (ms) => (ms ? { toDate: () => new Date(ms) } : null);
++  return {
++    code,
++    pratica: { ...p, creatoIl: data(p.creatoIl), aggiornatoIl: data(p.aggiornatoIl), aggiornamenti: p.aggiornamenti.map((a) => ({ ...a, data: data(a.data) })) },
++  };
+ }

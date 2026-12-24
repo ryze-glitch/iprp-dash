@@ -1,6 +1,7 @@
 // Worker "iprp-dash": serve il sito, fa da server dei dati (D1) e controlla l'accesso con Discord.
 import { applicaFoglio, sincronizza } from "./sync.js";
 import { rispondiAi } from "./ai.js";
+import { controllaPratica, trovaPratica } from "./pratiche.js";
 
 const GUILD_ID = "960929150808506368";
 const OWNER_IDS = ["362397117282648065"]; // responsabili
@@ -101,7 +102,7 @@ const isHrMember = async (env, s) => isOwner(s) || s.roles.includes(ROLE_ADDETTO
 const isStaff = async (env, s) => isOwner(s) || s.roles.includes(ROLE_ADDETTO) || s.roles.includes(ROLE_FUNZIONARIO) || (await accessoAttivo(env, "staffAccess", s.id));
 
 async function puoLeggere(env, s, col, id) {
-  const libere = ["roster", "meta", "gerarchiaFoglio", "hrAccess", "invAccess", "staffAccess", "hrEquipment", "staffShifts", "presence", "regulations", "regolamento", "regConfig", "agentPhotos", "notifications", "notifState", "reports", "formReviews", "reportConfig"];
+  const libere = ["roster", "meta", "gerarchiaFoglio", "hrAccess", "invAccess", "staffAccess", "hrEquipment", "staffShifts", "presence", "regulations", "regolamento", "regConfig", "agentPhotos", "notifications", "notifState", "reports", "formReviews", "reportConfig", "pratiche"];
   if (libere.includes(col)) return true;
   if (col === "hrConfig") return id === "equipCounter" || (await isHrMember(env, s)) || (await isStaff(env, s));
   if (col === "appUsage" || col === "auditLog") return isOwner(s);
@@ -254,6 +255,11 @@ async function puoScrivere(env, s, w, now) {
         return;
       }
       return nega();
+    }
+    case "pratiche": {
+      const no = controllaPratica(s, old, next, cambiati);
+      if (no) nega(no);
+      return;
     }
     case "appUsage":
       if (id !== s.id) nega("solo il proprio");
@@ -506,7 +512,7 @@ export default {
       if (url.pathname === "/api/get") {
         if (!colOk(body.col) || !idOk(body.id)) return errore(400, "richiesta non valida");
         if (!(await puoLeggere(env, s, body.col, body.id))) return errore(403, `${body.col}: lettura non permessa`);
-        const d = await leggi(env, body.col, body.id);
+        const d = body.col === "pratiche" ? await trovaPratica(env, body.id) : await leggi(env, body.col, body.id);
         return json(d ? { exists: true, data: d.data, ver: d.ver } : { exists: false });
       }
       if (url.pathname === "/api/q") {
@@ -536,7 +542,21 @@ export default {
         return new Response(readable, { headers: { "Content-Type": "application/x-ndjson; charset=utf-8", "Cache-Control": "no-store" } });
       }
       if (url.pathname === "/api/write") {
-        return json({ ids: await scrivi(env, s, body) });
+        const ids = await scrivi(env, s, body);
+        // avviso su Discord degli aggiornamenti delle pratiche (lo manda il Worker dello Sportello)
+        if (env.SPORTELLO) {
+          for (const o of body.ops.filter((x) => x.col === "pratiche")) {
+            ctx.waitUntil(
+              leggi(env, "pratiche", o.id)
+                .then((p) => {
+                  const u = p.data.aggiornamenti[p.data.aggiornamenti.length - 1];
+                  return env.SPORTELLO.logPratica({ codice: o.id, stato: u.stato, nota: u.nota, agente: s.nome, assegnataA: p.data.assegnataA || "" });
+                })
+                .catch((e) => console.error("Avviso pratica non inviato:", e && e.message))
+            );
+          }
+        }
+        return json({ ids });
       }
       return errore(404, "non trovato");
     } catch (e) {

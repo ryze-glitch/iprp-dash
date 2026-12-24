@@ -16,6 +16,7 @@ import GuideView from "./guide/GuideView";
 import AssistenteRapporti from "./assistente/AssistenteRapporti";
 import InstallaApp from "./app/InstallaApp";
 import AiView from "./ai/AiView";
+import PraticheView from "./pratiche/PraticheView";
 
 // Intestazione e contenuto di ogni sezione aperta dalla dashboard.
 // title: [parte normale, parte in accento]
@@ -64,6 +65,11 @@ export const SECTIONS = {
     title: ["Installa", "l'app"],
     sub: "Scarica la dashboard come programma a parte, leggero e sempre aggiornato.",
     Component: InstallaApp,
+  },
+  pratiche: {
+    title: ["Pratiche", "Sportello"],
+    sub: "Denunce, porto d'armi e colloqui inviati dai cittadini: prendile in carico e aggiornane lo stato.",
+    Component: PraticheView,
   },
   udienze: {
     title: ["", "Udienze"],

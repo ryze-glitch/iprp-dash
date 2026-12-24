@@ -1,13 +1,44 @@
-// Mostra il sito pubblicato su Firebase sotto il dominio principale: ogni aggiornamento
-// fatto su Firebase compare qui da solo, senza ripubblicare questo Worker.
-const ORIGINE = "https://polizia-iprp.web.app";
+// Sito pubblico su https://polizia-iprp.com.
+// - Pagine istituzionali: mostrate da Firebase (ogni aggiornamento lì compare qui da solo).
+// - Sportello: pagine servite da qui (KV), pratiche nel database D1.
+// - Area Personale: porta alla dashboard, che ha il suo accesso con Discord su D1.
+import { trovaPratica, CODICE } from "../../worker/src/pratiche.js";
 
-// Login (Discord) e Sportello accettano solo il dominio Firebase: finché il nuovo dominio non è
-// autorizzato anche lì (Discord, Firebase Auth, ALLOWED_ORIGINS dei Worker) si rimanda all'originale.
-const SOLO_ORIGINE = /^\/(login|dashboard|gestione|sportello)(\.html|\.txt)?(\/|$)/;
+const ORIGINE = "https://polizia-iprp.web.app";
+const DASH = "https://dash.polizia-iprp.com";
+const VECCHIA_DASH = "https://dash-pds.web.app";
+
+// L'accesso con Google dei tre moduli funziona solo sui domini autorizzati nella console Google.
+const MODULI = /^\/sportello\/(denuncia|porto-darmi|colloquio)(\.html|\.txt)?\/?$/;
+
+const TIPI = { html: "text/html; charset=utf-8", txt: "text/x-component", js: "text/javascript; charset=utf-8", css: "text/css; charset=utf-8", woff2: "font/woff2", woff: "font/woff", json: "application/json", png: "image/png", jpg: "image/jpeg", svg: "image/svg+xml" };
+
+const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } });
+const ms = (v) => (v && typeof v.__ts === "number" ? v.__ts : null);
+
+async function pratica(env, codice) {
+  if (!CODICE.test(codice)) return json({ error: "codice non valido" }, 400);
+  let p;
+  try {
+    p = await trovaPratica(env, codice);
+  } catch (e) {
+    console.error("Ricerca pratica:", e && e.message);
+    return json({ error: "servizio non disponibile" }, 503);
+  }
+  if (!p) return json({ error: "non trovata" }, 404);
+  const d = p.data;
+  return json({
+    tipo: d.tipo,
+    stato: d.stato,
+    creatoIl: ms(d.creatoIl),
+    aggiornatoIl: ms(d.aggiornatoIl),
+    assegnataA: d.assegnataA || null,
+    aggiornamenti: (d.aggiornamenti || []).map((a) => ({ stato: a.stato, nota: a.nota || "", data: ms(a.data) })),
+  });
+}
 
 export default {
-  async fetch(request) {
+  async fetch(request, env) {
     const url = new URL(request.url);
     if (url.hostname.startsWith("www.")) {
       url.hostname = url.hostname.slice(4);
@@ -16,8 +47,32 @@ export default {
     if (request.method !== "GET" && request.method !== "HEAD") {
       return new Response("Metodo non consentito", { status: 405, headers: { Allow: "GET, HEAD" } });
     }
-    const destinazione = ORIGINE + url.pathname + url.search;
-    if (SOLO_ORIGINE.test(url.pathname)) return Response.redirect(destinazione, 302);
+    const via = url.pathname;
+    const cod = via.match(/^\/api\/pratica\/([^/]{1,40})$/);
+    if (cod) return pratica(env, cod[1]);
+
+    // Area Personale
+    if (/^\/(login|dashboard)(\.html|\.txt)?\/?$/.test(via)) return Response.redirect(`${DASH}/`, 302);
+    if (/^\/(gestione\/)?pratiche(\.html|\.txt)?\/?$/.test(via)) return Response.redirect(`${DASH}/pratiche`, 302);
+
+    const destinazione = ORIGINE + via + url.search;
+    if (/^\/gestione(\/|$)/.test(via)) return Response.redirect(destinazione, 302); // comunicati e candidature: ancora su Firebase
+    if (MODULI.test(via) && env.MODULI_QUI !== "1") return Response.redirect(destinazione, 302);
+
+    if (/^\/sportello(\.html|\.txt)?(\/|$)/.test(via) || via.startsWith("/_next/static/")) {
+      const chiave = via.replace(/\/$/, "").replace(/\.html$/, "");
+      const ext = (chiave.match(/\.([a-z0-9]+)$/) || [])[1];
+      const corpo = await env.PAGINE.get(ext ? chiave : `${chiave}.html`, "stream");
+      if (corpo) {
+        return new Response(request.method === "HEAD" ? null : corpo, {
+          headers: {
+            "Content-Type": TIPI[ext || "html"] || "application/octet-stream",
+            "Cache-Control": via.startsWith("/_next/static/") ? "public, max-age=31536000, immutable" : "no-cache",
+            "X-Content-Type-Options": "nosniff",
+          },
+        });
+      }
+    }
 
     const intestazioni = new Headers();
     for (const h of ["accept", "accept-language", "if-none-match", "if-modified-since", "range", "user-agent"]) {
@@ -33,9 +88,10 @@ export default {
     const h = new Headers(r.headers);
     const loc = h.get("location");
     if (loc && loc.startsWith(ORIGINE)) h.set("location", loc.slice(ORIGINE.length) || "/");
+    else if (loc && loc.startsWith(VECCHIA_DASH)) h.set("location", `${DASH}/`);
 
     // sitemap e robots devono indicare il nuovo dominio
-    if (r.status === 200 && request.method === "GET" && (url.pathname === "/sitemap.xml" || url.pathname === "/robots.txt")) {
+    if (r.status === 200 && request.method === "GET" && (via === "/sitemap.xml" || via === "/robots.txt")) {
       h.delete("content-length");
       h.delete("etag");
       return new Response((await r.text()).replaceAll(ORIGINE, url.origin), { status: 200, headers: h });

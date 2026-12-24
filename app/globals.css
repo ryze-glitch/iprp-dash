@@ -11637,3 +11637,11 @@ html.rs body {
   background-attachment: fixed;
 }
 html.rs .shell-grid { display: none; }
+
+/* Pratiche dello Sportello: riga dell'elenco cliccabile */
+.pratica-riga {
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+}

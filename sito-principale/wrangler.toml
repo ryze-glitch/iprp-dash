@@ -1,4 +1,4 @@
-# Sito pubblico su https://polizia-iprp.com (il contenuto resta su Firebase: polizia-iprp.web.app)
+# Sito pubblico su https://polizia-iprp.com
 name = "polizia-iprp-sito"
 main = "src/index.js"
 compatibility_date = "2025-01-01"
@@ -11,3 +11,19 @@ custom_domain = true
 [[routes]]
 pattern = "www.polizia-iprp.com"
 custom_domain = true
+
+# Pagine dello Sportello (generate da costruisci.sh, caricate con carica.sh)
+[[kv_namespaces]]
+binding = "PAGINE"
+id = "1c37356226c8477ba2ac73f1518fa5ea"
+
+# Stesso database della dashboard: tabella docs, col = "pratiche"
+[[d1_databases]]
+binding = "DB"
+database_name = "iprp-dash"
+database_id = "6f3b0dcf-9c0e-411b-83a0-29563a9c6efa"
+
+# "1" = moduli (denuncia, porto d'armi, colloquio) su questo dominio.
+# Prima va aggiunto https://polizia-iprp.com alle origini JavaScript autorizzate del client OAuth Google.
+[vars]
+MODULI_QUI = "0"
