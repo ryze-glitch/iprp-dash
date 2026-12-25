@@ -241,10 +241,10 @@ html[data-veste="totem"] { --b-fondo: var(--t-nero); --b-testo: var(--o-carta); 
   .v-notizie ul { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .v-notizie li:first-child { grid-column: 1 / -1; }
 }
-@media (max-width: 640px) {
+@media (max-width: 760px) {
   .v-servizi, .v-notizie, .o-fondo, .c-pratica { padding-block: 72px; }
   .volante h1 br { display: inline; }
-  #main .volante.volante h1 { font-size: 15.2vw; }
+  #main .volante.volante h1 { font-size: min(15.2vw, 6rem); }
   .v-servizi a { grid-template-columns: minmax(0, 1fr); padding: 22px 20px; }
   .v-tasti .tasto { flex: 1 1 100%; }
   .v-targa form { flex-direction: column; }
