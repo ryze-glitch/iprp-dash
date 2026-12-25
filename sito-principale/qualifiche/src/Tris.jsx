@@ -68,7 +68,7 @@ export function Cremisi({ cerca = cercaPratica }) {
             <article key={id} data-on={on} onPointerEnter={(e) => e.pointerType === "mouse" && setSu(k)}>
               <img src={foto} alt="" style={{ objectPosition: pos }} />
               <h2><button type="button" aria-expanded={on} aria-controls={"porta-" + id} onClick={() => setSu(k)}>{nome}</button></h2>
-              <div id={"porta-" + id} className="c-dentro" inert={!on}><p>{s.testo[0] || "Fedina penale pulita, maggiore età, idoneità e una ragione valida."}</p><a className="tasto" href={s.href}>{FAI[id]}</a></div>
+              <div id={"porta-" + id} className="c-dentro" inert={!on}><p>{id === "colloquio" ? "Scegli giorno, orario e la persona con la quale vuoi parlare." : s.testo[0] || "Fedina penale pulita, maggiore età, idoneità e una ragione valida."}</p><a className="tasto" href={s.href}>{FAI[id]}</a></div>
             </article>); })}
         </div>
       </section>
