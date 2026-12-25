@@ -12,7 +12,7 @@ import fBando from "./foto/bando.jpg";
 import fGiuramento from "./foto/giuramento.webp";
 
 const quieto = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
-const Notizie = ({ n, quante = 3 }) => <section className="n-notizie contenitore"><header><h2>Notizie</h2><a href="/notizie">Tutte le notizie</a></header><ul>{n.slice(0, quante).map((x) => <li key={x.titolo + x.quando}><a href="/notizie"><img src={x.foto} alt="" loading="lazy" /><b>{x.titolo}</b><time>{x.quando}</time></a></li>)}</ul></section>;
+export const Notizie = ({ n, quante = 3 }) => <section className="n-notizie contenitore"><header><h2>Notizie</h2><a href="/notizie">Tutte le notizie</a></header><ul>{n.slice(0, quante).map((x) => <li key={x.titolo + x.quando}><a href="/notizie"><img src={x.foto} alt="" loading="lazy" /><b>{x.titolo}</b><time>{x.quando}</time></a></li>)}</ul></section>;
 
 // 1. Cinema: la foto vera della Questura, staccata dal cielo. La luce segue l'ora di Roma. Titolo dietro agli strati: idea da "Layer Parallax Hero" (21st.dev).
 const oraRoma = () => { const [h, m] = new Intl.DateTimeFormat("it-IT", { timeZone: "Europe/Rome", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date()).split(":").map(Number); return (h % 24) + m / 60; };

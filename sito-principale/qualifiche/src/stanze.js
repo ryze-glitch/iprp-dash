@@ -8,7 +8,7 @@ const { Cam, disposer, facing, fit, mk, poly, prism, proj, put, register, rings,
 const W = 48, D = 42, G = 9, GY = 24, MURO = 17, SU = 11;
 // arredi: [x0, y0, x1, y1, z0, z1], coordinate dentro la stanza
 const sedia = (x, y) => [[x, y, x + 5, y + 5, 0, 4], [x, y, x + 1.2, y + 5, 4, 9]];
-const ARREDI = {
+export const ARREDI = {
   denuncia: [[14, 10, 20, 15, 0, 9], [8, 18, 38, 24, 0, 9], [12, 20, 13, 21, 9, 17], [33, 20, 34, 21, 9, 17], [12, 20, 34, 21, 16, 17.4], ...sedia(14, 30), ...sedia(27, 30)],
   armi: [[8, 4, 26, 9, 0, 14], [30, 4, 42, 9, 0, 14], [12, 22, 36, 32, 0, 8], [19, 25, 28, 30, 8, 9]],
   colloquio: [...sedia(6, 18), [15, 14, 33, 28, 0, 8], [21, 17, 27, 22, 8, 11.5], ...sedia(37, 18)],
