@@ -39,7 +39,7 @@ export function piani(stage, svg, { scelta, onScegli, segni }) {
     if (p.ultimo === su) return;
     p.ultimo = su; const z = p.z + su, q = (x, h) => P(x, Y, z + h);
     p.uffici.forEach((u) => u.pezzi.forEach((b) => b.metti(su))); p.corpo.metti(su);
-    p.fin.forEach((f) => { if (p.porta && Math.abs(f.x + 2 - X / 2) < 9) { f.el.setAttribute("d", ""); f.croce.setAttribute("d", ""); return; } f.el.setAttribute("d", poly([q(f.x - 3.6, 3.5), q(f.x + 3.6, 3.5), q(f.x + 3.6, 14.5), q(f.x - 3.6, 14.5)])); f.croce.setAttribute("d", seg(q(f.x, 3.5), q(f.x, 14.5)) + seg(q(f.x - 3.6, 10.5), q(f.x + 3.6, 10.5))); });
+    p.fin.forEach((f) => { if (p.porta && Math.abs(f.x - X / 2) < 10) { f.el.setAttribute("d", ""); f.croce.setAttribute("d", ""); return; } f.el.setAttribute("d", poly([q(f.x - 3.6, 3.5), q(f.x + 3.6, 3.5), q(f.x + 3.6, 14.5), q(f.x - 3.6, 14.5)])); f.croce.setAttribute("d", seg(q(f.x, 3.5), q(f.x, 14.5)) + seg(q(f.x - 3.6, 10.5), q(f.x + 3.6, 10.5))); });
     p.lato.forEach((f) => f.el.setAttribute("d", poly([[f.y, 4], [f.y + 6, 4], [f.y + 6, 14], [f.y, 14]].map(([v, w]) => P(X, v, z + w)))));
     p.porta?.setAttribute("d", poly([q(X / 2 - 6, 0), q(X / 2 + 6, 0), q(X / 2 + 6, 14), q(X / 2 - 6, 14)]));
   };
