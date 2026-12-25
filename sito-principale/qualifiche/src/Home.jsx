@@ -32,7 +32,7 @@ const filtra = (voci, q) => { const p = norm(q).split(/\s+/).filter(Boolean); re
 const Lente = () => <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.8-3.8" /></svg>;
 function useCtrlK(ref) { useEffect(() => { const k = (e) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); ref.current?.focus(); } }; addEventListener("keydown", k); return () => removeEventListener("keydown", k); }, []); }
 
-function Cerca() {
+export function Cerca() {
   const [q, setQ] = useState(""), [aperta, setAperta] = useState(false), [sel, setSel] = useState(-1), campo = useRef(null), id = useId();
   const esiti = (q.trim() ? filtra([...SERVIZI, ...ALTRE], q) : SERVIZI).slice(0, 5);
   useCtrlK(campo);
