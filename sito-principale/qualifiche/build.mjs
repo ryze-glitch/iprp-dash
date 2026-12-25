@@ -1,4 +1,4 @@
-// Anteprima delle proposte: un solo file HTML con dentro tutto. Uso: node build.mjs <uscita.html>
+// Anteprima delle proposte: un solo file HTML con dentro tutto. Uso: node build.mjs <uscita.html> [avvio | avvio-varianti]
 import { build } from "esbuild";
 import fs from "node:fs";
 import path from "node:path";
@@ -13,7 +13,7 @@ const fonti = {
   "hairline:kernel": () => fs.readFileSync(path.join(radice, ".claude/skills/hairline-create/kernel.js"), "utf8") + "\nexport default HL;",
 };
 const r = await build({
-  entryPoints: [path.join(qui, "src/avvio.jsx")], banner: { js: 'var process={env:{NODE_ENV:"production"}};' }, bundle: true, minify: true, write: false, outdir: "x", jsx: "automatic", format: "iife", target: "es2022",
+  entryPoints: [path.join(qui, `src/${process.argv[3] || "avvio"}.jsx`)], banner: { js: 'var process={env:{NODE_ENV:"production"}};' }, bundle: true, minify: true, write: false, outdir: "x", jsx: "automatic", format: "iife", target: "es2022",
   define: { "process.env": '{"NODE_ENV":"production"}', "globalThis.process": "undefined", "process.env.NODE_ENV": '"production"' }, loader: { ".jpg": "dataurl" }, alias: { "@": radice },
   plugins: [{ name: "locali", setup(b) {
     b.onResolve({ filter: /^(insegne|galloni|hairline):/ }, (a) => ({ path: a.path, namespace: "loc" }));
@@ -30,5 +30,5 @@ const font = leggi("sisfor/fonts.css").replace(/url\('\.\.\/(fonts\/[^']+)'\)/g,
 const base = t.match(/<style>([\s\S]*?)<\/style>/)[1];
 const astryx = fs.readFileSync(path.join(qui, "node_modules/@astryxdesign/core/dist/astryx.css"), "utf8");
 const css = [font, base, leggi("sisfor/nav.css"), leggi("sisfor/footer.css"), ".navbar-wrapper{opacity:1}", astryx, fs.readFileSync(path.join(qui, "src/stile.css"), "utf8")].join("\n");
-fs.writeFileSync(process.argv[2], `<!DOCTYPE html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Qualifiche, tre proposte</title><style>${css}</style></head><body>${barra}<div id="radice"></div>${piede}<script>${js}</script><script>${leggi("sisfor/nav.js")}</script></body></html>`);
+fs.writeFileSync(process.argv[2], `<!DOCTYPE html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Qualifiche, proposte</title><style>${css}</style></head><body>${barra}<div id="radice"></div>${piede}<script>${js}</script><script>${leggi("sisfor/nav.js")}</script></body></html>`);
 console.log((fs.statSync(process.argv[2]).size / 1e6).toFixed(1), "MB");

@@ -21,7 +21,7 @@ function Scelta({ titolo, valore, opzioni, cambia }) {
 
 // Dieci spalline fisse, in un ordine che mescola i ruoli.
 const PROVE = ["assistente-capo", "ispettore-capo", "commissario-capo", "vice-sovrintendente", "primo-dirigente", "sostituto-commissario", "agente-scelto", "vice-questore", "sovrintendente-capo-coordinatore", "ispettore-superiore"];
-function Prova() {
+export function Prova() {
   const [n, setN] = useState(0);
   const [data, setData] = useState(null);
   const [giuste, setGiuste] = useState(0);
@@ -57,45 +57,62 @@ function Prova() {
   );
 }
 
-// Proposta 2. Controlli Astryx: si descrive quello che si vede, la pagina risponde con il grado.
-export function Riconosci() {
-  const [id, setId] = useState("ispettore");
+// Si descrive quello che si vede, e si ottiene il grado.
+export function useLettura(inizio) {
+  const [id, setId] = useState(inizio);
   const g = CON_INSEGNA.find((x) => x.id === id);
   const stesso = CON_INSEGNA.filter((x) => x.segno === g.segno);
   const pari = stesso.filter((x) => x.quanti === g.quanti);
   const vai = (l) => setId((l.find((x) => x.dettaglio === g.dettaglio) || l[0]).id);
+  const domande = (
+    <>
+      <Scelta titolo="Che segno c’è sopra l’aquila?" valore={g.segno} cambia={(v) => vai(CON_INSEGNA.filter((x) => x.segno === v))}
+        opzioni={TIPI.map(([t, n]) => [t, n, <Segno key={t} tipo={t} className="ico" />])} />
+      {g.quanti > 0 && <Scelta titolo="Quanti ne conti?" valore={String(g.quanti)} cambia={(v) => vai(stesso.filter((x) => x.quanti === +v))}
+        opzioni={unici(stesso.map((x) => x.quanti)).map((n) => [String(n), String(n)])} />}
+      {pari.length > 1 && <Scelta titolo="Guarda meglio" valore={g.dettaglio} cambia={(v) => vai(pari.filter((x) => x.dettaglio === v))}
+        opzioni={pari.map((x) => [x.dettaglio, x.dettaglio])} />}
+    </>
+  );
+  return { g, domande };
+}
+
+export function Dopo({ g }) {
   const succ = GRADI[g.i + 1];
+  return succ ? <p className="poi">Il grado dopo è {succ.nome}.</p> : <p className="poi">Più in alto di così non si va.</p>;
+}
+
+export function Tutti() {
+  return (
+    <section className="tutti contenitore">
+      <h2>Tutte e ventotto, in ordine</h2>
+      <div className="colonne">
+        {RUOLI.map((r) => (
+          <div key={r.key}><h3>{r.nome}</h3>
+            <ol>{GRADI.filter((x) => x.ruolo === r.nome).reverse().map((x) => <li key={x.id}><Spallina g={x} />{x.nome}</li>)}</ol></div>
+        ))}
+      </div>
+      <p className="nota">Gli allievi e l’Agente in Prova non hanno ancora un’insegna.</p>
+    </section>
+  );
+}
+
+// Proposta 2, quella scelta come base.
+export function Riconosci() {
+  const { g, domande } = useLettura("ispettore");
   return (
     <div className="p-riconosci">
       <div className="strumento contenitore">
         <div className="domande">
           <h1>Chi hai davanti?</h1>
           <p className="sotto">Guarda la spallina e scegli quello che vedi.</p>
-          <Scelta titolo="Che segno c’è sopra l’aquila?" valore={g.segno} cambia={(v) => vai(CON_INSEGNA.filter((x) => x.segno === v))}
-            opzioni={TIPI.map(([t, n]) => [t, n, <Segno key={t} tipo={t} className="ico" />])} />
-          {g.quanti > 0 && <Scelta titolo="Quanti ne conti?" valore={String(g.quanti)} cambia={(v) => vai(stesso.filter((x) => x.quanti === +v))}
-            opzioni={unici(stesso.map((x) => x.quanti)).map((n) => [String(n), String(n)])} />}
-          {pari.length > 1 && <Scelta titolo="Guarda meglio" valore={g.dettaglio} cambia={(v) => vai(pari.filter((x) => x.dettaglio === v))}
-            opzioni={pari.map((x) => [x.dettaglio, x.dettaglio])} />}
+          {domande}
         </div>
         <Spallina g={g} className="grossa" />
-        <div className="risposta" aria-live="polite">
-          <h2>{g.nome}</h2>
-          <p>{g.testo || `Ruolo: ${g.ruolo}.`}</p>
-          {succ && <p className="poi">Il grado dopo è {succ.nome}.</p>}
-        </div>
+        <div className="risposta" aria-live="polite"><h2>{g.nome}</h2><p>{g.testo || `Ruolo: ${g.ruolo}.`}</p><Dopo g={g} /></div>
       </div>
       <Prova />
-      <section className="tutti contenitore">
-        <h2>Tutte e ventotto, in ordine</h2>
-        <div className="colonne">
-          {RUOLI.map((r) => (
-            <div key={r.key}><h3>{r.nome}</h3>
-              <ol>{GRADI.filter((x) => x.ruolo === r.nome).reverse().map((x) => <li key={x.id}><Spallina g={x} />{x.nome}</li>)}</ol></div>
-          ))}
-        </div>
-        <p className="nota">Gli allievi e l’Agente in Prova non hanno ancora un’insegna.</p>
-      </section>
+      <Tutti />
       <Concorso titolo="La prossima spallina può essere la tua">Si entra con il bando, poi formazione sul campo e giuramento.</Concorso>
     </div>
   );
