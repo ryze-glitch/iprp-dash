@@ -11,20 +11,20 @@ import king from "./foto/king.webp";
 import giuramento from "./foto/giuramento.webp";
 import andolfi from "./foto/andolfi.webp";
 
-const AZIONI = [["Fai una denuncia", "Denuncia, querela, esposto", "/denuncia", FileText], ["Porto d’armi", "Licenze e richieste", "/porto-armi", ShieldCheck], ["Prenota un colloquio", "Scegli giorno e orario", "/prenota", CalendarDays], ["Entra in Polizia", "Concorso pubblico", "/concorso", UserPlus]];
+export const AZIONI = [["Fai una denuncia", "Denuncia, querela, esposto", "/denuncia", FileText], ["Porto d’armi", "Licenze e richieste", "/porto-armi", ShieldCheck], ["Prenota un colloquio", "Scegli giorno e orario", "/prenota", CalendarDays], ["Entra in Polizia", "Concorso pubblico", "/concorso", UserPlus]];
 const STATI = { ricevuta: "Ricevuta", in_lavorazione: "In lavorazione", in_attesa: "In attesa di documenti", conclusa: "Conclusa", respinta: "Respinta" };
 const TIPI = { denuncia: "Denuncia", pda: "Porto d’armi", colloquio: "Colloquio" };
 const CODICE = /^POL-\d{4}-[A-HJ-NP-Z2-9]{6}$/;
 const data = (t) => (t ? new Intl.DateTimeFormat("it-IT", { day: "numeric", month: "long", year: "numeric" }).format(t) : "");
 
-async function cercaPratica(codice) {
+export async function cercaPratica(codice) {
   const r = await fetch(`/api/pratica/${codice}`);
   if (r.status === 404) return null;
   if (!r.ok) throw new Error(String(r.status));
   return r.json();
 }
 
-function Pratica({ cerca }) {
+export function Pratica({ cerca }) {
   const [codice, setCodice] = useState(""), [errore, setErrore] = useState(""), [p, setP] = useState(null), [attesa, setAttesa] = useState(false);
   const invia = async (e) => {
     e.preventDefault();
@@ -52,11 +52,11 @@ function Pratica({ cerca }) {
 }
 
 // Requisiti presi dalle pagine Porto d'armi e Concorso del sito.
-const LISTE = {
+export const LISTE = {
   armi: { nome: "Porto d’armi", voci: SERVIZI.find((s) => s.id === "armi").requisiti, pronto: "Hai tutto: puoi fare richiesta.", tasto: "Richiedi il porto d’armi", href: "/porto-armi" },
   concorso: { nome: "Concorso", voci: ["Certificato medico di idoneità fisica (anamnestico)", "Almeno 16 anni fuori dal personaggio", "Il personaggio ha almeno 18 anni", "Fedina penale pulita del personaggio"], pronto: "Hai tutto: puoi candidarti.", tasto: "Vai al concorso", href: "/concorso" },
 };
-function Requisiti() {
+export function Requisiti() {
   const [k, setK] = useState("armi"), [fatti, setFatti] = useState({}), l = LISTE[k], n = l.voci.filter((_, i) => fatti[k + i]).length, ok = n === l.voci.length;
   return (
     <section className="requisiti-m contenitore">
@@ -72,7 +72,7 @@ function Requisiti() {
 
 const NOTIZIE = [["La Polizia di Stato è in lutto per la scomparsa di Derek Morgan", "11 maggio 2025", lutto], ["Cambio Dirigenti in Questura di Roma", "6 luglio 2024", king], ["Giuramento del Corpo della Polizia di Stato", "13 aprile 2024", giuramento], ["Cambio Dirigenti in Questura di Roma", "5 aprile 2024", andolfi]].map(([titolo, quando, foto]) => ({ titolo, quando, foto }));
 // Le notizie si aggiornano da sole leggendo la pagina Notizie del sito.
-function useNotizie() {
+export function useNotizie() {
   const [l, setL] = useState(NOTIZIE);
   useEffect(() => {
     if (!location.protocol.startsWith("http")) return;
@@ -84,7 +84,7 @@ function useNotizie() {
   return l;
 }
 
-const RISPOSTE = [
+export const RISPOSTE = [
   ["Come richiedo l’autorizzazione per un evento?", "Avvisa il Questore con almeno 3 giorni di preavviso: vale per ogni riunione in luogo pubblico o aperto al pubblico. Puoi farlo prenotando un colloquio.", "Prenota un colloquio", "/prenota"],
   ["Come faccio la licenza armi?", "Servono fedina penale pulita, maggiore età, certificato anamnestico, test balistico e una ragione valida e motivata.", "Vai al porto d’armi", "/porto-armi"],
   ["Come faccio a candidarmi?", "Leggi il bando e compila il modulo di candidatura nella pagina del concorso.", "Vai al concorso", "/concorso"],
