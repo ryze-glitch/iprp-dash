@@ -1,0 +1,11 @@
+# Da dove arrivano skill, agenti e comandi
+
+Copiati a mano, senza hook automatici. Per aggiornare: riscaricare il repo e ricopiare.
+
+| Repo | Commit | Cosa |
+|---|---|---|
+| nutlope/hallmark | 04977e1 | skill hallmark |
+| pbakaus/impeccable | dfc1d23 | skill impeccable e 5 agenti |
+| affaan-m/ecc | 88e768f | selezione: niente regole, hook, linguaggi non usati qui, comandi code-review, feature-dev e pr |
+| dietrichgebert/ponytail | c018488 | tutte le skill |
+| mattpocock/skills | 688f28b | le skill del plugin ufficiale, tranne code-review (stesso nome di quella di Claude Code) |
