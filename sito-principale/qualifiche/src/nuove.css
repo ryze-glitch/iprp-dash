@@ -14,7 +14,7 @@
 
 /* 1. l'arco */
 .p-arco { background: var(--c-oro); color: var(--c-notte); --fuoco: var(--c-notte); --fondo-b: var(--c-rosso); --testo-b: var(--c-bianco); --az: var(--c-oro); --su-az: var(--c-notte); }
-.arco { --r: max(384px, 54svh); position: relative; height: max(720px, 100svh); overflow: clip; touch-action: pan-y; cursor: grab; user-select: none; }
+.arco { --r: max(384px, 54svh); position: relative; height: max(780px, 100svh); overflow: clip; touch-action: pan-y; cursor: grab; user-select: none; }
 .arco[data-tira="true"] { cursor: grabbing; }
 .ruota { position: absolute; left: calc(50% - var(--r)); top: calc(104px + .48 * var(--r)); width: calc(2 * var(--r)); height: calc(2 * var(--r)); transition: transform .6s var(--esce); }
 #main .ruota { margin: 0; }
@@ -28,7 +28,7 @@
 .ruota .grossa:not(.vuota)::after { inset: 5px; }
 .centro { position: absolute; inset-inline: 0; margin-inline: auto; top: calc(104px + .56 * var(--r)); width: min(calc(1.5 * var(--r)), 100% - 40px); display: grid; gap: 14px; justify-items: center; text-align: center; }
 .centro h1 { font-size: 1.125rem; font-weight: 600; letter-spacing: 0; }
-.centro h2 { font-size: clamp(2.25rem, min(4.4vw, 6.6svh), 4.5rem); min-height: 2.08em; display: grid; align-content: center; }
+.centro h2 { font-size: clamp(2.25rem, min(4.4vw, 6.6svh), 4.5rem); min-height: 2.08em; max-width: calc(1.04 * var(--r)); margin-inline: auto; display: grid; align-content: center; }
 .centro p { font-size: 1.0625rem; margin-inline: auto; margin-top: 10px; max-width: 34rem; min-height: 3.1em; }
 .giri { display: flex; gap: 12px; }
 .ruoli [role="group"], .ruoli [role="radiogroup"] { flex-wrap: wrap; justify-content: center; gap: 6px; }
