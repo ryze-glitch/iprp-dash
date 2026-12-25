@@ -14,6 +14,7 @@ function Clip({ id, piccolo, alt = "", ...altro }) {
   const v = useRef(null), fermi = useContext(Fermi), c = CLIP[id];
   useEffect(() => {
     const e = v.current;
+    e.muted = true; // React non scrive "muted" nell'HTML del server, e senza il browser blocca l'avvio
     if (fermi) { e.pause(); return; }
     const o = new IntersectionObserver(([x]) => { if (x.isIntersecting) e.play().catch(() => {}); else e.pause(); }, { rootMargin: "120px" });
     o.observe(e);

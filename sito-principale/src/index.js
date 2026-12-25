@@ -12,7 +12,7 @@ const VECCHIA_DASH = "https://dash-pds.web.app";
 // L'accesso con Google dei tre moduli funziona solo sui domini autorizzati nella console Google.
 const MODULI = /^\/sportello\/(denuncia|porto-darmi|colloquio)(\.html|\.txt)?\/?$/;
 
-const TIPI = { html: "text/html; charset=utf-8", txt: "text/x-component", js: "text/javascript; charset=utf-8", css: "text/css; charset=utf-8", woff2: "font/woff2", woff: "font/woff", json: "application/json", png: "image/png", jpg: "image/jpeg", svg: "image/svg+xml" };
+const TIPI = { html: "text/html; charset=utf-8", txt: "text/x-component", js: "text/javascript; charset=utf-8", css: "text/css; charset=utf-8", woff2: "font/woff2", woff: "font/woff", json: "application/json", png: "image/png", jpg: "image/jpeg", svg: "image/svg+xml", webp: "image/webp", mp4: "video/mp4" };
 
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } });
 const ms = (v) => (v && typeof v.__ts === "number" ? v.__ts : null);
@@ -36,6 +36,21 @@ async function pratica(env, codice) {
     assegnataA: d.assegnataA || null,
     aggiornamenti: (d.aggiornamenti || []).map((a) => ({ stato: a.stato, nota: a.nota || "", data: ms(a.data) })),
   });
+}
+
+// Safari chiede i video a pezzi (Range) e senza risposta 206 non li fa partire.
+async function video(request, env, chiave) {
+  const dati = await env.PAGINE.get(chiave, "arrayBuffer");
+  if (!dati) return new Response("Video non trovato", { status: 404 });
+  const n = dati.byteLength;
+  const h = { "Content-Type": "video/mp4", "Accept-Ranges": "bytes", "Cache-Control": "public, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff" };
+  const testa = request.method === "HEAD";
+  const m = (request.headers.get("range") || "").match(/^bytes=(\d*)-(\d*)$/);
+  if (!m || (!m[1] && !m[2])) return new Response(testa ? null : dati, { headers: { ...h, "Content-Length": String(n) } });
+  const da = m[1] ? +m[1] : Math.max(0, n - +m[2]);
+  const a = m[1] && m[2] ? Math.min(+m[2], n - 1) : n - 1;
+  if (da > a) return new Response(null, { status: 416, headers: { "Content-Range": `bytes */${n}` } });
+  return new Response(testa ? null : dati.slice(da, a + 1), { status: 206, headers: { ...h, "Content-Range": `bytes ${da}-${a}/${n}`, "Content-Length": String(a - da + 1) } });
 }
 
 export default {
@@ -62,16 +77,17 @@ export default {
     if (/^\/gestione(\/|$)/.test(via)) return Response.redirect(destinazione, 302); // comunicati e candidature: ancora su Firebase
     if (MODULI.test(via) && env.MODULI_QUI !== "1") return Response.redirect(destinazione, 302);
 
-    // Qualifiche: pagina React di qualifiche/ (se manca dal KV torna quella di Firebase)
-    if (via === "/qualifiche" || /^\/sportello(\.html|\.txt)?(\/|$)/.test(via) || via.startsWith("/_next/static/")) {
+    // Home e Qualifiche: pagine React di qualifiche/ (se mancano dal KV tornano quelle di Firebase)
+    if (via === "/" || via === "/home" || via === "/qualifiche" || /^\/sportello(\.html|\.txt)?(\/|$)/.test(via) || via.startsWith("/_next/static/")) {
       let chiaro = via; // il browser codifica le parentesi di "(site)"
       try {
         chiaro = decodeURIComponent(via);
       } catch {
         /* indirizzo malformato: resta com'è */
       }
-      const chiave = chiaro.replace(/\/$/, "").replace(/\.html$/, "");
+      const chiave = (chiaro === "/" ? "/home" : chiaro).replace(/\/$/, "").replace(/\.html$/, "");
       const ext = (chiave.match(/\.([a-z0-9]+)$/) || [])[1];
+      if (ext === "mp4") return video(request, env, chiave);
       const corpo = await env.PAGINE.get(ext ? chiave : `${chiave}.html`, "stream");
       if (corpo) {
         return new Response(request.method === "HEAD" ? null : corpo, {
