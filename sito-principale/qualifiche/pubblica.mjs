@@ -16,11 +16,12 @@ const scrivi = (nome, dati) => {
   return BASE + f;
 };
 const insegne = Object.fromEntries(fs.readdirSync(path.join(qui, "insegne")).filter((f) => f.endsWith(".svg")).map((f) => [f.slice(0, -4), scrivi(f, fs.readFileSync(path.join(qui, "insegne", f)))]));
+const kernel = fs.readFileSync(path.join(radice, ".claude/skills/hairline-create/kernel.js"), "utf8") + "\nexport default HL;";
 const comuni = {
   bundle: true, minify: true, write: false, outdir: "x", jsx: "automatic", target: "es2022", alias: { "@": radice }, define: { "process.env.NODE_ENV": '"production"' },
   plugins: [{ name: "locali", setup(b) {
-    b.onResolve({ filter: /^(insegne|galloni):/ }, (a) => ({ path: a.path, namespace: "loc" }));
-    b.onLoad({ filter: /.*/, namespace: "loc" }, (a) => ({ contents: "export default " + JSON.stringify(a.path === "insegne:" ? insegne : {}), loader: "js" }));
+    b.onResolve({ filter: /^(insegne|galloni|hairline):/ }, (a) => ({ path: a.path, namespace: "loc" }));
+    b.onLoad({ filter: /.*/, namespace: "loc" }, (a) => ({ contents: a.path === "hairline:kernel" ? kernel : "export default " + JSON.stringify(a.path === "insegne:" ? insegne : {}), loader: "js" }));
   } }],
 };
 const compila = async (f, o) => (await build({ ...comuni, ...o, entryPoints: [path.join(qui, "src", f)] })).outputFiles[0].text;
@@ -31,14 +32,13 @@ const { createRequire } = await import("node:module");
 const html = createRequire(import.meta.url)(temp).html();
 
 const purga = await new PurgeCSS().purge({ content: [{ raw: js + html, extension: "js" }], css: [{ raw: fs.readFileSync(path.join(qui, "node_modules/@astryxdesign/core/dist/astryx.css"), "utf8") }], safelist: { standard: [/^:/, "html", "body"] } });
-const css = (await transform(purga[0].css + "\n" + fs.readFileSync(path.join(qui, "src/stile.css"), "utf8"), { loader: "css", minify: true })).code;
+const css = (await transform(purga[0].css + "\n" + fs.readFileSync(path.join(qui, "src/stile.css"), "utf8") + "\n" + fs.readFileSync(path.join(qui, "src/nuove.css"), "utf8"), { loader: "css", minify: true })).code;
 const uCss = scrivi("pagina.css", css), uJs = scrivi("pagina.js", js);
 
 const cambia = (s, a, b) => { if (!(a instanceof RegExp ? a.test(s) : s.includes(a))) throw new Error("Modello cambiato: " + a); return s.replace(a, () => b); };
 let t = fs.readFileSync(path.join(sito, "qualifiche.html"), "utf8");
-const primo = `<script>(function(){var n=document.querySelector(".nastro"),l=n&&n.children[n.dataset.inizio];if(l)n.scrollLeft=l.offsetLeft-n.offsetLeft+l.offsetWidth/2-n.clientWidth/2})()</script>`;
-t = cambia(t, /<main class="mz-wrap">[\s\S]*?<\/main>/, `<main id="main"><div id="qualifiche">${html}</div></main>${primo}`);
-t = cambia(t, "</title>", `</title>\n    <meta name="description" content="Le 28 qualifiche della Polizia di Stato IPRP: trova il tuo grado, guarda la sua spallina e scopri qual è il successivo.">`);
+t = cambia(t, /<main class="mz-wrap">[\s\S]*?<\/main>/, `<main id="main"><div id="qualifiche">${html}</div></main>`);
+t = cambia(t, "</title>", `</title>\n    <meta name="description" content="Le 28 qualifiche della Polizia di Stato IPRP: cinque ruoli, uno per piano, con la spallina di ogni grado.">`);
 t = cambia(t, /\s*<link rel="stylesheet" href="sisfor\/pagehead.css">\s*<link rel="stylesheet" href="sisfor\/manutenzione.css">/, "");
 t = cambia(t, "</head>", `    <link rel="stylesheet" href="${uCss}">\n    <script defer src="${uJs}"></script>\n</head>`);
 fs.writeFileSync(path.join(esce, "qualifiche.html"), t);
