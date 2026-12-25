@@ -11,15 +11,15 @@ import fBando from "./foto/bando.jpg";
 import fUrp from "./foto/urp.jpg";
 import logo from "./foto/logo-iprp.png";
 
-const FAI = { denuncia: "Fai una denuncia", armi: "Richiedi il porto d’armi", colloquio: "Prenota un colloquio", concorso: "Vai al concorso", urp: "Contatta l’URP" };
-const S = (id) => SERVIZI.find((s) => s.id === id);
+export const FAI = { denuncia: "Fai una denuncia", armi: "Richiedi il porto d’armi", colloquio: "Prenota un colloquio", concorso: "Vai al concorso", urp: "Contatta l’URP" };
+export const S = (id) => SERVIZI.find((s) => s.id === id);
 // La barra e il piede del sito prendono i colori della versione scelta.
-const useVeste = (v) => useEffect(() => { document.documentElement.dataset.veste = v; return () => { delete document.documentElement.dataset.veste; }; }, [v]);
-const Logo = () => <img className="scudo" src={logo} alt="Italian Paradise XI" width="96" height="96" />;
-function Domande() {
+export const useVeste = (v) => useEffect(() => { document.documentElement.dataset.veste = v; return () => { delete document.documentElement.dataset.veste; }; }, [v]);
+export const Logo = () => <img className="scudo" src={logo} alt="Italian Paradise XI" width="96" height="96" />;
+export function Domande() {
   return <div className="domande-t"><h2>Domande frequenti</h2>{RISPOSTE.map(([d, r, t, h]) => <details key={h} name="domande"><summary>{d}<ChevronDown aria-hidden="true" size={24} /></summary><div><p>{r}</p><a href={h}>{t}</a></div></details>)}</div>;
 }
-const Dove = ({ children }) => <address className="dove-t"><h2>Dove siamo</h2><p><MapPin aria-hidden="true" size={26} />Via dei Peccatori N°761</p><p><Phone aria-hidden="true" size={26} /><a href="tel:113">113</a></p><a className="tasto" href="/urp">Contatta l’URP</a>{children}</address>;
+export const Dove = ({ children }) => <address className="dove-t"><h2>Dove siamo</h2><p><MapPin aria-hidden="true" size={26} />Via dei Peccatori N°761</p><p><Phone aria-hidden="true" size={26} /><a href="tel:113">113</a></p><a className="tasto" href="/urp">Contatta l’URP</a>{children}</address>;
 
 // 1. Volante: la fiancata delle auto del server. La Defender è ritagliata dalla foto vera della Questura.
 export function Volante({ cerca = cercaPratica }) {
