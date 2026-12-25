@@ -38,6 +38,10 @@ async function pratica(env, codice) {
   });
 }
 
+// Sui telefoni stretti la barra del sito usciva dallo schermo e il tasto del menu non si vedeva: qui il logo si accorcia.
+const BARRA = `<style>@media (max-width:410px){.navbar-wrapper .nav-logo{font-size:.75rem;gap:6px;padding-right:10px}}@media (max-width:374px){.navbar-wrapper .nav-logo{font-size:.68rem;letter-spacing:.03em}}@media (max-width:355px){.navbar-wrapper .nav-logo{font-size:0;padding-right:8px}}</style>`;
+const conBarra = (r) => new HTMLRewriter().on("head", { element: (e) => e.append(BARRA, { html: true }) }).transform(r);
+
 // Safari chiede i video a pezzi (Range) e senza risposta 206 non li fa partire.
 async function video(request, env, chiave) {
   const dati = await env.PAGINE.get(chiave, "arrayBuffer");
@@ -90,18 +94,21 @@ export default {
       if (ext === "mp4") return video(request, env, chiave);
       const corpo = await env.PAGINE.get(ext ? chiave : `${chiave}.html`, "stream");
       if (corpo) {
-        return new Response(request.method === "HEAD" ? null : corpo, {
+        const pagina = new Response(request.method === "HEAD" ? null : corpo, {
           headers: {
             "Content-Type": TIPI[ext || "html"] || "application/octet-stream",
             "Cache-Control": via.startsWith("/_next/static/") ? "public, max-age=31536000, immutable" : "no-cache",
             "X-Content-Type-Options": "nosniff",
           },
         });
+        return ext || via.startsWith("/sportello") ? pagina : conBarra(pagina);
       }
     }
 
     const intestazioni = new Headers();
-    for (const h of ["accept", "accept-language", "if-none-match", "if-modified-since", "range", "user-agent"]) {
+    // Le pagine vengono ritoccate qui (barra): niente 304, altrimenti il browser terrebbe la copia vecchia.
+    const file = /\.(?!html$)[a-z0-9]+$/i.test(via);
+    for (const h of ["accept", "accept-language", ...(file ? ["if-none-match", "if-modified-since", "range"] : []), "user-agent"]) {
       const v = request.headers.get(h);
       if (v) intestazioni.set(h, v);
     }
@@ -122,6 +129,9 @@ export default {
       h.delete("etag");
       return new Response((await r.text()).replaceAll(ORIGINE, url.origin), { status: 200, headers: h });
     }
-    return new Response(r.body, { status: r.status, headers: h });
+    const risposta = new Response(r.body, { status: r.status, headers: h });
+    if (!/^text\/html/.test(h.get("content-type") || "")) return risposta;
+    for (const k of ["etag", "last-modified", "content-length"]) risposta.headers.delete(k);
+    return conBarra(risposta);
   },
 };

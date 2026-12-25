@@ -135,5 +135,3 @@
 /* barra e annunci del sito, sopra questa pagina */
 body:has(.film) .navbar-wrapper { opacity: 1; }
 body:has(.film) .annuncio-speciale { background: var(--p-inchiostro); }
-@media (max-width: 410px) { body:has(.film) .navbar-wrapper .nav-logo { font-size: .75rem; gap: 6px; padding-right: 10px; } }
-@media (max-width: 350px) { body:has(.film) .navbar-wrapper .nav-logo { font-size: 0; padding-right: 8px; } }
