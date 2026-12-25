@@ -9,3 +9,4 @@ Copiati a mano, senza hook automatici. Per aggiornare: riscaricare il repo e ric
 | affaan-m/ecc | 88e768f | selezione: niente regole, hook, linguaggi non usati qui, comandi code-review, feature-dev e pr |
 | dietrichgebert/ponytail | c018488 | tutte le skill |
 | mattpocock/skills | 688f28b | le skill del plugin ufficiale, tranne code-review (stesso nome di quella di Claude Code) |
+| juliusbrussee/caveman | 95227c7 | skill di stile e di metodo, 3 agenti cavecrew; escluse quelle di Caveman Cloud, caveman-compress, caveman-stats, caveman-explore, caveman-learn |
