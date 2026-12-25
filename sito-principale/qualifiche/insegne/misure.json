@@ -1,0 +1,140 @@
+{
+"agente": [
+138,
+159,
+51,
+264
+],
+"agente-scelto": [
+200,
+199,
+20,
+224
+],
+"assistente": [
+200,
+239,
+20,
+184
+],
+"assistente-capo": [
+200,
+278,
+20,
+145
+],
+"assistente-capo-coordinatore": [
+200,
+385,
+20,
+38
+],
+"commissario": [
+201,
+317,
+19,
+105
+],
+"commissario-capo": [
+158,
+263,
+41,
+163
+],
+"dirigente-generale-di-p-s": [
+233,
+310,
+3,
+112
+],
+"dirigente-superiore": [
+233,
+309,
+3,
+112
+],
+"ispettore": [
+180,
+249,
+30,
+174
+],
+"ispettore-capo": [
+180,
+348,
+30,
+75
+],
+"ispettore-superiore": [
+196,
+347,
+22,
+76
+],
+"primo-dirigente": [
+211,
+369,
+14,
+63
+],
+"sostituto-commissario": [
+196,
+347,
+22,
+76
+],
+"sostituto-commissario-coordinatore": [
+196,
+361,
+22,
+62
+],
+"sovrintendente": [
+167,
+260,
+36,
+162
+],
+"sovrintendente-capo": [
+176,
+328,
+32,
+95
+],
+"sovrintendente-capo-coordinatore": [
+176,
+392,
+32,
+30
+],
+"vice-commissario": [
+202,
+241,
+19,
+182
+],
+"vice-ispettore": [
+138,
+249,
+51,
+174
+],
+"vice-questore": [
+201,
+340,
+19,
+87
+],
+"vice-questore-aggiunto": [
+209,
+272,
+16,
+159
+],
+"vice-sovrintendente": [
+138,
+260,
+51,
+162
+]
+}
