@@ -1,5 +1,6 @@
 "use client";
 
+import { BASE } from "@/lib/base";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowRight,
@@ -234,7 +235,7 @@ export default function AiView({ profile }) {
     const id = convId;
     let finali = miei;
     try {
-      const res = await fetch("/api/ai", {
+      const res = await fetch(`${BASE}/api/ai`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "same-origin",

@@ -1,5 +1,6 @@
 "use client";
 
+import { BASE } from "@/lib/base";
 import {
   BarChart3,
   BookOpenCheck,
@@ -81,7 +82,7 @@ export default function NavSidebar({ view, restricted, unreadMail = 0, onlineCou
   return (
     <aside className="nav-side">
       <div className="nav-brand">
-        <img src="/assets/stemma-polizia.png" alt="Stemma della Polizia di Stato" width={30} height={48} />
+        <img src={`${BASE}/assets/stemma-polizia.png`} alt="Stemma della Polizia di Stato" width={30} height={48} />
         <div>
           <strong>Polizia di Stato</strong>
           <small>IPRP XI · Dashboard</small>

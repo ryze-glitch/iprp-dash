@@ -1,5 +1,6 @@
 "use client";
 
+import { BASE } from "@/lib/base";
 import { useEffect, useState } from "react";
 import { isComingSoon } from "@/lib/features";
 
@@ -32,6 +33,12 @@ const EVENT = "iprp:view";
 // vecchi indirizzi: /revisione-rapporti è diventato /rapporti
 const VECCHI = { "revisione-rapporti": "rapporti" };
 
+// indirizzo senza la cartella della dashboard (/area)
+function percorso() {
+  const p = window.location.pathname;
+  return BASE && (p === BASE || p.startsWith(`${BASE}/`)) ? p.slice(BASE.length) : p;
+}
+
 function parsePath(path) {
   const [chiave, ...rest] = path.replace(/^[#/]+/, "").split("/");
   const key = VECCHI[chiave] || chiave;
@@ -51,12 +58,12 @@ function migrateHash() {
 }
 
 function viewPath(view, param) {
-  return `/${VIEW_HASH[view]}${param ? `/${String(param).split("/").map(encodeURIComponent).join("/")}` : ""}`;
+  return `${BASE}/${VIEW_HASH[view]}${param ? `/${String(param).split("/").map(encodeURIComponent).join("/")}` : ""}`;
 }
 
 export function openView(next, param) {
   if (isComingSoon(next)) return;
-  window.history.pushState(null, "", next === "home" ? "/" : viewPath(next, param));
+  window.history.pushState(null, "", next === "home" ? `${BASE}/` : viewPath(next, param));
   window.dispatchEvent(new Event(EVENT));
 }
 
@@ -67,8 +74,8 @@ export function useRoute() {
     const read = () =>
       setRoute((prev) => {
         migrateHash();
-        const next = parsePath(window.location.pathname);
-        const vecchio = window.location.pathname.replace(/^\/+/, "").split("/")[0];
+        const next = parsePath(percorso());
+        const vecchio = percorso().replace(/^\/+/, "").split("/")[0];
         if (VECCHI[vecchio] && next.view !== "home") window.history.replaceState(null, "", viewPath(next.view, next.param));
         return prev.view === next.view && prev.param === next.param ? prev : next;
       });

@@ -44,6 +44,8 @@ export default {
       url.hostname = url.hostname.slice(4);
       return Response.redirect(url.href, 301);
     }
+    // Dashboard sotto /area: la serve il Worker iprp-dash
+    if (/^\/area(\/|$)/.test(url.pathname)) return env.DASHBOARD.fetch(request);
     if (request.method !== "GET" && request.method !== "HEAD") {
       return new Response("Metodo non consentito", { status: 405, headers: { Allow: "GET, HEAD" } });
     }

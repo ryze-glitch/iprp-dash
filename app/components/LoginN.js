@@ -1,5 +1,6 @@
 "use client";
 
+import { BASE } from "@/lib/base";
 import { useEffect, useRef } from "react";
 import InstallApp from "./InstallApp";
 import RememberCheck from "./RememberCheck";
@@ -56,7 +57,7 @@ export default function LoginN({ reason, signingIn }) {
 
       <header className="lgn-nav">
         <span className="lgn-nav-brand">
-          <img src="/assets/stemma-polizia.png" alt="" width={20} height={32} />
+          <img src={`${BASE}/assets/stemma-polizia.png`} alt="" width={20} height={32} />
           IPRP XI
         </span>
         <span className="lgn-nav-ver">{APP_VERSION}</span>
@@ -65,7 +66,7 @@ export default function LoginN({ reason, signingIn }) {
       <main className="lgn-main">
         <div className="lgn-crest">
           <span className="lgn-crest-ring" aria-hidden="true" />
-          <img src="/assets/stemma-polizia.png" alt="Stemma della Polizia di Stato" width={64} height={102} />
+          <img src={`${BASE}/assets/stemma-polizia.png`} alt="Stemma della Polizia di Stato" width={64} height={102} />
         </div>
 
         <span className="lgn-pill">

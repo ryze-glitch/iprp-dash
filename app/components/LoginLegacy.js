@@ -2,6 +2,7 @@
 
 // Accesso della vecchia interfaccia (NEW_HOME = false in lib/features.js).
 
+import { BASE } from "@/lib/base";
 import InstallApp from "./InstallApp";
 import RememberCheck from "./RememberCheck";
 import { AnimatePresence, motion } from "framer-motion";
@@ -53,7 +54,7 @@ export default function LoginLegacy({ reason, signingIn }) {
         <div className="login-crest">
           <span className="login-crest-ring" aria-hidden="true" />
           <span className="login-crest-ring is-delayed" aria-hidden="true" />
-          <img src="/assets/iprp-logo.svg" alt="IPRP XI" width={56} height={70} />
+          <img src={`${BASE}/assets/iprp-logo.svg`} alt="IPRP XI" width={56} height={70} />
         </div>
         <div className="login-ministry">
           <strong>Server di gioco di ruolo</strong>

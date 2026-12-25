@@ -1,5 +1,6 @@
 "use client";
 
+import { BASE } from "@/lib/base";
 import InstallApp from "./InstallApp";
 import RememberCheck from "./RememberCheck";
 import { AnimatePresence, motion } from "framer-motion";
@@ -31,7 +32,7 @@ function Anteprima() {
         <i />
         <i />
         <i />
-        <span>dash.polizia-iprp.com</span>
+        <span>{BASE ? `polizia-iprp.com${BASE}` : "dash.polizia-iprp.com"}</span>
       </div>
       <div className="lgg-prev-body">
         <div className="lgg-prev-side">
@@ -78,7 +79,7 @@ export default function LoginG({ reason, signingIn }) {
       <div className="lgg-wrap">
         <section className="lgg-left">
           <div className="lgg-brand">
-            <img src="/assets/stemma-polizia.png" alt="Stemma della Polizia di Stato" width={44} height={70} />
+            <img src={`${BASE}/assets/stemma-polizia.png`} alt="Stemma della Polizia di Stato" width={44} height={70} />
             <div>
               <strong>Polizia di Stato · IPRP XI</strong>
               <small>Community di gioco di ruolo · non un ente reale</small>

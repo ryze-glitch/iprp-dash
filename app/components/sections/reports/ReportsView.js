@@ -1,5 +1,6 @@
 "use client";
 
+import { BASE } from "@/lib/base";
 import { useEffect, useMemo, useState } from "react";
 import AssistenteRapporti from "../assistente/AssistenteRapporti";
 import GeminiStar from "../../GeminiStar";
@@ -316,7 +317,7 @@ function Editor({ profile, roster, report, prefill, onClose }) {
             </ul>
             <span className="rp-scelta-footer">
               <span className="rp-scelta-anello">
-                <img src="/dragonfire.png" alt="DragonFire" width={24} height={24} />
+                <img src={`${BASE}/dragonfire.png`} alt="DragonFire" width={24} height={24} />
               </span>
               <small className="rp-scelta-firma">Sistema di Automazione Rapporti by DragonFire</small>
             </span>
@@ -672,7 +673,7 @@ function FormConnect({ profile, current }) {
 
   async function copyScript() {
     try {
-      const text = await (await fetch("/apps-script-modulo-rapporti.txt", { cache: "no-store" })).text();
+      const text = await (await fetch(`${BASE}/apps-script-modulo-rapporti.txt`, { cache: "no-store" })).text();
       await navigator.clipboard.writeText(text);
       setCopied(true);
       setTimeout(() => setCopied(false), 2500);

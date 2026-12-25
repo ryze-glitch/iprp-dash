@@ -1,5 +1,6 @@
 "use client";
 
+import { BASE } from "@/lib/base";
 import { useCallback, useEffect, useState } from "react";
 import { AnimatePresence } from "framer-motion";
 import { doc, getDoc, onSnapshot, serverTimestamp, setDoc } from "@/lib/db";
@@ -127,7 +128,7 @@ async function fetchRoleIds(accessToken, { force = false } = {}) {
 }
 
 async function completeLogin(accessToken, { remember = false } = {}) {
-  const res = await fetch("/api/login", {
+  const res = await fetch(`${BASE}/api/login`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     credentials: "same-origin",

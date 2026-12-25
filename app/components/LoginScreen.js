@@ -1,5 +1,6 @@
 "use client";
 
+import { BASE } from "@/lib/base";
 import InstallApp from "./InstallApp";
 import RememberCheck from "./RememberCheck";
 import { AnimatePresence, motion } from "framer-motion";
@@ -78,7 +79,7 @@ function LoginV2({ reason, signingIn }) {
       <section className="lg2-card" aria-label="Polizia di Stato · IPRP XI">
         <div className="lg2-card-top">
           <span className="lg2-brand">
-            <img src="/assets/stemma-polizia.png" alt="Stemma della Polizia di Stato" width={40} height={64} />
+            <img src={`${BASE}/assets/stemma-polizia.png`} alt="Stemma della Polizia di Stato" width={40} height={64} />
             <span>
               <strong>Polizia di Stato</strong>
               <small>IPRP XI · Questura</small>

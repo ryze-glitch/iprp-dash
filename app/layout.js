@@ -1,11 +1,12 @@
 import "./globals.css";
 import "./tailwind.css";
 import Guard from "./components/Guard";
+import { BASE } from "@/lib/base";
 import { NEW_HOME, RESTYLE } from "@/lib/features";
 import { themeBootScript } from "@/lib/themeBoot";
 
 export const metadata = {
-  metadataBase: new URL("https://dash.polizia-iprp.com"),
+  metadataBase: new URL(BASE ? "https://polizia-iprp.com" : "https://dash.polizia-iprp.com"),
   title: "Dashboard\u00a0 -\u00a0 PDS XI",
   description: "Il portale operativo della community IPRP XI: rapporti di servizio, gerarchia, risorse umane, regolamento e turni in un unico posto. Progetto di gioco di ruolo, non affiliato alla Polizia di Stato né al Ministero dell'Interno.",
   openGraph: {
@@ -13,17 +14,17 @@ export const metadata = {
     siteName: "Dashboard PDS XI",
     title: "Dashboard PDS XI · Polizia di Stato IPRP",
     description: "Il portale operativo della community IPRP XI: rapporti di servizio, gerarchia, risorse umane, regolamento e turni in un unico posto. Progetto di gioco di ruolo, non affiliato alla Polizia di Stato né al Ministero dell'Interno.",
-    images: [{ url: "/og-banner.png", width: 1200, height: 630, alt: "Dashboard PDS XI" }],
+    images: [{ url: `${BASE}/og-banner.png`, width: 1200, height: 630, alt: "Dashboard PDS XI" }],
   },
-  twitter: { card: "summary_large_image", title: "Dashboard PDS XI · Polizia di Stato IPRP", images: ["/og-banner.png"] },
-  manifest: "/manifest.webmanifest",
+  twitter: { card: "summary_large_image", title: "Dashboard PDS XI · Polizia di Stato IPRP", images: [`${BASE}/og-banner.png`] },
+  manifest: `${BASE}/manifest.webmanifest`,
   robots: { index: false, follow: false, nocache: true, googleBot: { index: false, follow: false } },
   icons: {
     icon: [
-      { url: "/favicon-32.png?v=4", sizes: "32x32", type: "image/png" },
-      { url: "/icon-512.png?v=5", sizes: "512x512", type: "image/png" },
+      { url: `${BASE}/favicon-32.png?v=4`, sizes: "32x32", type: "image/png" },
+      { url: `${BASE}/icon-512.png?v=5`, sizes: "512x512", type: "image/png" },
     ],
-    apple: "/apple-touch-icon.png?v=4",
+    apple: `${BASE}/apple-touch-icon.png?v=4`,
   },
 };
 

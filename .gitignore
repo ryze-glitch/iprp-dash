@@ -12,3 +12,5 @@ worker/.dev.vars
 worker/.wrangler/
 sito-principale/.wrangler/
 worker/.wrangler/
+out-area/
+.area-tmp/

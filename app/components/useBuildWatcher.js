@@ -1,5 +1,6 @@
 "use client";
 
+import { BASE } from "@/lib/base";
 import { useEffect } from "react";
 import { BUILD_ID } from "../buildId";
 
@@ -24,7 +25,7 @@ export function useBuildWatcher() {
     async function check() {
       if (window.location.hash.includes("access_token=")) return;
       try {
-        const res = await fetch(`/build-id.txt?t=${Date.now()}`, { cache: "no-store" });
+        const res = await fetch(`${BASE}/build-id.txt?t=${Date.now()}`, { cache: "no-store" });
         if (!res.ok) return;
         const latest = (await res.text()).trim();
         if (cancelled || !latest || latest === BUILD_ID) return;

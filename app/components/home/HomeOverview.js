@@ -1,5 +1,6 @@
 "use client";
 
+import { BASE } from "@/lib/base";
 import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { where } from "@/lib/db";
@@ -258,7 +259,7 @@ export default function HomeOverview({ profile, onSync, syncing, onManagePhotos 
           <div className="hv4-card is-front">
             <div className="hv4-card-top">
               <span className="hv4-brand">
-                <img src="/assets/stemma-polizia.png" alt="" width={26} height={41} />
+                <img src={`${BASE}/assets/stemma-polizia.png`} alt="" width={26} height={41} />
                 <span>
                   <strong>Polizia di Stato</strong>
                   <small>Tessera di servizio · IPRP XI</small>

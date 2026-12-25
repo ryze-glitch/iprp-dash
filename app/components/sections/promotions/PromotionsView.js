@@ -1,5 +1,6 @@
 "use client";
 
+import { BASE } from "@/lib/base";
 import { useMemo, useState } from "react";
 import { doc, serverTimestamp, setDoc } from "@/lib/db";
 import { Check, Copy, ExternalLink, Link2, Lock, RefreshCw, Search, Sheet, TrendingUp } from "lucide-react";
@@ -22,7 +23,7 @@ function Connect({ profile, current }) {
 
   async function copyScript() {
     try {
-      const text = await (await fetch("/apps-script-dashboard.txt", { cache: "no-store" })).text();
+      const text = await (await fetch(`${BASE}/apps-script-dashboard.txt`, { cache: "no-store" })).text();
       await navigator.clipboard.writeText(text);
       setCopied(true);
       setTimeout(() => setCopied(false), 2500);

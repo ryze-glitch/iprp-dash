@@ -23,6 +23,11 @@ binding = "DB"
 database_name = "iprp-dash"
 database_id = "6f3b0dcf-9c0e-411b-83a0-29563a9c6efa"
 
+# Dashboard: tutto quello che sta sotto /area
+[[services]]
+binding = "DASHBOARD"
+service = "iprp-dash"
+
 # "1" = moduli (denuncia, porto d'armi, colloquio) su questo dominio.
 # Prima va aggiunto https://polizia-iprp.com alle origini JavaScript autorizzate del client OAuth Google.
 [vars]

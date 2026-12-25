@@ -1,5 +1,6 @@
 "use client";
 
+import { BASE } from "@/lib/base";
 import { useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowUpRight, Search, UsersRound } from "lucide-react";
@@ -121,7 +122,7 @@ function HierarchyV2({ profile, onlineIds }) {
         <section className="gx-hero" aria-label="Organico">
           <div className="gx-hero-head">
             <span className="hv4-brand">
-              <img src="/assets/stemma-polizia.png" alt="" width={28} height={45} />
+              <img src={`${BASE}/assets/stemma-polizia.png`} alt="" width={28} height={45} />
               <span>
                 <strong>Organico</strong>
                 <small>Polizia di Stato · IPRP XI</small>

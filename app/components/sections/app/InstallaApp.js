@@ -1,9 +1,10 @@
 "use client";
 
+import { BASE } from "@/lib/base";
 import { AppWindow, Apple, Download, Feather, MonitorSmartphone, ShieldAlert, Smartphone } from "lucide-react";
 import InstallApp from "../../InstallApp";
 
-const WIN_ZIP = "/download/Setup-Dashboard-PDS-XI-Rust.zip";
+const WIN_ZIP = `${BASE}/download/Setup-Dashboard-PDS-XI-Rust.zip`;
 
 export default function InstallaApp() {
   return (

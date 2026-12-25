@@ -1,5 +1,6 @@
 "use client";
 
+import { BASE } from "@/lib/base";
 import { Camera, LogOut } from "lucide-react";
 import { resolveRoles } from "@/lib/discordRoles";
 import { canManagePhotos, rankLabel } from "@/lib/ranks";
@@ -43,7 +44,7 @@ export default function Sidebar({ profile, onLogout, onManagePhotos }) {
       <div className="sidebar-brand">
         <img
           className="sidebar-crest"
-          src="/assets/stemma-polizia.png"
+          src={`${BASE}/assets/stemma-polizia.png`}
           alt="Stemma della Polizia di Stato"
           width={34}
           height={54}

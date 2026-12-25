@@ -428,10 +428,15 @@ async function accedi(env, body) {
 
 // ---------------------------------------------------------------- sito statico (KV)
 const TIPI = { zip: "application/zip", exe: "application/octet-stream", html: "text/html; charset=utf-8", js: "text/javascript; charset=utf-8", css: "text/css; charset=utf-8", json: "application/json", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", svg: "image/svg+xml", ico: "image/x-icon", webp: "image/webp", woff2: "font/woff2", woff: "font/woff", txt: "text/plain; charset=utf-8", webmanifest: "application/manifest+json", map: "application/json" };
+// "/area" quando la dashboard è aperta da polizia-iprp.com/area, altrimenti ""
+const cartella = (url) => (/^\/area(\/|$)/.test(url.pathname) ? "/area" : "");
 async function servi(env, url) {
   let chiave = decodeURIComponent(url.pathname);
+  const area = cartella(url); // versione su polizia-iprp.com/area: stessi file, sotto /area nel KV
+  if (area && chiave === area) chiave += "/";
   if (chiave.endsWith("/")) chiave += "index.html";
   let ext = (chiave.split(".").pop() || "").toLowerCase();
+  if (chiave.startsWith(`${area}/download/`)) chiave = chiave.slice(area.length); // i programmi da scaricare stanno in un posto solo
   let corpo = await env.SITE.get(chiave, "arrayBuffer");
   if (!corpo && !chiave.includes(".")) {
     corpo = await env.SITE.get(chiave + ".html", "arrayBuffer");
@@ -440,13 +445,13 @@ async function servi(env, url) {
   if (!corpo) {
     // percorso dell'app (SPA): sempre la pagina principale
     if (chiave.includes(".") && !chiave.endsWith(".html")) return new Response("Non trovato", { status: 404 });
-    corpo = await env.SITE.get("/index.html", "arrayBuffer");
+    corpo = await env.SITE.get(`${area}/index.html`, "arrayBuffer");
     ext = "html";
     if (!corpo) return new Response("Sito non caricato", { status: 503 });
   }
   const download = chiave.startsWith("/download/");
   if (download) ext = "zip";
-  const immutabile = chiave.startsWith("/_next/static/");
+  const immutabile = chiave.startsWith(`${area}/_next/static/`);
   return new Response(corpo, {
     headers: {
       "Content-Type": TIPI[ext] || "application/octet-stream",
@@ -461,7 +466,9 @@ async function servi(env, url) {
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
-    if (!url.pathname.startsWith("/api/")) return servi(env, url);
+    const area = cartella(url);
+    if (!url.pathname.startsWith(`${area}/api/`)) return servi(env, url);
+    url.pathname = url.pathname.slice(area.length);
     try {
       if (request.method === "POST") {
         const origin = request.headers.get("Origin");
@@ -470,11 +477,11 @@ export default {
       if (url.pathname === "/api/login" && request.method === "POST") {
         const out = await accedi(env, await request.json());
         if (out.reason) return json({ reason: out.reason });
-        const cookie = `sid=${await firma(env, out.sessione)}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${Math.floor(out.durata / 1000)}`;
+        const cookie = `sid=${await firma(env, out.sessione)}; Path=${area || "/"}; HttpOnly; Secure; SameSite=Lax; Max-Age=${Math.floor(out.durata / 1000)}`;
         return json({ profile: out.profile, expires: out.sessione.exp }, 200, { "Set-Cookie": cookie });
       }
       if (url.pathname === "/api/logout") {
-        return json({ ok: true }, 200, { "Set-Cookie": "sid=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0" });
+        return json({ ok: true }, 200, { "Set-Cookie": `sid=; Path=${area || "/"}; HttpOnly; Secure; SameSite=Lax; Max-Age=0` });
       }
       // il foglio Google manda Gerarchia e personale (ogni ora): si entra solo con il codice SYNC_TOKEN
       if (url.pathname === "/api/sync/foglio" && request.method === "POST") {

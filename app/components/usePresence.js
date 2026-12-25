@@ -1,5 +1,6 @@
 "use client";
 
+import { BASE } from "@/lib/base";
 import { useEffect, useRef, useState } from "react";
 import {
   collection,
@@ -19,7 +20,7 @@ const TICK_MS = 5000;
 // is allowed to outlive the page, so others see us leave immediately.
 function sendOffline(discordId, nome, qualifica) {
   try {
-    fetch("/api/write", {
+    fetch(`${BASE}/api/write`, {
       method: "POST",
       keepalive: true,
       credentials: "same-origin",
