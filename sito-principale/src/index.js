@@ -1,5 +1,6 @@
 // Sito pubblico su https://polizia-iprp.com.
 // - Pagine istituzionali: mostrate da Firebase (ogni aggiornamento lì compare qui da solo).
+// - Qualifiche: pagina React servita da qui (KV).
 // - Sportello: pagine servite da qui (KV), pratiche nel database D1.
 // - Area Personale: porta alla dashboard, che ha il suo accesso con Discord su D1.
 import { trovaPratica, CODICE } from "../../worker/src/pratiche.js";
@@ -61,7 +62,8 @@ export default {
     if (/^\/gestione(\/|$)/.test(via)) return Response.redirect(destinazione, 302); // comunicati e candidature: ancora su Firebase
     if (MODULI.test(via) && env.MODULI_QUI !== "1") return Response.redirect(destinazione, 302);
 
-    if (/^\/sportello(\.html|\.txt)?(\/|$)/.test(via) || via.startsWith("/_next/static/")) {
+    // Qualifiche: pagina React di qualifiche/ (se manca dal KV torna quella di Firebase)
+    if (via === "/qualifiche" || /^\/sportello(\.html|\.txt)?(\/|$)/.test(via) || via.startsWith("/_next/static/")) {
       let chiaro = via; // il browser codifica le parentesi di "(site)"
       try {
         chiaro = decodeURIComponent(via);

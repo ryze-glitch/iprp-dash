@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import { Theme, defineTheme } from "@astryxdesign/core/theme";
+import { Theme } from "@astryxdesign/core/theme";
+import { tema } from "./tema.js";
 
-const tema = defineTheme({ name: "polizia", tokens: { "--color-accent": ["#1d4fd7", "#e6c619"], "--color-on-accent": ["#ffffff", "#08002a"], "--font-family-body": "Lexend, sans-serif", "--radius-element": "999px" } });
 
 // Solo per l'anteprima: il selettore in basso non farà parte della pagina.
 export function App({ pagine }) {

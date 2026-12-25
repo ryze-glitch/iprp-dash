@@ -71,8 +71,9 @@ export function Confronto() {
 }
 
 // Variante C: le 28 spalline in un nastro da scorrere, quella al centro parla.
+const INIZIO = GRADI.findIndex((g) => g.nome === "Ispettore");
 export function Fila() {
-  const [i, setI] = useState(() => GRADI.findIndex((g) => g.nome === "Ispettore"));
+  const [i, setI] = useState(INIZIO);
   const nastro = useRef(null);
   const vai = (k, comportamento) => {
     const n = nastro.current, li = n.children[Math.max(0, Math.min(GRADI.length - 1, k))];
@@ -98,7 +99,7 @@ export function Fila() {
             </ToggleButtonGroup>
           </div>
         </div>
-        <ol className="nastro" ref={nastro} onScroll={scorre}>
+        <ol className="nastro" ref={nastro} data-inizio={INIZIO} onScroll={scorre}>
           {GRADI.map((x) => <li key={x.id} data-on={x.i === i}><button type="button" tabIndex={x.i === i ? 0 : -1} aria-label={x.nome} aria-current={x.i === i ? "true" : undefined} onClick={() => vai(x.i)}><Spallina g={x} className="grossa" /></button></li>)}
         </ol>
         <div className="basso contenitore">

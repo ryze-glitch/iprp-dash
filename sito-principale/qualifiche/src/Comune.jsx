@@ -9,7 +9,7 @@ export function Concorso({ titolo, children }) {
       <h2>{titolo}</h2>
       <div>
         <p>{children}</p>
-        <Button label="Vai al concorso" variant="primary" size="lg" href="concorso.html" />
+        <Button label="Vai al concorso" variant="primary" size="lg" href="/concorso" />
       </div>
     </section>
   );
