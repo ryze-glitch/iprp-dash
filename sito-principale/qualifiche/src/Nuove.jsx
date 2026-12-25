@@ -7,15 +7,15 @@ import { GRADI, RUOLI } from "./dati.js";
 import { Insegna, Spallina } from "./insegne.jsx";
 
 const ULTIMO = GRADI.length - 1;
-const trova = (id) => GRADI.findIndex((g) => g.id === id);
-const limita = (v, a, b) => Math.max(a, Math.min(b, v));
-const calmo = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
-const detto = (g) => g.testo || (g.segno ? `Ruolo: ${g.ruolo}.` : `Ruolo: ${g.ruolo}. Non ha ancora un’insegna.`);
+export const trova = (id) => GRADI.findIndex((g) => g.id === id);
+export const limita = (v, a, b) => Math.max(a, Math.min(b, v));
+export const calmo = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+export const detto = (g) => g.testo || (g.segno ? `Ruolo: ${g.ruolo}.` : `Ruolo: ${g.ruolo}. Non ha ancora un’insegna.`);
 
-function Freccia({ verso, ...p }) {
+export function Freccia({ verso, ...p }) {
   return <button type="button" className="tasto" {...p}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={verso < 0 ? "M15 5l-7 7 7 7" : "M9 5l7 7-7 7"} /></svg></button>;
 }
-function Bando({ titolo, children }) {
+export function Bando({ titolo, children }) {
   return <section className="bando"><div className="contenitore"><h2>{titolo}</h2><div><p>{children}</p><Button label="Vai al concorso" variant="primary" size="lg" href="/concorso" /></div></div></section>;
 }
 

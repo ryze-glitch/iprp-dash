@@ -1,4 +1,4 @@
-// Anteprima delle proposte: un solo file HTML con dentro tutto. Uso: node build.mjs <uscita.html> [avvio | avvio-varianti | avvio-nuove]
+// Anteprima delle proposte: un solo file HTML con dentro tutto. Uso: node build.mjs <uscita.html> [avvio | avvio-varianti | avvio-nuove | avvio-terze]
 import { build } from "esbuild";
 import fs from "node:fs";
 import path from "node:path";
@@ -29,6 +29,6 @@ const piede = assoluto(t.match(/<footer class="site-footer">[\s\S]*?<\/footer>/)
 const font = leggi("sisfor/fonts.css").replace(/url\('\.\.\/(fonts\/[^']+)'\)/g, (_, f) => `url(data:font/woff2;base64,${fs.readFileSync(path.join(sito, f)).toString("base64")})`);
 const base = t.match(/<style>([\s\S]*?)<\/style>/)[1];
 const astryx = fs.readFileSync(path.join(qui, "node_modules/@astryxdesign/core/dist/astryx.css"), "utf8");
-const css = [font, base, leggi("sisfor/nav.css"), leggi("sisfor/footer.css"), ".navbar-wrapper{opacity:1}", astryx, fs.readFileSync(path.join(qui, "src/stile.css"), "utf8"), process.argv[3] === "avvio-nuove" ? fs.readFileSync(path.join(qui, "src/nuove.css"), "utf8") : ""].join("\n");
+const css = [font, base, leggi("sisfor/nav.css"), leggi("sisfor/footer.css"), ".navbar-wrapper{opacity:1}", astryx, fs.readFileSync(path.join(qui, "src/stile.css"), "utf8"), /^avvio-(nuove|terze)$/.test(process.argv[3]) ? fs.readFileSync(path.join(qui, "src/nuove.css"), "utf8") : "", process.argv[3] === "avvio-terze" ? fs.readFileSync(path.join(qui, "src/terze.css"), "utf8") : ""].join("\n");
 fs.writeFileSync(process.argv[2], `<!DOCTYPE html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Qualifiche, proposte</title><style>${css}</style></head><body>${barra}<div id="radice"></div>${piede}<script>${js}</script><script>${leggi("sisfor/nav.js")}</script></body></html>`);
 console.log((fs.statSync(process.argv[2]).size / 1e6).toFixed(1), "MB");
