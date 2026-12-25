@@ -15,3 +15,4 @@ worker/.wrangler/
 out-area/
 .area-tmp/
 sito-principale/pubblico-qualifiche/
+.hallmark/salt
