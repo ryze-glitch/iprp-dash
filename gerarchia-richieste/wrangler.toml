@@ -1,0 +1,12 @@
+# Sistema vero. I segreti (CODICI, COOKIE_KEY, DISCORD_WEBHOOK, FORM_TOKEN, SHEET_TOKEN, SHEET_URL) sono già su Cloudflare e restano.
+name = "gerarchia-richieste"
+main = "src/worker.js"
+compatibility_date = "2025-01-01"
+workers_dev = true
+
+[vars]
+TASTI = "0" # senza tasti su Discord: si valuta dalla dashboard
+
+[[kv_namespaces]]
+binding = "GERARCHIA_KV"
+id = "27d55438f7884fde8d0f47afe5a75046"

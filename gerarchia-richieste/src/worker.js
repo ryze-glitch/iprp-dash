@@ -153,6 +153,13 @@ export class Dash extends WorkerEntrypoint {
     // Le richieste in attesa si leggono intere: nell'indice manca l'ID Discord.
     return { richieste: await Promise.all(lista.map(async (x) => perDash((x.stato === "attesa" && (await leggi(this.env, x.id))) || x))) };
   }
+  // Ridisegna i messaggi già inviati (dopo un cambio di grafica), senza nuovi tag. Lo stato non cambia.
+  async ridisegna(ids) {
+    return Promise.all(ids.map(async (id) => {
+      const rec = await leggi(this.env, id);
+      return { id, status: rec ? (await aggiorna(this.env, rec, new URL(CONFIG.INDIRIZZO))).status : 404 };
+    }));
+  }
   async valuta(did, id, esito) {
     const nome = CONFIG.VALUTATORI[did];
     if (!nome) return { errore: "riservato" };

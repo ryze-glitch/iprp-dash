@@ -14,3 +14,5 @@ Pubblicando quella vera vanno conservati i segreti e il KV `GERARCHIA_KV`, e le 
 ## Valutare dalla dashboard
 
 La sezione "Richieste Gerarchia" della dash usa l'ingresso interno `Dash` di `src/worker.js` (collegamento tra Worker, non raggiungibile da internet). Chi può valutare lo decide `VALUTATORI`; la stessa lista in `lib/hr.js` serve solo a mostrare la sezione. Pubblicare prima questo Worker, poi la dash.
+
+Sistema vero: `npx wrangler deploy` da questa cartella (`wrangler.toml`, i segreti restano); prova: `-c wrangler.prova.toml`. Online dal 26/12/2026; versione precedente (con i tasti): `1f48ddeb-d858-44fc-a23c-8422bc87c4e7`, si rimette con `npx wrangler rollback <id>`.
