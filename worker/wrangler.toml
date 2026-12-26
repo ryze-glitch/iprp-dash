@@ -36,8 +36,8 @@ binding = "GERARCHIA"
 service = "gerarchia-richieste"
 entrypoint = "Dash"
 
-# Prenotazioni Questura: da attivare solo dopo aver pubblicato prenotazioni/ (altrimenti la dash non si pubblica)
-# [[services]]
-# binding = "PRENOTAZIONI"
-# service = "prenotazioni-questura"
-# entrypoint = "Dash"
+# Prenotazioni Questura: pubblicare prima prenotazioni/ (serve il suo ingresso Dash)
+[[services]]
+binding = "PRENOTAZIONI"
+service = "prenotazioni-questura"
+entrypoint = "Dash"

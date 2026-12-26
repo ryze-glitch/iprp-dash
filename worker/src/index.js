@@ -560,7 +560,7 @@ export default {
         if (!env.PRENOTAZIONI) return errore(503, "Prenotazioni non ancora collegate");
         const chi = { id: s.id, nome: s.nome, ruoli: s.roles };
         const out = body.id ? await env.PRENOTAZIONI.valuta(chi, String(body.id), String(body.esito || "")) : await env.PRENOTAZIONI.elenco(chi);
-        if (out.errore === "riservato") return errore(403, "riservato ai valutatori");
+        if (out.errore === "riservato") return errore(403, "serve il ruolo del servizio");
         return json(out);
       }
       if (url.pathname === "/api/write") {

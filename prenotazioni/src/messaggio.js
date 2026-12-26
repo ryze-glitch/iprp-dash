@@ -62,7 +62,7 @@ export function creaMessaggio(p, { ruoli = [], inviata, versione }) {
     immagini,
     flags: 1 << 15,
     components: [
-      ...(ruoli.length ? [testo(ruoli.map((r) => `<@&${r}>`).join(" "))] : []),
+      ...(ruoli.length ? [testo(ruoli.map((r) => `<@&${r}>`).join("  –  "))] : []),
       {
         type: 17,
         components: [
