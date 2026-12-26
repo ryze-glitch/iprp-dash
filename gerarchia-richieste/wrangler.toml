@@ -10,3 +10,9 @@ TASTI = "0" # senza tasti su Discord: si valuta dalla dashboard
 [[kv_namespaces]]
 binding = "GERARCHIA_KV"
 id = "27d55438f7884fde8d0f47afe5a75046"
+
+# Richieste ricevute e valutate (schema.sql). Nel KV restano solo le immagini.
+[[d1_databases]]
+binding = "DB"
+database_name = "gerarchia-richieste"
+database_id = "0afcd472-4e01-4bed-bd61-e2fd14403a69"

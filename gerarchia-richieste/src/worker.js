@@ -18,6 +18,8 @@ const CONFIG = {
   RUOLO: "991437369125380206",
   GIORNI_COOKIE: 30,
   MAX_TENTATIVI: 5,
+  SECONDI_DOPPIA: 600,
+  QUANTE: 300, // richieste mostrate, dalle ultime
 };
 
 const TIPI = {
@@ -67,16 +69,30 @@ async function nuovaRichiesta(request, env, url) {
   if (did.length < 17 || did.length > 20) did = "";
   const rec = { id: crypto.randomUUID(), tipo, nome, did, username, righe, ts: Math.floor(Date.now() / 1000), stato: "attesa" };
 
-  // RUOLO vuoto (prova): nessun tag. Non impostato (vero): Responsabile Gerarchia.
-  const ruolo = env.RUOLO ?? CONFIG.RUOLO;
-  const res = await discord(`${webhook(env)}?wait=true&with_components=true`, {
-    method: "POST", body: await corpo(env, rec, url, { allowed_mentions: ruolo ? { roles: [ruolo] } : { parse: [] } }),
-  });
-  if (!res.ok) throw new Error(`Discord HTTP ${res.status}: ${await res.text()}`);
-  rec.msgId = (await res.json()).id;
-  await env.GERARCHIA_KV.put(`req:${rec.id}`, JSON.stringify(rec));
-  await indicizza(env, rec);
-  return Response.json({ ok: true, richiesta: rec.id, messaggio: rec.msgId });
+  // Prima si salva, poi si scrive su Discord. Il modulo riprova se non riceve risposta: la stessa richiesta,
+  // ancora in attesa e arrivata da poco, non crea né un'altra riga né un altro messaggio.
+  const impronta = JSON.stringify([tipo, nome, did, username, righe]);
+  const { meta } = await env.DB.prepare(`INSERT INTO richieste (id, ts, stato, impronta, dati) SELECT ?1, ?2, 'attesa', ?3, ?4
+    WHERE NOT EXISTS (SELECT 1 FROM richieste WHERE impronta = ?3 AND stato = 'attesa' AND ts > ?2 - ?5)`)
+    .bind(rec.id, rec.ts, impronta, JSON.stringify(rec), CONFIG.SECONDI_DOPPIA).run();
+  if (!meta.changes) return Response.json({ ok: true, doppia: true });
+
+  // Se Discord non risponde la richiesta resta comunque nella dashboard.
+  try {
+    // RUOLO vuoto (prova): nessun tag. Non impostato (vero): Responsabile Gerarchia.
+    const ruolo = env.RUOLO ?? CONFIG.RUOLO;
+    const res = await discord(`${webhook(env)}?wait=true&with_components=true`, {
+      method: "POST", body: await corpo(env, rec, url, { allowed_mentions: ruolo ? { roles: [ruolo] } : { parse: [] } }),
+    });
+    if (!res.ok) throw new Error(`Discord HTTP ${res.status}: ${await res.text()}`);
+    rec.msgId = (await res.json()).id;
+    // Solo il numero del messaggio: nel frattempo qualcuno può averla già valutata dalla dashboard.
+    await env.DB.prepare("UPDATE richieste SET dati = json_set(dati, '$.msgId', ?) WHERE id = ?").bind(rec.msgId, rec.id).run();
+    return Response.json({ ok: true, richiesta: rec.id, messaggio: rec.msgId });
+  } catch (e) {
+    console.error(e);
+    return Response.json({ ok: true, richiesta: rec.id, discord: e.message });
+  }
 }
 
 // Corpo da mandare a Discord. Le immagini partono allegate: con un indirizzo esterno Discord
@@ -122,32 +138,32 @@ async function registraEsito(env, rec, esito, chi, url) {
     if (f && f.blocco) return f.motivo || "Il foglio ha bloccato l'approvazione";
     if (f) {
       rec.foglio = { ok: !!f.ok, motivo: f.motivo || "", note: f.note || "", matricola: f.matricola || "" };
-      await env.GERARCHIA_KV.put(`req:${rec.id}`, JSON.stringify(rec));
+      await salva(env, rec);
     }
   }
   rec.stato = esito;
   rec.vts = Math.floor(Date.now() / 1000);
   rec.val = chi.nome;
   rec.valId = chi.id;
-  const res = await aggiorna(env, rec, url);
-  if (!res.ok) {
+  const res = rec.msgId ? await aggiorna(env, rec, url) : null;
+  if (!res) rec.senzaMessaggio = true;
+  else if (!res.ok) {
     const testo = await res.text();
     // Messaggio cancellato da Discord (10008): la valutazione vale lo stesso.
     if (!testo.includes("10008")) throw new Error(`Discord HTTP ${res.status}: ${testo}`);
     rec.senzaMessaggio = true;
   }
-  await env.GERARCHIA_KV.put(`req:${rec.id}`, JSON.stringify(rec));
-  await indicizza(env, rec);
+  await salva(env, rec);
   return "";
 }
 
 // Ingresso per la dashboard: si raggiunge solo con il collegamento tra Worker, mai da internet.
 // La dashboard passa l'ID Discord della sessione; chi può valutare lo decide VALUTATORI.
+const foglioBreve = ({ foglio }) => ({ foglio: foglio ? (foglio.ok ? "ok" : "manuale") : null, fnote: foglio ? foglio.note || foglio.motivo || "" : "" });
 const perDash = (rec) => ({
   id: rec.id, tipo: rec.tipo, titolo: TITOLI[rec.tipo], nome: nomeProprio(rec.nome || ""), did: rec.did || "", ts: rec.ts, stato: rec.stato,
   vts: rec.vts || null, val: rec.val ? nomeProprio(rec.val) : "",
-  foglio: typeof rec.foglio === "string" ? rec.foglio : rec.foglio ? (rec.foglio.ok ? "ok" : "manuale") : null,
-  fnote: rec.fnote ?? (rec.foglio ? rec.foglio.note || rec.foglio.motivo || "" : ""),
+  ...foglioBreve(rec),
   senzaMessaggio: !!rec.senzaMessaggio,
   ...dettagli(rec),
 });
@@ -155,9 +171,7 @@ const perDash = (rec) => ({
 export class Dash extends WorkerEntrypoint {
   async elenco(did) {
     if (!CONFIG.VALUTATORI[did]) return { errore: "riservato" };
-    const lista = (await this.env.GERARCHIA_KV.get("indice", "json")) || [];
-    // Le richieste in attesa si leggono intere: nell'indice manca l'ID Discord.
-    return { richieste: await Promise.all(lista.map(async (x) => perDash((x.stato === "attesa" && (await leggi(this.env, x.id))) || x))) };
+    return { richieste: (await elencoRichieste(this.env)).map(perDash) };
   }
   // Ridisegna i messaggi già inviati (dopo un cambio di grafica), senza nuovi tag. Lo stato non cambia.
   async ridisegna(ids) {
@@ -200,12 +214,11 @@ async function eseguiValutazione(request, env, url) {
   let chi = await cookieValido(request, env);
   if (!chi) {
     const ip = request.headers.get("CF-Connecting-IP") || "?";
-    const chiave = `tentativi:${ip}`;
-    const tentativi = parseInt((await env.GERARCHIA_KV.get(chiave)) || "0", 10);
+    const tentativi = await codiciSbagliati(env, ip);
     if (tentativi >= CONFIG.MAX_TENTATIVI) return pagina("Troppi tentativi", "<p>Hai sbagliato il codice troppe volte. Riprova tra 15 minuti.</p>", 429);
     chi = valutatoreDaCodice(env, String(form.get("pin") || ""));
     if (!chi) {
-      await env.GERARCHIA_KV.put(chiave, String(tentativi + 1), { expirationTtl: 900 });
+      await segnaSbagliato(env, ip, tentativi + 1);
       return pagina("Codice errato", riepilogo(rec) + `<p class="err">Codice errato. Tentativi rimasti: ${CONFIG.MAX_TENTATIVI - tentativi - 1}</p>` + modulo(rec, esito, true), 403);
     }
     headers.append("Set-Cookie", `valutatore=${await creaCookie(env, chi.id)}; Path=/; Max-Age=${CONFIG.GIORNI_COOKIE * 86400}; HttpOnly; Secure; SameSite=Lax`);
@@ -235,13 +248,17 @@ async function rigenera(request, env, url) {
   return Response.json(esiti);
 }
 
-async function indicizza(env, rec) {
-  const lista = (await env.GERARCHIA_KV.get("indice", "json")) || [];
-  const voce = { id: rec.id, tipo: rec.tipo, nome: rec.nome, righe: rec.righe, ts: rec.ts, stato: rec.stato, vts: rec.vts || null, val: rec.val || null, foglio: rec.foglio ? (rec.foglio.ok ? "ok" : "manuale") : null, fnote: rec.foglio ? (rec.foglio.note || rec.foglio.motivo || "") : "" };
-  const i = lista.findIndex((x) => x.id === rec.id);
-  if (i >= 0) lista[i] = voce; else lista.unshift(voce);
-  await env.GERARCHIA_KV.put("indice", JSON.stringify(lista.slice(0, 300)));
+// Le ultime richieste, dalla più recente; quelle in attesa ci sono sempre tutte.
+async function elencoRichieste(env) {
+  const { results } = await env.DB.prepare("SELECT dati FROM richieste ORDER BY stato = 'attesa' DESC, ts DESC LIMIT ?").bind(CONFIG.QUANTE).all();
+  return results.map((r) => JSON.parse(r.dati)).sort((a, b) => b.ts - a.ts);
 }
+
+const salva = (env, rec) => env.DB.prepare("UPDATE richieste SET stato = ?, dati = ? WHERE id = ?").bind(rec.stato, JSON.stringify(rec), rec.id).run();
+
+const adesso = () => Math.floor(Date.now() / 1000);
+const codiciSbagliati = async (env, ip) => (await env.DB.prepare("SELECT n FROM tentativi WHERE ip = ? AND scade > ?").bind(ip, adesso()).first("n")) || 0;
+const segnaSbagliato = (env, ip, n) => env.DB.prepare("INSERT OR REPLACE INTO tentativi (ip, n, scade) VALUES (?, ?, ?)").bind(ip, n, adesso() + 900).run();
 
 async function paginaLog(request, env, url) {
   const headers = new Headers({ "Content-Type": "text/html; charset=utf-8" });
@@ -250,21 +267,20 @@ async function paginaLog(request, env, url) {
     if (request.method === "POST") {
       const pin = String((await request.formData()).get("pin") || "");
       const ip = request.headers.get("CF-Connecting-IP") || "?";
-      const chiave = `tentativi:${ip}`;
-      const tentativi = parseInt((await env.GERARCHIA_KV.get(chiave)) || "0", 10);
+      const tentativi = await codiciSbagliati(env, ip);
       if (tentativi >= CONFIG.MAX_TENTATIVI) return pagina("Troppi tentativi", "<p class=\"nota\">Hai sbagliato il codice troppe volte. Riprova tra 15 minuti.</p>", 429);
       const chi = valutatoreDaCodice(env, pin);
       if (chi) {
         return new Response(null, { status: 303, headers: { Location: "/log", "Set-Cookie": `valutatore=${await creaCookie(env, chi.id)}; Path=/; Max-Age=${CONFIG.GIORNI_COOKIE * 86400}; HttpOnly; Secure; SameSite=Lax` } });
       }
-      await env.GERARCHIA_KV.put(chiave, String(tentativi + 1), { expirationTtl: 900 });
+      await segnaSbagliato(env, ip, tentativi + 1);
       errore = `<p class="err">Codice errato. Tentativi rimasti: ${CONFIG.MAX_TENTATIVI - tentativi - 1}</p>`;
     }
     return pagina("Registro valutazioni", `<p class="nota" style="margin-top:6px">Area riservata. Inserisci il codice del valutatore per consultare il registro.</p>${errore}
 <form method="post" action="/log"><label for="pin">Codice del valutatore</label><input id="pin" name="pin" type="password" inputmode="numeric" autocomplete="current-password" required autofocus><button class="si" type="submit">Accedi al registro</button></form>`, errore ? 403 : 200);
   }
 
-  const lista = (await env.GERARCHIA_KV.get("indice", "json")) || [];
+  const lista = (await elencoRichieste(env)).map((x) => ({ ...x, ...foglioBreve(x) }));
   const filtro = url.searchParams.get("stato") || "";
   const q = (url.searchParams.get("q") || "").trim().toLowerCase();
   const conta = (st) => lista.filter((x) => x.stato === st).length;
@@ -373,7 +389,8 @@ footer{padding:14px 20px 22px;text-align:center;font-size:12px;color:var(--muted
 
 async function leggi(env, id) {
   if (!id || !/^[0-9a-f-]{36}$/.test(id)) return null;
-  return await env.GERARCHIA_KV.get(`req:${id}`, "json");
+  const dati = await env.DB.prepare("SELECT dati FROM richieste WHERE id = ?").bind(id).first("dati");
+  return dati ? JSON.parse(dati) : null;
 }
 
 async function firma(env, testo) {

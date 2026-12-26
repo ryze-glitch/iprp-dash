@@ -11,3 +11,8 @@ TASTI = "0" # senza tasti: le richieste si valuteranno dalla dashboard
 [[kv_namespaces]]
 binding = "GERARCHIA_KV"
 id = "e6d5d55650ee4757ae46c91414019167"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "gerarchia-prova"
+database_id = "1aa3bc38-6ebb-4323-8e13-20a32787301a"
