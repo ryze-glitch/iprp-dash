@@ -4,7 +4,7 @@ Codice del Worker Cloudflare `gerarchia-richieste`. Online c'è ancora la **v1.3
 Qui c'è la **v2.0.0** con il nuovo messaggio in Components V2, per ora pubblicata solo come copia di prova.
 
 - `src/worker.js`: richieste, valutazione, registro. `src/messaggio.js`: il messaggio Discord.
-- `immagini/`: `genera.mjs`, poi `ripassa.py`, poi `carica.sh <id KV>`. Se cambiano, aumentare `IMMAGINI` in `messaggio.js`.
+- `immagini/`: `genera.mjs`, poi `ripassa.py`, poi `carica.sh <id KV>`. Partono allegate a ogni messaggio.
 - `wrangler.prova.toml`: copia di prova `gerarchia-richieste-prova` (server test, registro suo, nessun collegamento al foglio, nessun tag).
 - `design-fascia-scura/`, `design-moderno/`: versioni di riferimento.
 

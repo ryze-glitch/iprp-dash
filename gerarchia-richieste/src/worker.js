@@ -1,5 +1,5 @@
 import { STEMMA_B64 } from "./stemma.js";
-import { creaMessaggio, inModifica } from "./messaggio.js";
+import { creaMessaggio } from "./messaggio.js";
 
 const CONFIG = {
   VALUTATORE_NOME: "GABRIEL MARTINELLI",
@@ -39,8 +39,6 @@ export default {
       if (url.pathname === "/valuta" && request.method === "GET") return await paginaValuta(request, env, url);
       if (url.pathname === "/valuta" && request.method === "POST") return await eseguiValutazione(request, env, url);
       if (url.pathname === "/stemma.png") return new Response(stemmaBytes(), { headers: { "Content-Type": "image/png", "Cache-Control": "public, max-age=86400" } });
-      const img = url.pathname.match(/^\/img\/([a-z-]{1,60})\.png$/);
-      if (img) return await immagine(env, img[1]);
       return pagina("Sistema di Gestione Gerarchia", "<p>Servizio attivo.</p>");
     } catch (e) {
       return pagina("Errore", `<p>Si è verificato un errore: ${esc(e.message)}</p>`, 500);
@@ -69,8 +67,7 @@ async function nuovaRichiesta(request, env, url) {
   // RUOLO vuoto (prova): nessun tag. Non impostato (vero): Responsabile Gerarchia.
   const ruolo = env.RUOLO ?? CONFIG.RUOLO;
   const res = await discord(`${webhook(env)}?wait=true&with_components=true`, {
-    method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ ...messaggio(rec, env, url), allowed_mentions: ruolo ? { roles: [ruolo] } : { parse: [] } }),
+    method: "POST", body: await corpo(env, rec, url, { allowed_mentions: ruolo ? { roles: [ruolo] } : { parse: [] } }),
   });
   if (!res.ok) throw new Error(`Discord HTTP ${res.status}: ${await res.text()}`);
   rec.msgId = (await res.json()).id;
@@ -79,14 +76,23 @@ async function nuovaRichiesta(request, env, url) {
   return Response.json({ ok: true, richiesta: rec.id, messaggio: rec.msgId });
 }
 
-const messaggio = (rec, env, url) => creaMessaggio(rec, { origin: url.origin, ruolo: env.RUOLO ?? CONFIG.RUOLO, data: dataItaliana(rec.ts).replace(" - ", ", ") });
-
-// Immagini del messaggio, caricate nel KV da immagini/carica.sh
-async function immagine(env, nome) {
-  const dati = await env.GERARCHIA_KV.get(`img:${nome}`, "arrayBuffer");
-  if (!dati) return new Response("Immagine non trovata", { status: 404 });
-  return new Response(dati, { headers: { "Content-Type": "image/png", "Cache-Control": "public, max-age=31536000, immutable" } });
+// Corpo da mandare a Discord. Le immagini partono allegate: con un indirizzo esterno Discord
+// mostra il messaggio prima di averle scaricate, e i riquadri restano vuoti.
+async function corpo(env, rec, url, extra) {
+  const { immagini, ...msg } = creaMessaggio(rec, { origin: url.origin, ruolo: env.RUOLO ?? CONFIG.RUOLO, data: dataItaliana(rec.ts).replace(" - ", ", ") });
+  const file = await Promise.all(immagini.map((n) => env.GERARCHIA_KV.get(`img:${n}`, "arrayBuffer")));
+  const manca = immagini.filter((_, i) => !file[i]);
+  if (manca.length) throw new Error(`Immagini non caricate: ${manca.join(", ")}`);
+  const fd = new FormData();
+  fd.append("payload_json", JSON.stringify({ ...msg, attachments: immagini.map((n, id) => ({ id, filename: `${n}.png` })), ...extra }));
+  file.forEach((dati, i) => fd.append(`files[${i}]`, new Blob([dati], { type: "image/png" }), `${immagini[i]}.png`));
+  return fd;
 }
+
+// content ed embeds vuoti: così si convertono anche i messaggi inviati col vecchio formato.
+const aggiorna = async (env, rec, url) => discord(`${webhook(env)}/messages/${rec.msgId}?with_components=true`, {
+  method: "PATCH", body: await corpo(env, rec, url, { content: null, embeds: [], allowed_mentions: { parse: [] } }),
+});
 
 async function paginaValuta(request, env, url) {
   const rec = await leggi(env, url.searchParams.get("r"));
@@ -137,11 +143,7 @@ async function eseguiValutazione(request, env, url) {
   rec.vts = Math.floor(Date.now() / 1000);
   rec.val = chi.nome;
   rec.valId = chi.id;
-  const res = await discord(`${webhook(env)}/messages/${rec.msgId}?with_components=true`, {
-    method: "PATCH",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(inModifica(messaggio(rec, env, url))),
-  });
+  const res = await aggiorna(env, rec, url);
   if (!res.ok) throw new Error(`Discord HTTP ${res.status}: ${await res.text()}`);
   await env.GERARCHIA_KV.put(`req:${rec.id}`, JSON.stringify(rec));
   await indicizza(env, rec);
@@ -159,9 +161,7 @@ async function rigenera(request, env, url) {
   for (const id of richieste || []) {
     const rec = await leggi(env, id);
     if (!rec) { esiti.push({ id, ok: false }); continue; }
-    const res = await discord(`${webhook(env)}/messages/${rec.msgId}?with_components=true`, {
-      method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(inModifica(messaggio(rec, env, url))),
-    });
+    const res = await aggiorna(env, rec, url);
     esiti.push({ id, ok: res.ok, status: res.status });
   }
   return Response.json(esiti);

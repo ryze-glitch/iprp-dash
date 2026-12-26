@@ -1,5 +1,4 @@
-// Messaggio Discord in Components V2. Le immagini stanno nel KV e si servono da /img/<nome>.png.
-const IMMAGINI = "3"; // da aumentare quando cambiano le immagini: Discord le tiene in memoria
+// Messaggio Discord in Components V2. `immagini`: i nomi dei file da allegare (nel KV, img:<nome>).
 
 const TITOLI = {
   inserimento: "Inserimento in Gerarchia",
@@ -45,10 +44,11 @@ function campi(rec, val) {
 export function creaMessaggio(rec, { origin, ruolo, data }) {
   const val = (re) => (rec.righe.find(([k]) => re.test(k)) || [])[1] || "";
   const link = (e) => `${origin}/valuta?r=${rec.id}&e=${e}`;
-  const img = (nome) => ({ url: `${origin}/img/${nome}.png?v=${IMMAGINI}` });
+  const img = (nome) => ({ url: `attachment://${nome}.png` });
   const titolo = TITOLI[rec.tipo];
   const nome = rec.nome ? pulito(nomeProprio(rec.nome)) : "—";
   const mini = quadratino(rec, val);
+  const fascia = `fascia-${rec.tipo}-${rec.stato}`;
 
   const righe = [
     `-# Richiedente\n**${nome}**${rec.did ? `  <@${rec.did}>` : ""}`,
@@ -62,7 +62,7 @@ export function creaMessaggio(rec, { origin, ruolo, data }) {
   const riquadro = {
     type: 17,
     components: [
-      { type: 12, items: [{ media: img(`fascia-${rec.tipo}-${rec.stato}`), description: `${titolo}: ${STATI[rec.stato]}` }] },
+      { type: 12, items: [{ media: img(fascia), description: `${titolo}: ${STATI[rec.stato]}` }] },
       { type: 9, components: [testo(righe)], accessory: { type: 11, media: img(mini), description: mini.replace(/^(grado|giorno)-/, "").replace(/-/g, " ") } },
       { type: 14, divider: true, spacing: 1 },
       { type: 1, components: tasti },
@@ -70,8 +70,5 @@ export function creaMessaggio(rec, { origin, ruolo, data }) {
     ]
   };
   // Nei Components V2 "content" non esiste: il tag al ruolo è un testo sopra il riquadro.
-  return { flags: 1 << 15, components: [...(ruolo ? [testo(`<@&${ruolo}>`)] : []), riquadro] };
+  return { immagini: [fascia, mini], flags: 1 << 15, components: [...(ruolo ? [testo(`<@&${ruolo}>`)] : []), riquadro] };
 }
-
-// In modifica vanno svuotati i campi del vecchio formato, così anche i messaggi già inviati si convertono.
-export const inModifica = (m) => ({ ...m, content: null, embeds: [], attachments: [], allowed_mentions: { parse: [] } });
