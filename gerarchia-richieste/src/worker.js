@@ -1,4 +1,5 @@
 import { STEMMA_B64 } from "./stemma.js";
+import { creaMessaggio, inModifica } from "./messaggio.js";
 
 const CONFIG = {
   VALUTATORE_NOME: "GABRIEL MARTINELLI",
@@ -10,22 +11,16 @@ const CONFIG = {
     "1249738701081153658": "SIMONE BRIGHELLA",
     "991995502998605875": "NICOLO' BRIGHELLA",
   },
-  VERSIONE: "v1.3.1",
-  COLORI: { attesa: 0xc99700, approvata: 0x23a55a, respinta: 0xda373c },
-  EMOJI_APPROVA_PER_SERVER: {},
-  EMOJI_APPROVA_RISERVA: { name: "✅" },
+  VERSIONE: "v2.0.0",
   RUOLO: "991437369125380206",
-  COLORE: 4829944,
-  FIRMA: "Sistema di Gestione Gerarchia  |  by Ryze",
-  FIRMA_FOTO: "https://i.imgur.com/6UB4lHp.png",
   GIORNI_COOKIE: 30,
   MAX_TENTATIVI: 5,
 };
 
 const TIPI = {
-  inserimento: { titolo: "📝  -  Richiesta Inserimento in Gerarchia", oggetto: "Inserimento in Gerarchia" },
-  qualifica: { titolo: "⏫  -  Richiesta Aggiornamento Qualifica", oggetto: "Aggiornamento Qualifica" },
-  giorno: { titolo: "📅  -  Richiesta Modifica Giorno Libero", oggetto: "Modifica Giorno Libero" },
+  inserimento: { oggetto: "Inserimento in Gerarchia" },
+  qualifica: { oggetto: "Aggiornamento Qualifica" },
+  giorno: { oggetto: "Modifica Giorno Libero" },
 };
 
 const STATI = {
@@ -44,6 +39,8 @@ export default {
       if (url.pathname === "/valuta" && request.method === "GET") return await paginaValuta(request, env, url);
       if (url.pathname === "/valuta" && request.method === "POST") return await eseguiValutazione(request, env, url);
       if (url.pathname === "/stemma.png") return new Response(stemmaBytes(), { headers: { "Content-Type": "image/png", "Cache-Control": "public, max-age=86400" } });
+      const img = url.pathname.match(/^\/img\/([a-z-]{1,60})\.png$/);
+      if (img) return await immagine(env, img[1]);
       return pagina("Sistema di Gestione Gerarchia", "<p>Servizio attivo.</p>");
     } catch (e) {
       return pagina("Errore", `<p>Si è verificato un errore: ${esc(e.message)}</p>`, 500);
@@ -69,15 +66,12 @@ async function nuovaRichiesta(request, env, url) {
   if (did.length < 17 || did.length > 20) did = "";
   const rec = { id: crypto.randomUUID(), tipo, nome, did, username, righe, ts: Math.floor(Date.now() / 1000), stato: "attesa" };
 
-  const fd = new FormData();
-  fd.append("payload_json", JSON.stringify({
-    content: `<@&${CONFIG.RUOLO}>`,
-    ...creaMessaggio(rec, url.origin, await serverWebhook(env)),
-    attachments: [{ id: 0, filename: "stemma.png" }],
-    allowed_mentions: { roles: [CONFIG.RUOLO] },
-  }));
-  fd.append("files[0]", new Blob([stemmaBytes()], { type: "image/png" }), "stemma.png");
-  const res = await discord(`${webhook(env)}?wait=true&with_components=true`, { method: "POST", body: fd });
+  // RUOLO vuoto (prova): nessun tag. Non impostato (vero): Responsabile Gerarchia.
+  const ruolo = env.RUOLO ?? CONFIG.RUOLO;
+  const res = await discord(`${webhook(env)}?wait=true&with_components=true`, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ ...messaggio(rec, env, url), allowed_mentions: ruolo ? { roles: [ruolo] } : { parse: [] } }),
+  });
   if (!res.ok) throw new Error(`Discord HTTP ${res.status}: ${await res.text()}`);
   rec.msgId = (await res.json()).id;
   await env.GERARCHIA_KV.put(`req:${rec.id}`, JSON.stringify(rec));
@@ -85,40 +79,13 @@ async function nuovaRichiesta(request, env, url) {
   return Response.json({ ok: true, richiesta: rec.id, messaggio: rec.msgId });
 }
 
-function creaMessaggio(rec, origin, server) {
-  const emojiApprova = CONFIG.EMOJI_APPROVA_PER_SERVER[server] || CONFIG.EMOJI_APPROVA_RISERVA;
-  const t = TIPI[rec.tipo];
-  const nome = rec.nome ? rec.nome.toUpperCase() : "—";
-  const righe = [
-    `- **${nome}${rec.did ? ` │ <@${rec.did}>` : ""}**`,
-    ...rec.righe.map(([k, v]) => `- ${k.replace(/\s*│\s*/, " \u00a0").replace(/:?\s*$/, ":")} **${v}**`),
-    "\u2800",
-    `> -# **Data Richiesta: ${dataItaliana(rec.ts)}**`,
-    `> -# **Stato: ${STATI[rec.stato]}**`,
-  ];
-  righe.push("\u2800");
-  const chiusa = rec.stato !== "attesa";
-  const link = (e) => `${origin}/valuta?r=${rec.id}&e=${e}`;
-  const embed = {
-    author: { name: CONFIG.FIRMA, icon_url: CONFIG.FIRMA_FOTO },
-    title: t.titolo,
-    description: righe.join("\n"),
-    color: CONFIG.COLORI[rec.stato],
-    thumbnail: { url: "attachment://stemma.png" },
-  };
-  embed.footer = { text: rec.did ? `ID Discord: ${rec.did} \u00a0│ ${CONFIG.VERSIONE}` : CONFIG.VERSIONE };
-  return {
-    embeds: [embed],
-    components: [{
-      type: 1,
-      components: chiusa
-        ? [{ type: 2, style: 5, emoji: rec.stato === "approvata" ? emojiApprova : { name: "❌" }, label: `│ ${rec.stato === "approvata" ? "Approvata" : "Respinta"} da: ${rec.val || CONFIG.VALUTATORE_NOME}`, url: link(rec.stato), disabled: true }]
-        : [
-            { type: 2, style: 5, label: "Approva", emoji: emojiApprova, url: link("approvata") },
-            { type: 2, style: 5, label: "Respingi", emoji: { name: "❌" }, url: link("respinta") },
-          ],
-    }],
-  };
+const messaggio = (rec, env, url) => creaMessaggio(rec, { origin: url.origin, ruolo: env.RUOLO ?? CONFIG.RUOLO, data: dataItaliana(rec.ts).replace(" - ", ", ") });
+
+// Immagini del messaggio, caricate nel KV da immagini/carica.sh
+async function immagine(env, nome) {
+  const dati = await env.GERARCHIA_KV.get(`img:${nome}`, "arrayBuffer");
+  if (!dati) return new Response("Immagine non trovata", { status: 404 });
+  return new Response(dati, { headers: { "Content-Type": "image/png", "Cache-Control": "public, max-age=31536000, immutable" } });
 }
 
 async function paginaValuta(request, env, url) {
@@ -173,7 +140,7 @@ async function eseguiValutazione(request, env, url) {
   const res = await discord(`${webhook(env)}/messages/${rec.msgId}?with_components=true`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(creaMessaggio(rec, url.origin, await serverWebhook(env))),
+    body: JSON.stringify(inModifica(messaggio(rec, env, url))),
   });
   if (!res.ok) throw new Error(`Discord HTTP ${res.status}: ${await res.text()}`);
   await env.GERARCHIA_KV.put(`req:${rec.id}`, JSON.stringify(rec));
@@ -193,7 +160,7 @@ async function rigenera(request, env, url) {
     const rec = await leggi(env, id);
     if (!rec) { esiti.push({ id, ok: false }); continue; }
     const res = await discord(`${webhook(env)}/messages/${rec.msgId}?with_components=true`, {
-      method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(creaMessaggio(rec, url.origin, await serverWebhook(env))),
+      method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(inModifica(messaggio(rec, env, url))),
     });
     esiti.push({ id, ok: res.ok, status: res.status });
   }
@@ -373,18 +340,6 @@ function uguali(a, b) {
   let d = 0;
   for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
   return d === 0;
-}
-
-async function serverWebhook(env) {
-  const chiave = `server:${webhook(env).split("/")[5]}`;
-  let id = await env.GERARCHIA_KV.get(chiave);
-  if (!id) {
-    const res = await fetch(webhook(env));
-    if (!res.ok) return "";
-    id = (await res.json()).guild_id || "";
-    if (id) await env.GERARCHIA_KV.put(chiave, id);
-  }
-  return id;
 }
 
 function webhook(env) {

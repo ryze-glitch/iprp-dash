@@ -1,0 +1,12 @@
+# Copia di prova: canale del server test, registro separato, NESSUN collegamento al foglio della Gerarchia.
+name = "gerarchia-richieste-prova"
+main = "src/worker.js"
+compatibility_date = "2025-01-01"
+workers_dev = true
+
+[vars]
+RUOLO = ""
+
+[[kv_namespaces]]
+binding = "GERARCHIA_KV"
+id = "e6d5d55650ee4757ae46c91414019167"

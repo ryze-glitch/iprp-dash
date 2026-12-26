@@ -1,8 +1,12 @@
 # Gerarchia: richieste su Discord
 
-Copia del codice del Worker Cloudflare `gerarchia-richieste` (v1.3.1, ripresa da quella online il 26/12/2026).
+Codice del Worker Cloudflare `gerarchia-richieste`. Online c'è ancora la **v1.3.1**, ripresa il 26/12/2026 e conservata nel primo commit di questa cartella.
+Qui c'è la **v2.0.0** con il nuovo messaggio in Components V2, per ora pubblicata solo come copia di prova.
 
-- `src/worker.js`, `src/stemma.js`: identici a quelli online.
+- `src/worker.js`: richieste, valutazione, registro. `src/messaggio.js`: il messaggio Discord.
+- `immagini/`: `genera.mjs`, poi `ripassa.py`, poi `carica.sh <id KV>`. Se cambiano, aumentare `IMMAGINI` in `messaggio.js`.
+- `wrangler.prova.toml`: copia di prova `gerarchia-richieste-prova` (server test, registro suo, nessun collegamento al foglio, nessun tag).
+- `design-fascia-scura/`, `design-moderno/`: versioni di riferimento.
 
 Codici, webhook e collegamento al foglio sono segreti salvati su Cloudflare: non vanno messi qui.
-Se si ripubblica, vanno conservati i segreti e il KV `GERARCHIA_KV`.
+Pubblicando quella vera vanno conservati i segreti e il KV `GERARCHIA_KV`, e le immagini vanno caricate prima in quel KV.
