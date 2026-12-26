@@ -1,5 +1,5 @@
 // Messaggio Discord in Components V2. Le immagini stanno nel KV e si servono da /img/<nome>.png.
-const IMMAGINI = "2"; // da aumentare quando cambiano le immagini: Discord le tiene in memoria
+const IMMAGINI = "3"; // da aumentare quando cambiano le immagini: Discord le tiene in memoria
 
 const TITOLI = {
   inserimento: "Inserimento in Gerarchia",
