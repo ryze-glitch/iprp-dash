@@ -6,6 +6,7 @@ workers_dev = true
 
 [vars]
 RUOLO = ""
+TASTI = "0" # senza tasti: le richieste si valuteranno dalla dashboard
 
 [[kv_namespaces]]
 binding = "GERARCHIA_KV"

@@ -80,7 +80,7 @@ async function nuovaRichiesta(request, env, url) {
 // Corpo da mandare a Discord. Le immagini partono allegate: con un indirizzo esterno Discord
 // mostra il messaggio prima di averle scaricate, e i riquadri restano vuoti.
 async function corpo(env, rec, url, extra) {
-  const { immagini, ...msg } = creaMessaggio(rec, { origin: url.origin, ruolo: env.RUOLO ?? CONFIG.RUOLO, data: dataItaliana(rec.ts).replace(" - ", ", "), versione: CONFIG.VERSIONE });
+  const { immagini, ...msg } = creaMessaggio(rec, { origin: url.origin, ruolo: env.RUOLO ?? CONFIG.RUOLO, data: dataItaliana(rec.ts).replace(" - ", ", "), versione: CONFIG.VERSIONE, tasti: env.TASTI !== "0" });
   const leggiImg = (n) => env.GERARCHIA_KV.get(`img:${n}`, "arrayBuffer");
   const file = await Promise.all(immagini.map((n) => {
     const [, prima, dopo] = n.match(/^cambio_(.+)_(.+)$/) || [];

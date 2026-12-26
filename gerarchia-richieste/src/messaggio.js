@@ -48,7 +48,7 @@ function campi(rec, val) {
   return [["Qualifica Ricoperta", val(/qualifica/i), true], ["Giorno Libero", val(/giorno/i), true]];
 }
 
-export function creaMessaggio(rec, { origin, ruolo, data, versione }) {
+export function creaMessaggio(rec, { origin, ruolo, data, versione, tasti = true }) {
   const val = (re) => (rec.righe.find(([k]) => re.test(k)) || [])[1] || "";
   const link = (e) => `${origin}/valuta?r=${rec.id}&e=${e}`;
   const img = (nome) => ({ url: `attachment://${nome}.png` });
@@ -63,10 +63,11 @@ export function creaMessaggio(rec, { origin, ruolo, data, versione }) {
 
   const righe = [
     `-# Richiedente\n**${nome}**${rec.did ? `  –  <@${rec.did}>` : ""}`,
-    ...voci.map(([k, v, nuovo]) => `-# ${k}\n${!v ? "—" : nuovo ? `**${pulito(v)}**` : pulito(v)}`)
+    ...voci.map(([k, v, nuovo]) => `-# ${k}\n${!v ? "—" : nuovo ? `**${pulito(v)}**` : pulito(v)}`),
+    ...(!tasti && rec.stato !== "attesa" ? [`-# ${STATI[rec.stato]} da\n**${pulito(nomeProprio(rec.val || "—"))}**`] : [])
   ].join("\n");
 
-  const tasti = rec.stato === "attesa"
+  const bottoni = rec.stato === "attesa"
     ? [bottone("Approva", link("approvata")), bottone("Respingi", link("respinta"))]
     : [bottone(`${STATI[rec.stato]} da ${nomeProprio(rec.val || "—")}`, link(rec.stato), true)];
 
@@ -78,7 +79,7 @@ export function creaMessaggio(rec, { origin, ruolo, data, versione }) {
         ? [{ type: 9, components: [testo(righe)], accessory: { type: 11, media: img(figure), description: voci[0][1].slice(0, 200) || "Stemma" } }]
         : [testo(righe), { type: 12, items: [{ media: img(figure), description: `Prima: ${voci[0][1]}. Dopo: ${voci[1][1]}`.slice(0, 200) }] }]),
       { type: 14, divider: true, spacing: 1 },
-      { type: 1, components: tasti },
+      ...(tasti ? [{ type: 1, components: bottoni }] : []),
       testo(`-# ${[data, rec.did && `ID ${rec.did}`, versione].filter(Boolean).join("  │  ")}`)
     ]
   };
