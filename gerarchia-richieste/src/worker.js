@@ -268,7 +268,7 @@ async function paginaLog(request, env, url) {
   }).join("");
   const corpo = `<div class="tabs">${tab("", "Tutte", lista.length)}${tab("attesa", "In attesa", conta("attesa"))}${tab("approvata", "Approvate", conta("approvata"))}${tab("respinta", "Respinte", conta("respinta"))}
 <form method="get" action="/log" class="cerca">${filtro ? `<input type="hidden" name="stato" value="${esc(filtro)}">` : ""}<input type="search" name="q" value="${esc(q)}" placeholder="Cerca per nome e cognome"></form></div>
-${visibili.length ? `<div class="scroll"><table class="log"><thead><tr><th>Ricevuta il</th><th>Richiesta</th><th>Richiedente</th><th>Dettaglio</th><th>Esito</th><th>Valutata da</th><th>Foglio</th></tr></thead><tbody>${righe}</tbody></table></div>` : `<p class="nota">Nessuna richiesta trovata.</p>`}`;
+${visibili.length ? `<div class="scroll"><table class="log"><thead><tr><th>Ricevuta il</th><th>Richiesta</th><th>Operatore Richiedente</th><th>Dettaglio</th><th>Esito</th><th>Valutata da</th><th>Foglio</th></tr></thead><tbody>${righe}</tbody></table></div>` : `<p class="nota">Nessuna richiesta trovata.</p>`}`;
   return new Response(paginaHtml("Registro valutazioni", corpo, true), { status: 200, headers });
 }
 
@@ -286,7 +286,7 @@ function timbro(rec) {
 
 function riepilogo(rec) {
   const t = TIPI[rec.tipo];
-  const righe = [["Richiedente", rec.nome || "—"], ...rec.righe.map(([k, v]) => [k.replace(/^[^│]*│\s*/, "").replace(/:\s*$/, ""), corretto(v)])];
+  const righe = [["Operatore Richiedente", rec.nome || "—"], ...rec.righe.map(([k, v]) => [k.replace(/^[^│]*│\s*/, "").replace(/:\s*$/, ""), corretto(v)])];
   return `<p class="pratica">Pratica n. ${esc(rec.id.slice(0, 8).toUpperCase())} &middot; ricevuta il ${dataItaliana(rec.ts)}</p>
 <h2>${esc(t.oggetto)}</h2>
 <dl>${righe.map(([k, v]) => `<div class="r"><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>`;

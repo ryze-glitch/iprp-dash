@@ -71,7 +71,7 @@ export function creaMessaggio(rec, { origin, ruolo, data, versione, tasti = true
   const figure = rec.tipo === "inserimento" ? prima : `cambio_${prima}_${dopo}`;
 
   const righe = [
-    `-# Richiedente\n**${nome}**${rec.did ? `  –  <@${rec.did}>` : ""}`,
+    `-# Operatore Richiedente\n**${nome}**${rec.did ? `  –  <@${rec.did}>` : ""}`,
     ...voci.map(([k, v, nuovo]) => `-# ${k}\n${!v ? "—" : nuovo ? `**${pulito(v)}**` : pulito(v)}`)
   ].join("\n");
 
