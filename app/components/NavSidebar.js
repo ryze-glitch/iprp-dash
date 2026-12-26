@@ -45,6 +45,7 @@ const MAIN = [
 
 const RESERVED = [
   { view: "hr", label: "Risorse Umane", Icon: Briefcase, beta: true },
+  { view: "richieste", label: "Richieste Gerarchia", Icon: ClipboardList, beta: true },
   { view: "investigativa", label: "Investigativa", Icon: Search },
   { view: "promozioni", label: "Promozioni", Icon: TrendingUp },
   { view: "statistiche", label: "Statistiche", Icon: BarChart3 },

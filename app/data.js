@@ -56,6 +56,13 @@ export const services = [
   },
   {
     category: "personale",
+    icon: "ClipboardList",
+    title: "Richieste Gerarchia",
+    desc: "Inserimenti, qualifiche e giorni liberi da valutare",
+    view: "richieste",
+  },
+  {
+    category: "personale",
     icon: "Briefcase",
     title: "Risorse Umane",
     desc: "Rilascio equipaggiamento e personale",

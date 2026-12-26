@@ -1,6 +1,6 @@
 // Messaggio Discord in Components V2. `immagini`: i nomi dei file da allegare (nel KV, img:<nome>).
 
-const TITOLI = {
+export const TITOLI = {
   inserimento: "Inserimento in Gerarchia",
   qualifica: "Aggiornamento Qualifica",
   giorno: "Modifica Giorno Libero"
@@ -23,7 +23,7 @@ const GIORNI = ["lunedi", "martedi", "mercoledi", "giovedi", "venerdi", "sabato"
 
 const slug = (s) => String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z]+/g, "-").replace(/^-|-$/g, "");
 // GABRIEL MARTINELLI -> Gabriel Martinelli, D'ANGELO -> D'Angelo
-const nomeProprio = (s) => String(s).toLowerCase().replace(/(^|[\s'’-])(\p{L})/gu, (_, a, b) => a + b.toUpperCase());
+export const nomeProprio = (s) => String(s).toLowerCase().replace(/(^|[\s'’-])(\p{L})/gu, (_, a, b) => a + b.toUpperCase());
 // I testi arrivano dal modulo: niente grassetti rotti, citazioni o titoli finti.
 const pulito = (s) => String(s).replace(/([\\*_~`|>#[\]])/g, "\\$1").replace(/\s+/g, " ").trim();
 
@@ -48,23 +48,28 @@ function campi(rec, val) {
   return [["Qualifica Ricoperta", val(/qualifica/i), true], ["Giorno Libero", val(/giorno/i), true]];
 }
 
-export function creaMessaggio(rec, { origin, ruolo, data, versione, tasti = true }) {
+// Le stesse voci e figure servono anche alla dashboard.
+export function dettagli(rec) {
   const val = (re) => (rec.righe.find(([k]) => re.test(k)) || [])[1] || "";
+  const voci = campi(rec, val);
+  const figure = voci.map(([, v]) => figura(rec.tipo, v));
+  return { voci, figure: rec.tipo === "inserimento" ? figure.slice(0, 1) : figure };
+}
+
+export function creaMessaggio(rec, { origin, ruolo, data, versione, tasti = true }) {
   const link = (e) => `${origin}/valuta?r=${rec.id}&e=${e}`;
   const img = (nome) => ({ url: `attachment://${nome}.png` });
   const titolo = TITOLI[rec.tipo];
   const nome = rec.nome ? pulito(nomeProprio(rec.nome)) : "—";
   const fascia = `fascia-${rec.tipo}-${rec.stato}`;
 
-  const voci = campi(rec, val);
   // Nei cambi: fascetta Prima e Dopo sotto i dati. Nell'inserimento: insegna a destra.
-  const [prima, dopo] = voci.map(([, v]) => figura(rec.tipo, v));
+  const { voci, figure: [prima, dopo] } = dettagli(rec);
   const figure = rec.tipo === "inserimento" ? prima : `cambio_${prima}_${dopo}`;
 
   const righe = [
     `-# Richiedente\n**${nome}**${rec.did ? `  –  <@${rec.did}>` : ""}`,
-    ...voci.map(([k, v, nuovo]) => `-# ${k}\n${!v ? "—" : nuovo ? `**${pulito(v)}**` : pulito(v)}`),
-    ...(!tasti && rec.stato !== "attesa" ? [`-# ${STATI[rec.stato]} da\n**${pulito(nomeProprio(rec.val || "—"))}**`] : [])
+    ...voci.map(([k, v, nuovo]) => `-# ${k}\n${!v ? "—" : nuovo ? `**${pulito(v)}**` : pulito(v)}`)
   ].join("\n");
 
   const bottoni = rec.stato === "attesa"
@@ -80,7 +85,7 @@ export function creaMessaggio(rec, { origin, ruolo, data, versione, tasti = true
         : [testo(righe), { type: 12, items: [{ media: img(figure), description: `Prima: ${voci[0][1]}. Dopo: ${voci[1][1]}`.slice(0, 200) }] }]),
       { type: 14, divider: true, spacing: 1 },
       ...(tasti ? [{ type: 1, components: bottoni }] : []),
-      testo(`-# ${[data, rec.did && `ID ${rec.did}`, versione].filter(Boolean).join("  │  ")}`)
+      testo(`-# ${[!tasti && rec.stato !== "attesa" && `${STATI[rec.stato]} da ${pulito(nomeProprio(rec.val || "—"))}`, data, versione].filter(Boolean).join("  │  ")}`)
     ]
   };
   // Nei Components V2 "content" non esiste: il tag al ruolo è un testo sopra il riquadro.

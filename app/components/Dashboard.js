@@ -17,6 +17,7 @@ import { SECTIONS } from "./sections/registry";
 import CommandPalette from "./search/CommandPalette";
 import WelcomeTour from "./sections/guide/WelcomeTour";
 import { isManager } from "@/lib/perm";
+import { isValutatore } from "@/lib/hr";
 import { useAccess, useRoleAccessSync, useRoster } from "./hr/useHr";
 import { openView, useRoute } from "./useView";
 import { NEW_HOME, isBeta, isComingSoon } from "@/lib/features";
@@ -84,7 +85,7 @@ export default function Dashboard({ profile, ownerMode = false, onLogout, onSync
   const { allowed: hrAllowed } = useAccess("hrAccess", profile);
   const { allowed: invAllowed } = useAccess("invAccess", profile);
   const { allowed: staffAllowed } = useAccess("staffAccess", profile);
-  const restricted = { hr: hrAllowed || staffAllowed, investigativa: invAllowed, promozioni: isManager(profile), statistiche: isManager(profile) };
+  const restricted = { hr: hrAllowed || staffAllowed, investigativa: invAllowed, promozioni: isManager(profile), statistiche: isManager(profile), richieste: isValutatore(profile.discordId) };
   const roster = useRoster();
   const rank = rankInfo(profile.qualifica);
   const { count: onlineCount, people: onlinePeople } = usePresence(profile);

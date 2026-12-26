@@ -29,3 +29,9 @@ entrypoint = "Interno"
 # PDS Intelligence: "1" acceso, "0" spento
 [vars]
 AI_ATTIVA = "0"
+
+# Richieste Gerarchia: pubblicare prima gerarchia-richieste (serve il suo ingresso Dash)
+[[services]]
+binding = "GERARCHIA"
+service = "gerarchia-richieste"
+entrypoint = "Dash"

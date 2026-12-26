@@ -17,6 +17,7 @@ import AssistenteRapporti from "./assistente/AssistenteRapporti";
 import InstallaApp from "./app/InstallaApp";
 import AiView from "./ai/AiView";
 import PraticheView from "./pratiche/PraticheView";
+import RichiesteView from "./richieste/RichiesteView";
 
 // Intestazione e contenuto di ogni sezione aperta dalla dashboard.
 // title: [parte normale, parte in accento]
@@ -25,6 +26,11 @@ export const SECTIONS = {
     title: ["", "Gerarchia"],
     sub: "L'organico della Polizia di Stato ordinato per grado, dal Dirigente Generale all'Allievo Agente.",
     Component: HierarchyView,
+  },
+  richieste: {
+    title: ["Richieste", "Gerarchia"],
+    sub: "Inserimenti, aggiornamenti di qualifica e cambi di giorno libero: approva o respingi, Discord si aggiorna da solo.",
+    Component: RichiesteView,
   },
   hr: {
     title: ["Risorse", "Umane"],

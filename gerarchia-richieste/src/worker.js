@@ -1,5 +1,6 @@
 import { STEMMA_B64 } from "./stemma.js";
-import { creaMessaggio } from "./messaggio.js";
+import { WorkerEntrypoint } from "cloudflare:workers";
+import { creaMessaggio, dettagli, nomeProprio, TITOLI } from "./messaggio.js";
 import { fascettaCambio } from "./cambio.js";
 
 const CONFIG = {
@@ -12,6 +13,7 @@ const CONFIG = {
     "1249738701081153658": "SIMONE BRIGHELLA",
     "991995502998605875": "NICOLO' BRIGHELLA",
   },
+  INDIRIZZO: "https://gerarchia-richieste.ryze63131.workers.dev",
   VERSIONE: "v.0.0.2",
   RUOLO: "991437369125380206",
   GIORNI_COOKIE: 30,
@@ -112,6 +114,57 @@ async function paginaValuta(request, env, url) {
   return pagina("Valutazione richiesta", riepilogo(rec) + modulo(rec, esito, !autorizzato));
 }
 
+// Registra l'esito: aggiorna il foglio (se approvata), il messaggio su Discord e il registro.
+// Ritorna il motivo se il foglio blocca l'approvazione.
+async function registraEsito(env, rec, esito, chi, url) {
+  if (esito === "approvata") {
+    const f = rec.foglio && rec.foglio.ok ? rec.foglio : await chiamaFoglio(env, datiFoglio(rec, false));
+    if (f && f.blocco) return f.motivo || "Il foglio ha bloccato l'approvazione";
+    if (f) {
+      rec.foglio = { ok: !!f.ok, motivo: f.motivo || "", note: f.note || "", matricola: f.matricola || "" };
+      await env.GERARCHIA_KV.put(`req:${rec.id}`, JSON.stringify(rec));
+    }
+  }
+  rec.stato = esito;
+  rec.vts = Math.floor(Date.now() / 1000);
+  rec.val = chi.nome;
+  rec.valId = chi.id;
+  const res = await aggiorna(env, rec, url);
+  if (!res.ok) throw new Error(`Discord HTTP ${res.status}: ${await res.text()}`);
+  await env.GERARCHIA_KV.put(`req:${rec.id}`, JSON.stringify(rec));
+  await indicizza(env, rec);
+  return "";
+}
+
+// Ingresso per la dashboard: si raggiunge solo con il collegamento tra Worker, mai da internet.
+// La dashboard passa l'ID Discord della sessione; chi può valutare lo decide VALUTATORI.
+const perDash = (rec) => ({
+  id: rec.id, tipo: rec.tipo, titolo: TITOLI[rec.tipo], nome: nomeProprio(rec.nome || ""), did: rec.did || "", ts: rec.ts, stato: rec.stato,
+  vts: rec.vts || null, val: rec.val ? nomeProprio(rec.val) : "",
+  foglio: typeof rec.foglio === "string" ? rec.foglio : rec.foglio ? (rec.foglio.ok ? "ok" : "manuale") : null,
+  fnote: rec.fnote ?? (rec.foglio ? rec.foglio.note || rec.foglio.motivo || "" : ""),
+  ...dettagli(rec),
+});
+
+export class Dash extends WorkerEntrypoint {
+  async elenco(did) {
+    if (!CONFIG.VALUTATORI[did]) return { errore: "riservato" };
+    const lista = (await this.env.GERARCHIA_KV.get("indice", "json")) || [];
+    // Le richieste in attesa si leggono intere: nell'indice manca l'ID Discord.
+    return { richieste: await Promise.all(lista.map(async (x) => perDash((x.stato === "attesa" && (await leggi(this.env, x.id))) || x))) };
+  }
+  async valuta(did, id, esito) {
+    const nome = CONFIG.VALUTATORI[did];
+    if (!nome) return { errore: "riservato" };
+    if (esito !== "approvata" && esito !== "respinta") return { errore: "esito" };
+    const rec = await leggi(this.env, id);
+    if (!rec) return { errore: "inesistente" };
+    if (rec.stato !== "attesa") return { errore: "valutata", richiesta: perDash(rec) };
+    const blocco = await registraEsito(this.env, rec, esito, { id: did, nome }, new URL(CONFIG.INDIRIZZO));
+    return blocco ? { errore: "blocco", motivo: blocco } : { richiesta: perDash(rec) };
+  }
+}
+
 async function eseguiValutazione(request, env, url) {
   const form = await request.formData();
   const rec = await leggi(env, form.get("r"));
@@ -134,24 +187,10 @@ async function eseguiValutazione(request, env, url) {
     headers.append("Set-Cookie", `valutatore=${await creaCookie(env, chi.id)}; Path=/; Max-Age=${CONFIG.GIORNI_COOKIE * 86400}; HttpOnly; Secure; SameSite=Lax`);
   }
 
-  if (esito === "approvata") {
-    let f = rec.foglio && rec.foglio.ok ? rec.foglio : await chiamaFoglio(env, datiFoglio(rec, false));
-    if (f && f.blocco) {
-      return new Response(paginaHtml("Approvazione non possibile", riepilogo(rec) + `<p class="err">${esc(f.motivo)}</p><p class="nota">Risolvi il problema nel foglio e riprova, oppure respingi la richiesta.</p>`), { status: 409, headers });
-    }
-    if (f) {
-      rec.foglio = { ok: !!f.ok, motivo: f.motivo || "", note: f.note || "", matricola: f.matricola || "" };
-      await env.GERARCHIA_KV.put(`req:${rec.id}`, JSON.stringify(rec));
-    }
+  const blocco = await registraEsito(env, rec, esito, chi, url);
+  if (blocco) {
+    return new Response(paginaHtml("Approvazione non possibile", riepilogo(rec) + `<p class="err">${esc(blocco)}</p><p class="nota">Risolvi il problema nel foglio e riprova, oppure respingi la richiesta.</p>`), { status: 409, headers });
   }
-  rec.stato = esito;
-  rec.vts = Math.floor(Date.now() / 1000);
-  rec.val = chi.nome;
-  rec.valId = chi.id;
-  const res = await aggiorna(env, rec, url);
-  if (!res.ok) throw new Error(`Discord HTTP ${res.status}: ${await res.text()}`);
-  await env.GERARCHIA_KV.put(`req:${rec.id}`, JSON.stringify(rec));
-  await indicizza(env, rec);
   const esitoFoglio = !rec.foglio ? "" : rec.foglio.ok
     ? `<p class="nota"><b>Foglio aggiornato.</b> ${esc(rec.foglio.note)}</p>`
     : `<p class="err">Il foglio non è stato aggiornato: ${esc(rec.foglio.motivo)}. Aggiornalo a mano.</p>`;

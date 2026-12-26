@@ -10,3 +10,7 @@ Qui c'è la **v2.0.0** con il nuovo messaggio in Components V2, per ora pubblica
 
 Codici, webhook e collegamento al foglio sono segreti salvati su Cloudflare: non vanno messi qui.
 Pubblicando quella vera vanno conservati i segreti e il KV `GERARCHIA_KV`, e le immagini vanno caricate prima in quel KV.
+
+## Valutare dalla dashboard
+
+La sezione "Richieste Gerarchia" della dash usa l'ingresso interno `Dash` di `src/worker.js` (collegamento tra Worker, non raggiungibile da internet). Chi può valutare lo decide `VALUTATORI`; la stessa lista in `lib/hr.js` serve solo a mostrare la sezione. Pubblicare prima questo Worker, poi la dash.

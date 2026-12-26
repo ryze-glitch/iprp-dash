@@ -548,6 +548,13 @@ export default {
         );
         return new Response(readable, { headers: { "Content-Type": "application/x-ndjson; charset=utf-8", "Cache-Control": "no-store" } });
       }
+      // richieste della Gerarchia: elenco oppure, con id ed esito, valutazione. Chi può entrare lo decide gerarchia-richieste
+      if (url.pathname === "/api/gerarchia" && request.method === "POST") {
+        if (!env.GERARCHIA) return errore(503, "Richieste Gerarchia non ancora collegate");
+        const out = body.id ? await env.GERARCHIA.valuta(s.id, String(body.id), String(body.esito || "")) : await env.GERARCHIA.elenco(s.id);
+        if (out.errore === "riservato") return errore(403, "riservato ai valutatori");
+        return json(out);
+      }
       if (url.pathname === "/api/write") {
         const ids = await scrivi(env, s, body);
         // avviso su Discord degli aggiornamenti delle pratiche (lo manda il Worker dello Sportello)

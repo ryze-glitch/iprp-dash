@@ -9,6 +9,7 @@ import { isComingSoon } from "@/lib/features";
 // refresh resta nella stessa sezione. I vecchi link con # si convertono da soli.
 export const VIEW_HASH = {
   gerarchia: "gerarchia",
+  richieste: "richieste-gerarchia",
   hr: "risorse-umane",
   posta: "posta-interna",
   permessi: "richieste-permesso",

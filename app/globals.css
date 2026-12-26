@@ -11645,3 +11645,61 @@ html.rs .shell-grid { display: none; }
   font: inherit;
   color: inherit;
 }
+
+/* Richieste Gerarchia: chi, insegne prima e dopo, voci, esito */
+.rg-scheda {
+  display: grid;
+  grid-template-columns: minmax(180px, 1.2fr) 176px minmax(170px, 1fr) 230px;
+  align-items: center;
+  gap: 14px 22px;
+}
+.rg-chi { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.rg-chi strong { font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
+.rg-tipo { font-size: 12px; color: var(--c-accent-ink); }
+.rg-figure { display: flex; align-items: center; gap: 10px; }
+.rg-figure > span { display: flex; align-items: center; gap: 10px; color: var(--ink-dim); }
+.rg-figure img { width: 64px; height: 64px; border-radius: 10px; }
+.rg-figure .is-prima img { filter: brightness(0.6) saturate(0.8); }
+.rg-voci { display: flex; flex-direction: column; gap: 6px; margin: 0; min-width: 0; }
+.rg-voci dt { font-size: 11px; color: var(--ink-dim); }
+.rg-voci dd { margin: 0; font-size: 13px; overflow-wrap: anywhere; }
+.rg-voci dd.is-nuovo { font-weight: 600; }
+.rg-tasti { display: flex; gap: 8px; justify-content: flex-end; }
+.rg-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 0 15px;
+  border: 0;
+  border-radius: 8px;
+  color: #fff;
+  font: 600 13px/1 var(--font);
+  cursor: pointer;
+  transition: filter 0.15s ease;
+}
+.rg-btn.is-approvata { background: #1a7f45; }
+.rg-btn.is-respinta { background: #c0353a; }
+.rg-btn:hover:not(:disabled) { filter: brightness(1.12); }
+.rg-btn:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.rg-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.rg-esito { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+.rg-esito .rec-card-meta { justify-content: flex-end; }
+.rg-mano { color: var(--c-warn); }
+.rg-altre { margin: 14px auto 0; }
+.rg-conferma { display: flex; flex-direction: column; gap: 14px; }
+.rg-conferma > strong { font-size: 16px; font-weight: 600; }
+@media (max-width: 1080px) {
+  .rg-scheda { grid-template-columns: minmax(0, 1fr) auto; }
+  .rg-scheda .rg-figure { justify-self: end; }
+  .rg-esito { align-items: flex-end; }
+}
+@media (max-width: 560px) {
+  .rg-scheda { grid-template-columns: minmax(0, 1fr); }
+  .rg-scheda .rg-figure { justify-self: start; }
+  .rg-tasti { display: grid; grid-template-columns: 1fr 1fr; }
+  .rg-tasti .rg-btn { min-height: 44px; }
+  .rg-esito { align-items: flex-start; }
+  .rg-esito .rec-card-meta { justify-content: flex-start; }
+}
