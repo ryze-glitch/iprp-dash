@@ -168,6 +168,15 @@ export class Dash extends WorkerEntrypoint {
       return { id, status: res.status, ...(res.ok ? {} : { errore: (await res.text()).slice(0, 200) }) };
     }));
   }
+  // Toglie da Discord i messaggi di queste richieste. La richiesta e il foglio restano come sono.
+  async cancella(ids) {
+    return Promise.all(ids.map(async (id) => {
+      const rec = await leggi(this.env, id);
+      if (!rec?.msgId) return { id, errore: "inesistente" };
+      const res = await discord(`${webhook(this.env)}/messages/${rec.msgId}`, { method: "DELETE" });
+      return { id, messaggio: rec.msgId, status: res.status };
+    }));
+  }
   async valuta(did, id, esito) {
     const nome = CONFIG.VALUTATORI[did];
     if (!nome) return { errore: "riservato" };
