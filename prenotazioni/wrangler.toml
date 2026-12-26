@@ -1,11 +1,8 @@
-# Sistema vero, non ancora pubblicato. Segreti su Cloudflare: DISCORD_WEBHOOK, FORM_TOKEN.
+# Sistema vero. Segreti su Cloudflare: DISCORD_WEBHOOK, FORM_TOKEN.
 name = "prenotazioni-questura"
 main = "src/worker.js"
 compatibility_date = "2025-01-01"
 workers_dev = true
-
-[vars]
-RUOLO = "" # ruolo da taggare quando arriva una prenotazione
 
 [[rules]]
 type = "Data"
@@ -15,4 +12,4 @@ fallthrough = false
 [[d1_databases]]
 binding = "DB"
 database_name = "prenotazioni-questura"
-database_id = "da-creare"
+database_id = "fd2171db-05b1-4c72-a804-15a2db4e255d"

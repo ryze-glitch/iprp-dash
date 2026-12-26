@@ -5,7 +5,7 @@ compatibility_date = "2025-01-01"
 workers_dev = true
 
 [vars]
-RUOLO = "" # ruolo da taggare quando arriva una prenotazione
+TAG = "0" # nessun tag nel server test
 
 [[rules]]
 type = "Data"

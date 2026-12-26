@@ -1,17 +1,9 @@
 import { WorkerEntrypoint } from "cloudflare:workers";
 import { IMMAGINI } from "./immagini.js";
-import { creaMessaggio, daModulo, dataEstesa, idValido, nomeProprio, SERVIZI } from "./messaggio.js";
+import { creaMessaggio, daModulo, dataEstesa, idValido, nomeProprio } from "./messaggio.js";
+import { RUOLI, SERVIZI, serviziDi } from "../../lib/prenotazioni.js";
 
 const VERSIONE = "v.0.0.1";
-// Chi conferma o rifiuta: gli stessi della Gerarchia. Tenere allineato a VALUTATORI_GERARCHIA in lib/hr.js.
-const OPERATORI = {
-  "1099039736464683101": "FRANCESCO GUARNACCIA",
-  "602146684453126165": "ALEX FERRARI",
-  "362397117282648065": "GABRIEL MARTINELLI",
-  "1308498635889311869": "FABIO LUPIX",
-  "1249738701081153658": "SIMONE BRIGHELLA",
-  "991995502998605875": "NICOLO' BRIGHELLA"
-};
 const QUANTE = 300; // valutate mostrate nella dashboard, dalle ultime
 
 export default {
@@ -37,8 +29,8 @@ async function nuova(corpo, env) {
   if (!meta.changes) return { ok: true, id, doppia: true };
   // Già salvata: se Discord non risponde la prenotazione resta comunque nella dashboard.
   try {
-    const ruolo = env.RUOLO || "";
-    const res = await discord(`${webhook(env)}?wait=true&with_components=true`, "POST", p, env, { ruolo, allowed_mentions: ruolo ? { roles: [ruolo] } : { parse: [] } });
+    const ruoli = env.TAG === "0" ? [] : RUOLI[p.servizio];
+    const res = await discord(`${webhook(env)}?wait=true&with_components=true`, "POST", p, env, { ruoli, allowed_mentions: { parse: [], roles: ruoli } });
     if (!res.ok) throw new Error(`Discord ${res.status}: ${(await res.text()).slice(0, 300)}`);
     await env.DB.prepare("UPDATE prenotazioni SET msg_id = ? WHERE id = ?").bind((await res.json()).id, id).run();
     return { ok: true, id };
@@ -50,8 +42,8 @@ async function nuova(corpo, env) {
 
 const webhook = (env) => String(env.DISCORD_WEBHOOK || "").replace(/\/+$/, "");
 
-async function discord(url, method, p, env, { ruolo, allowed_mentions }) {
-  const { immagini, ...msg } = creaMessaggio(p, { ruolo, inviata: quando(p.ts), versione: VERSIONE });
+async function discord(url, method, p, env, { ruoli, allowed_mentions }) {
+  const { immagini, ...msg } = creaMessaggio(p, { ruoli, inviata: quando(p.ts), versione: VERSIONE });
   for (let t = 0; ; t++) {
     const fd = new FormData();
     fd.append("payload_json", JSON.stringify({ ...msg, allowed_mentions, attachments: immagini.map((n, id) => ({ id, filename: `${n}.png` })) }));
@@ -69,27 +61,34 @@ const perDash = (p) => ({
   ts: p.ts, stato: p.stato, val: p.val ? nomeProprio(p.val) : "", vts: p.vts || null, senzaMessaggio: !p.msg_id
 });
 
-// Ingresso per la dashboard: solo tra Worker, mai da internet. La dashboard passa l'ID Discord della sessione.
+const segnaposti = (l) => l.map(() => "?").join(", ");
+
+// Ingresso per la dashboard: solo tra Worker, mai da internet. `chi` viene dalla sessione: { id, nome, ruoli }.
+// Ognuno vede e gestisce soltanto i servizi dei suoi ruoli.
 export class Dash extends WorkerEntrypoint {
-  async elenco(did) {
-    if (!Object.hasOwn(OPERATORI, did)) return { errore: "riservato" };
+  async elenco(chi) {
+    const servizi = serviziDi(chi.id, chi.ruoli);
+    if (!servizi.length) return { errore: "riservato" };
+    const dei = `servizio IN (${segnaposti(servizi)})`;
     const [attesa, valutate] = await this.env.DB.batch([
-      this.env.DB.prepare("SELECT * FROM prenotazioni WHERE stato = 'attesa' ORDER BY ts"),
-      this.env.DB.prepare("SELECT * FROM prenotazioni WHERE stato <> 'attesa' ORDER BY vts DESC LIMIT ?").bind(QUANTE)
+      this.env.DB.prepare(`SELECT * FROM prenotazioni WHERE stato = 'attesa' AND ${dei} ORDER BY ts`).bind(...servizi),
+      this.env.DB.prepare(`SELECT * FROM prenotazioni WHERE stato <> 'attesa' AND ${dei} ORDER BY vts DESC LIMIT ?`).bind(...servizi, QUANTE)
     ]);
     return { prenotazioni: [...attesa.results, ...valutate.results].map(perDash) };
   }
 
-  async valuta(did, id, esito) {
+  async valuta(chi, id, esito) {
     const { env } = this;
-    if (!Object.hasOwn(OPERATORI, did)) return { errore: "riservato" };
+    const servizi = serviziDi(chi.id, chi.ruoli);
+    if (!servizi.length) return { errore: "riservato" };
     if (esito !== "confermata" && esito !== "rifiutata") return { errore: "esito" };
     // Una sola valutazione vince, anche se due operatori premono insieme.
-    const p = await env.DB.prepare("UPDATE prenotazioni SET stato = ?, val = ?, val_id = ?, vts = ? WHERE id = ? AND stato = 'attesa' RETURNING *")
-      .bind(esito, OPERATORI[did], did, Math.floor(Date.now() / 1000), id).first();
+    const p = await env.DB.prepare(`UPDATE prenotazioni SET stato = ?, val = ?, val_id = ?, vts = ? WHERE id = ? AND stato = 'attesa' AND servizio IN (${segnaposti(servizi)}) RETURNING *`)
+      .bind(esito, chi.nome, chi.id, Math.floor(Date.now() / 1000), id, ...servizi).first();
     if (!p) {
       const gia = await env.DB.prepare("SELECT * FROM prenotazioni WHERE id = ?").bind(id).first();
-      return gia ? { errore: "valutata", prenotazione: perDash(gia) } : { errore: "inesistente" };
+      if (!gia) return { errore: "inesistente" };
+      return servizi.includes(gia.servizio) ? { errore: "valutata", prenotazione: perDash(gia) } : { errore: "riservato" };
     }
     if (p.msg_id && !(await aggiorna(env, p))) {
       // Discord non ha preso la modifica: si torna in attesa, così dashboard e canale dicono la stessa cosa.

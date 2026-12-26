@@ -5,7 +5,7 @@ Il modulo Google manda ogni prenotazione al Worker, che la salva (D1) e la scriv
 - `src/worker.js`: arrivo dal modulo, elenco ed esito. `src/messaggio.js`: lettura delle risposte e messaggio. `schema.sql`: il database.
 - `modulo/script.gs`: lo script da incollare nel modulo. Indirizzo e codice vanno nelle Proprietà script, non nel testo.
 - `immagini/`: `genera.mjs`, poi `ripassa.py`. Le immagini stanno dentro il Worker.
-- Chi può gestirle lo decide `OPERATORI` in `src/worker.js`; la lista in `lib/hr.js` serve solo a mostrare la sezione.
+- Chi gestisce ogni servizio lo decide il ruolo Discord: `RUOLI` in `lib/prenotazioni.js`, gli stessi ruoli taggati all'arrivo.
 
 Segreti su Cloudflare, mai qui: `DISCORD_WEBHOOK`, `FORM_TOKEN` (lo stesso codice delle Proprietà script).
 

@@ -1,12 +1,6 @@
 // Le prenotazioni della Questura: lettura delle risposte del modulo e messaggio Discord (Components V2).
-export const SERVIZI = {
-  colloquio: "Colloquio di Lavoro",
-  "richiesta-armi": "Richiesta Licenza Armi",
-  "rilascio-armi": "Rilascio Licenza Armi",
-  denuncia: "Denuncia, Querela, Esposto",
-  urp: "Sportello URP",
-  questore: "Colloquio con il Questore"
-};
+import { SERVIZI } from "../../lib/prenotazioni.js";
+
 export const STATI = { attesa: "In Attesa", confermata: "Confermata", rifiutata: "Rifiutata" };
 
 const una = (s) => String(s ?? "").replace(/\s+/g, " ").trim();
@@ -60,7 +54,7 @@ const voci = (l) => testo(l.map(([k, v]) => `-# ${k}\n${v || "—"}`).join("\n")
 const forte = (v) => (v ? `**${v}**` : "");
 const linea = { type: 14, divider: true, spacing: 1 };
 
-export function creaMessaggio(p, { ruolo, inviata, versione }) {
+export function creaMessaggio(p, { ruoli = [], inviata, versione }) {
   const immagini = [`fascia-${p.servizio}-${p.stato}`, `icona-${p.servizio}`];
   const media = (n) => ({ url: `attachment://${n}.png` });
   const chi = idValido(p.did) ? `  –  <@${p.did}>` : p.did ? `  –  ID ${pulito(p.did, 40)}` : "";
@@ -68,7 +62,7 @@ export function creaMessaggio(p, { ruolo, inviata, versione }) {
     immagini,
     flags: 1 << 15,
     components: [
-      ...(ruolo ? [testo(`<@&${ruolo}>`)] : []),
+      ...(ruoli.length ? [testo(ruoli.map((r) => `<@&${r}>`).join(" "))] : []),
       {
         type: 17,
         components: [

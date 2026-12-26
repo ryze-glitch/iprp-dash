@@ -7,6 +7,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { where } from "@/lib/db";
 import { BookOpenCheck, CornerDownLeft, FileText, LayoutGrid, Mail, Search, User } from "lucide-react";
 import { isOwnerId, isValutatore } from "@/lib/hr";
+import { serviziDi } from "@/lib/prenotazioni";
 import { fade, popUp } from "@/lib/motion";
 import { isManager } from "@/lib/perm";
 import { rankLabel } from "@/lib/ranks";
@@ -71,7 +72,8 @@ export default function CommandPalette({ profile, roster, access }) {
     const allowed = (key) => {
       if (key === "hr" || key === "investigativa") return access[key] === true;
       if (key === "promozioni" || key === "statistiche") return manager;
-      if (key === "richieste" || key === "prenotazioni") return isValutatore(me);
+      if (key === "richieste") return isValutatore(me);
+      if (key === "prenotazioni") return serviziDi(me, profile.roleIds).length > 0;
       if (key === "registro") return isOwnerId(me);
       return true;
     };

@@ -555,10 +555,11 @@ export default {
         if (out.errore === "riservato") return errore(403, "riservato ai valutatori");
         return json(out);
       }
-      // prenotazioni della Questura: come sopra, chi può entrare lo decide prenotazioni-questura
+      // prenotazioni della Questura: chi gestisce cosa lo decidono i ruoli Discord (lib/prenotazioni.js, controllo in prenotazioni-questura)
       if (url.pathname === "/api/prenotazioni" && request.method === "POST") {
         if (!env.PRENOTAZIONI) return errore(503, "Prenotazioni non ancora collegate");
-        const out = body.id ? await env.PRENOTAZIONI.valuta(s.id, String(body.id), String(body.esito || "")) : await env.PRENOTAZIONI.elenco(s.id);
+        const chi = { id: s.id, nome: s.nome, ruoli: s.roles };
+        const out = body.id ? await env.PRENOTAZIONI.valuta(chi, String(body.id), String(body.esito || "")) : await env.PRENOTAZIONI.elenco(chi);
         if (out.errore === "riservato") return errore(403, "riservato ai valutatori");
         return json(out);
       }

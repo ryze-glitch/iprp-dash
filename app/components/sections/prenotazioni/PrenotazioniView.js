@@ -7,19 +7,11 @@ import { AlertTriangle, CalendarCheck, Check, Clock, Lock, RefreshCw, Search, Us
 import { api } from "@/lib/db";
 import { logAction } from "@/lib/audit";
 import { fmtTimestamp, isoDay } from "@/lib/dates";
-import { isValutatore } from "@/lib/hr";
+import { SERVIZI, serviziDi } from "@/lib/prenotazioni";
 import { Badge, Dialog, EmptyState, Status } from "../../ui/Kit";
 
 // Appuntamenti del modulo "Prenotazioni Questura". I dati stanno nel Worker prenotazioni-questura, che
 // all'esito aggiorna anche il messaggio su Discord.
-const SERVIZI = {
-  colloquio: "Colloquio di Lavoro",
-  "richiesta-armi": "Richiesta Licenza Armi",
-  "rilascio-armi": "Rilascio Licenza Armi",
-  denuncia: "Denuncia, Querela, Esposto",
-  urp: "Sportello URP",
-  questore: "Colloquio con il Questore",
-};
 const ESITI = { confermata: { label: "Confermata", tone: "ok" }, rifiutata: { label: "Rifiutata", tone: "danger" } };
 const CLASSE = { confermata: "is-approvata", rifiutata: "is-respinta" };
 const OGNI_MS = 30000;
@@ -165,7 +157,8 @@ function Scheda({ p, onValuta, bloccata }) {
 }
 
 export default function PrenotazioniView({ profile }) {
-  const puo = isValutatore(profile.discordId);
+  const servizi = serviziDi(profile.discordId, profile.roleIds);
+  const puo = servizi.length > 0;
   const [elenco, setElenco] = useState(null);
   const [errore, setErrore] = useState("");
   const [carica, setCarica] = useState(false);
@@ -214,7 +207,7 @@ export default function PrenotazioniView({ profile }) {
       <div className="hr-denied">
         <Lock size={22} strokeWidth={1.8} />
         <h3>Accesso riservato</h3>
-        <p>Le prenotazioni della Questura le gestisce solo il personale incaricato.</p>
+        <p>Le prenotazioni le gestisce chi ha il ruolo Discord del servizio. Se lo hai appena ricevuto, esci e rientra.</p>
       </div>
     );
   }
@@ -250,9 +243,9 @@ export default function PrenotazioniView({ profile }) {
         </label>
         <select className="select-box" value={servizio} onChange={(e) => setServizio(e.target.value)} aria-label="Servizio richiesto">
           <option value="">Tutti i servizi</option>
-          {Object.entries(SERVIZI).map(([k, v]) => (
+          {servizi.map((k) => (
             <option key={k} value={k}>
-              {v}
+              {SERVIZI[k]}
             </option>
           ))}
         </select>
