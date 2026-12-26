@@ -1,5 +1,6 @@
 import { STEMMA_B64 } from "./stemma.js";
 import { creaMessaggio } from "./messaggio.js";
+import { fascettaCambio } from "./cambio.js";
 
 const CONFIG = {
   VALUTATORE_NOME: "GABRIEL MARTINELLI",
@@ -80,7 +81,11 @@ async function nuovaRichiesta(request, env, url) {
 // mostra il messaggio prima di averle scaricate, e i riquadri restano vuoti.
 async function corpo(env, rec, url, extra) {
   const { immagini, ...msg } = creaMessaggio(rec, { origin: url.origin, ruolo: env.RUOLO ?? CONFIG.RUOLO, data: dataItaliana(rec.ts).replace(" - ", ", ") });
-  const file = await Promise.all(immagini.map((n) => env.GERARCHIA_KV.get(`img:${n}`, "arrayBuffer")));
+  const leggiImg = (n) => env.GERARCHIA_KV.get(`img:${n}`, "arrayBuffer");
+  const file = await Promise.all(immagini.map((n) => {
+    const [, prima, dopo] = n.match(/^cambio_(.+)_(.+)$/) || [];
+    return prima ? fascettaCambio((x) => leggiImg(`pezzo-${x}`), prima, dopo) : leggiImg(n);
+  }));
   const manca = immagini.filter((_, i) => !file[i]);
   if (manca.length) throw new Error(`Immagini non caricate: ${manca.join(", ")}`);
   const fd = new FormData();

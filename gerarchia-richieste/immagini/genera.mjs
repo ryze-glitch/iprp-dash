@@ -19,8 +19,8 @@ const GIORNI = { lunedi: "Lun", martedi: "Mar", mercoledi: "Mer", giovedi: "Gio"
 
 fs.mkdirSync(qui + "file", { recursive: true });
 const b = await chromium.launch();
-async function scatta(w, h, nomi) {
-  const p = await b.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: 4 });
+async function scatta(w, h, nomi, scala = 4) {
+  const p = await b.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: scala });
   for (const [nome, css, html] of nomi) {
     await p.setContent(`<style>${base}${css}</style>${html}`);
     await p.evaluate(async () => { await document.fonts.ready; await Promise.all([...document.images].map((i) => i.decode())); });
@@ -39,5 +39,14 @@ const mini = [
   ...Object.entries(GIORNI).map(([g, t]) => [`giorno-${g}`, cssMini, `<div class=c><i></i><b>${t}</b></div>`])
 ];
 await Promise.all([scatta(566, 92, fasce), scatta(85, 85, mini.slice(0, 16)), scatta(85, 85, mini.slice(16))]);
+// Fascetta Prima e Dopo a 2x: base con la freccia e una figura per lato, poi pezzi.py le prepara per il Worker.
+const cssCambio = `body{width:566px;height:116px;display:grid;grid-template-columns:130px 56px 130px;justify-content:center;align-items:center}.l{height:100%;padding-top:11px;text-align:center;font-size:16px;line-height:18px;font-weight:600;color:#a4a6ae}.l+svg+.l{color:#fff}svg{width:40px;height:40px;justify-self:center;margin-top:27px;fill:none;stroke:#a4a6ae;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}`;
+const cssPezzo = cssMini.replace("height:85px", "height:68px").replace("height:62px;max-width:62px", "height:66px;max-width:100px");
+fs.mkdirSync(qui + "pezzi", { recursive: true });
+await scatta(566, 116, [["../pezzi/base", cssCambio, `<div class=l>Prima</div><svg viewBox="0 0 24 24"><path d="M4 12h16M14 6l6 6-6 6"/></svg><div class=l>Dopo</div>`]], 2);
+await scatta(110, 68, mini.flatMap(([n, , html]) => [
+  [`../pezzi/dopo-${n}`, cssPezzo, html],
+  [`../pezzi/prima-${n}`, `${cssPezzo}body>*{opacity:.55}`, html]
+]), 2);
 await b.close();
 console.log(fasce.length + mini.length, "immagini");

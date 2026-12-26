@@ -30,21 +30,22 @@ const pulito = (s) => String(s).replace(/([\\*_~`|>#[\]])/g, "\\$1").replace(/\s
 const testo = (content) => ({ type: 10, content });
 const bottone = (label, url, disabled = false) => ({ type: 2, style: 5, label: label.slice(0, 80), url, disabled });
 
-function quadratino(rec, val) {
-  if (rec.tipo === "giorno") {
-    const g = slug(val(/nuovo/i));
+// Nome dell'insegna o del calendario da mostrare per un valore del modulo.
+function figura(tipo, valore) {
+  if (tipo === "giorno") {
+    const g = slug(valore);
     return GIORNI.includes(g) ? `giorno-${g}` : "giorno-nessuno";
   }
   // Il modulo scrive "Allievo Vice Ispettore", la dash "Allievo Ispettore".
-  const g = slug(val(rec.tipo === "qualifica" ? /nuova/i : /qualifica/i)).replace(/^allievo-vice-/, "allievo-");
+  const g = slug(valore).replace(/^allievo-vice-/, "allievo-");
   return GRADI.includes(g) || Object.hasOwn(SIGLE, g) ? `grado-${g}` : "stemma";
 }
 
+// [voce, valore, nuovo?]: i valori nuovi vanno in grassetto.
 function campi(rec, val) {
-  const cambio = (da, a) => [da && pulito(da), a && `**${pulito(a)}**`].filter(Boolean).join("  →  ") || "—";
-  if (rec.tipo === "qualifica") return [["Qualifica", cambio(val(/attuale/i), val(/nuova/i))]];
-  if (rec.tipo === "giorno") return [["Giorno Libero", cambio(val(/attuale/i), val(/nuovo/i))]];
-  return [["Qualifica", cambio("", val(/qualifica/i))], ["Giorno Libero", cambio("", val(/giorno/i))]];
+  if (rec.tipo === "qualifica") return [["Qualifica Attuale", val(/attuale/i)], ["Nuova Qualifica", val(/nuova/i), true]];
+  if (rec.tipo === "giorno") return [["Giorno Libero Attuale", val(/attuale/i)], ["Nuovo Giorno Libero", val(/nuovo/i), true]];
+  return [["Qualifica Ricoperta", val(/qualifica/i), true], ["Giorno Libero", val(/giorno/i), true]];
 }
 
 export function creaMessaggio(rec, { origin, ruolo, data }) {
@@ -53,12 +54,16 @@ export function creaMessaggio(rec, { origin, ruolo, data }) {
   const img = (nome) => ({ url: `attachment://${nome}.png` });
   const titolo = TITOLI[rec.tipo];
   const nome = rec.nome ? pulito(nomeProprio(rec.nome)) : "—";
-  const mini = quadratino(rec, val);
   const fascia = `fascia-${rec.tipo}-${rec.stato}`;
 
+  const voci = campi(rec, val);
+  // Nei cambi: fascetta Prima e Dopo sotto i dati. Nell'inserimento: insegna a destra.
+  const [prima, dopo] = voci.map(([, v]) => figura(rec.tipo, v));
+  const figure = rec.tipo === "inserimento" ? prima : `cambio_${prima}_${dopo}`;
+
   const righe = [
-    `-# Richiedente\n**${nome}**${rec.did ? `  <@${rec.did}>` : ""}`,
-    ...campi(rec, val).map(([k, v]) => `-# ${k}\n${v}`)
+    `-# Richiedente\n**${nome}**${rec.did ? `  │  <@${rec.did}>` : ""}`,
+    ...voci.map(([k, v, nuovo]) => `-# ${k}\n${!v ? "—" : nuovo ? `**${pulito(v)}**` : pulito(v)}`)
   ].join("\n");
 
   const tasti = rec.stato === "attesa"
@@ -69,12 +74,14 @@ export function creaMessaggio(rec, { origin, ruolo, data }) {
     type: 17,
     components: [
       { type: 12, items: [{ media: img(fascia), description: `${titolo}: ${STATI[rec.stato]}` }] },
-      { type: 9, components: [testo(righe)], accessory: { type: 11, media: img(mini), description: mini.replace(/^(grado|giorno)-/, "").replace(/-/g, " ") } },
+      ...(rec.tipo === "inserimento"
+        ? [{ type: 9, components: [testo(righe)], accessory: { type: 11, media: img(figure), description: voci[0][1].slice(0, 200) || "Stemma" } }]
+        : [testo(righe), { type: 12, items: [{ media: img(figure), description: `Prima: ${voci[0][1]}. Dopo: ${voci[1][1]}`.slice(0, 200) }] }]),
       { type: 14, divider: true, spacing: 1 },
       { type: 1, components: tasti },
       testo(`-# ${[data, rec.did && `ID ${rec.did}`, "by Ryze"].filter(Boolean).join("  │  ")}`)
     ]
   };
   // Nei Components V2 "content" non esiste: il tag al ruolo è un testo sopra il riquadro.
-  return { immagini: [fascia, mini], flags: 1 << 15, components: [...(ruolo ? [testo(`<@&${ruolo}>`)] : []), riquadro] };
+  return { immagini: [fascia, figure], flags: 1 << 15, components: [...(ruolo ? [testo(`<@&${ruolo}>`)] : []), riquadro] };
 }
