@@ -5,7 +5,7 @@ const f=(k,t,s,campi,desc)=>({nome:'',files:[`m-${t}-${s}.png`,`mm-${k}.png`],c:
  {type:9,components:[T(`-# Richiedente\n**${N}**  <@${I}>\n`+campi.map(([a,v])=>`-# ${a}\n${v}`).join('\n'))],accessory:{type:11,media:{url:`attachment://mm-${k}.png`},description:desc}},
  {type:14,divider:true,spacing:1},
  {type:1,components:s==='attesa'?[B('Approva'),B('Respingi')]:[B(`${s==='approvata'?'Approvata':'Respinta'} da ${N}`,true)]},
- T(`-# 26/12/2026, 17:29\u2003ID ${I}\u2003by Ryze`)]}]});
+ T(`-# 26/12/2026, 17:29  │  ID ${I}  │  by Ryze`)]}]});
 export const D={
  q:f('q','qualifica','attesa',[['Qualifica','Assistente  →  **Assistente Capo**']],'Aggiornamento qualifica, in attesa'),
  i:f('i','inserimento','approvata',[['Qualifica','**Vice Sovrintendente**'],['Giorno libero','**Lunedì**']],'Inserimento in gerarchia, approvata'),
