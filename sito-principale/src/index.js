@@ -40,7 +40,13 @@ async function pratica(env, codice) {
 
 // Sui telefoni stretti la barra del sito usciva dallo schermo e il tasto del menu non si vedeva: qui il logo si accorcia.
 const BARRA = `<style>@media (max-width:410px){.navbar-wrapper .nav-logo{font-size:.75rem;gap:6px;padding-right:10px}}@media (max-width:374px){.navbar-wrapper .nav-logo{font-size:.68rem;letter-spacing:.03em}}@media (max-width:355px){.navbar-wrapper .nav-logo{font-size:0;padding-right:8px}}</style>`;
-const conBarra = (r) => new HTMLRewriter().on("head", { element: (e) => e.append(BARRA, { html: true }) }).transform(r);
+// La pagina Prenota arriva da Firebase con il modulo vecchio: qui si mette quello collegato a prenotazioni/.
+const MODULO_PRENOTAZIONI = "https://docs.google.com/forms/d/e/1FAIpQLSdUwK5Neu4m-04D_h89dHStvvrZk8A5oGRuYRp4Tux0oqWnUQ/viewform?embedded=true";
+const conBarra = (r) =>
+  new HTMLRewriter()
+    .on("head", { element: (e) => e.append(BARRA, { html: true }) })
+    .on('iframe[src*="1FAIpQLSdZFH6-Sj2hgVSGOyAlckgIvkKhZ5qtZmb_OVB6W6LPw0NAiA"]', { element: (e) => e.setAttribute("src", MODULO_PRENOTAZIONI) })
+    .transform(r);
 
 // Safari chiede i video a pezzi (Range) e senza risposta 206 non li fa partire.
 async function video(request, env, chiave) {
