@@ -14,6 +14,11 @@ export const GRADI = [
   "sostituto-commissario-coordinatore", "vice-commissario", "commissario", "commissario-capo",
   "vice-questore-aggiunto", "vice-questore", "primo-dirigente", "dirigente-superiore", "dirigente-generale-di-p-s"
 ];
+// Gradi senza segni: le sigle della spallina, sopra l'aquila.
+export const SIGLE = {
+  "allievo-agente": "AA", "agente-in-prova": "A.P.", "allievo-sovrintendente": "AS",
+  "allievo-ispettore": "AI", "allievo-commissario": "AC"
+};
 const GIORNI = ["lunedi", "martedi", "mercoledi", "giovedi", "venerdi", "sabato", "domenica"];
 
 const slug = (s) => String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z]+/g, "-").replace(/^-|-$/g, "");
@@ -30,8 +35,9 @@ function quadratino(rec, val) {
     const g = slug(val(/nuovo/i));
     return GIORNI.includes(g) ? `giorno-${g}` : "giorno-nessuno";
   }
-  const g = slug(val(rec.tipo === "qualifica" ? /nuova/i : /qualifica/i));
-  return GRADI.includes(g) ? `grado-${g}` : "stemma";
+  // Il modulo scrive "Allievo Vice Ispettore", la dash "Allievo Ispettore".
+  const g = slug(val(rec.tipo === "qualifica" ? /nuova/i : /qualifica/i)).replace(/^allievo-vice-/, "allievo-");
+  return GRADI.includes(g) || Object.hasOwn(SIGLE, g) ? `grado-${g}` : "stemma";
 }
 
 function campi(rec, val) {
