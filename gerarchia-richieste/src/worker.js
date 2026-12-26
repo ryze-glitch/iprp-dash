@@ -12,7 +12,7 @@ const CONFIG = {
     "1249738701081153658": "SIMONE BRIGHELLA",
     "991995502998605875": "NICOLO' BRIGHELLA",
   },
-  VERSIONE: "v2.0.0",
+  VERSIONE: "v.0.0.2",
   RUOLO: "991437369125380206",
   GIORNI_COOKIE: 30,
   MAX_TENTATIVI: 5,
@@ -80,7 +80,7 @@ async function nuovaRichiesta(request, env, url) {
 // Corpo da mandare a Discord. Le immagini partono allegate: con un indirizzo esterno Discord
 // mostra il messaggio prima di averle scaricate, e i riquadri restano vuoti.
 async function corpo(env, rec, url, extra) {
-  const { immagini, ...msg } = creaMessaggio(rec, { origin: url.origin, ruolo: env.RUOLO ?? CONFIG.RUOLO, data: dataItaliana(rec.ts).replace(" - ", ", ") });
+  const { immagini, ...msg } = creaMessaggio(rec, { origin: url.origin, ruolo: env.RUOLO ?? CONFIG.RUOLO, data: dataItaliana(rec.ts).replace(" - ", ", "), versione: CONFIG.VERSIONE });
   const leggiImg = (n) => env.GERARCHIA_KV.get(`img:${n}`, "arrayBuffer");
   const file = await Promise.all(immagini.map((n) => {
     const [, prima, dopo] = n.match(/^cambio_(.+)_(.+)$/) || [];
