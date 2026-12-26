@@ -1,6 +1,6 @@
 import { STEMMA_B64 } from "./stemma.js";
 import { WorkerEntrypoint } from "cloudflare:workers";
-import { creaMessaggio, dettagli, nomeProprio, TITOLI } from "./messaggio.js";
+import { corretto, creaMessaggio, dettagli, nomeProprio, TITOLI } from "./messaggio.js";
 import { fascettaCambio } from "./cambio.js";
 
 const CONFIG = {
@@ -263,7 +263,7 @@ async function paginaLog(request, env, url) {
   const tab = (st, etichetta, n) => `<a href="/log${st ? `?stato=${st}` : ""}" class="${filtro === st ? "att" : ""}">${etichetta} <b>${n}</b></a>`;
   const righe = visibili.map((x) => {
     const t = TIPI[x.tipo] || { oggetto: x.tipo };
-    const dettaglio = (x.righe || []).map(([, v]) => v).join(x.tipo === "inserimento" ? " · " : " → ");
+    const dettaglio = (x.righe || []).map(([, v]) => corretto(v)).join(x.tipo === "inserimento" ? " · " : " → ");
     return `<tr><td>${dataItaliana(x.ts)}</td><td>${esc(t.oggetto)}</td><td><b>${esc(x.nome || "—")}</b></td><td>${esc(dettaglio)}</td><td><span class="esito ${x.stato}">${LOG_ESITO[x.stato]}</span></td><td>${x.vts ? `${esc(x.val || CONFIG.VALUTATORE_NOME)}<br><small>${dataItaliana(x.vts)}</small>` : "—"}</td><td title="${esc(x.fnote || "")}">${x.foglio === "ok" ? `<span class="esito approvata">Aggiornato</span>` : x.foglio === "manuale" ? `<span class="esito respinta">A mano</span>` : "—"}</td></tr>`;
   }).join("");
   const corpo = `<div class="tabs">${tab("", "Tutte", lista.length)}${tab("attesa", "In attesa", conta("attesa"))}${tab("approvata", "Approvate", conta("approvata"))}${tab("respinta", "Respinte", conta("respinta"))}
@@ -286,7 +286,7 @@ function timbro(rec) {
 
 function riepilogo(rec) {
   const t = TIPI[rec.tipo];
-  const righe = [["Richiedente", rec.nome || "—"], ...rec.righe.map(([k, v]) => [k.replace(/^[^│]*│\s*/, "").replace(/:\s*$/, ""), v])];
+  const righe = [["Richiedente", rec.nome || "—"], ...rec.righe.map(([k, v]) => [k.replace(/^[^│]*│\s*/, "").replace(/:\s*$/, ""), corretto(v)])];
   return `<p class="pratica">Pratica n. ${esc(rec.id.slice(0, 8).toUpperCase())} &middot; ricevuta il ${dataItaliana(rec.ts)}</p>
 <h2>${esc(t.oggetto)}</h2>
 <dl>${righe.map(([k, v]) => `<div class="r"><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>`;

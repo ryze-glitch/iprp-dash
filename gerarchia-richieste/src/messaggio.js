@@ -48,9 +48,12 @@ function campi(rec, val) {
   return [["Qualifica Ricoperta", val(/qualifica/i), true], ["Giorno Libero", val(/giorno/i), true]];
 }
 
+// L'opzione del modulo è scritta "Nessuno Giorno Libero": si corregge solo dove si legge.
+export const corretto = (v) => String(v).replace(/nessuno giorno/i, "Nessun Giorno");
+
 // Le stesse voci e figure servono anche alla dashboard.
 export function dettagli(rec) {
-  const val = (re) => (rec.righe.find(([k]) => re.test(k)) || [])[1] || "";
+  const val = (re) => corretto((rec.righe.find(([k]) => re.test(k)) || [])[1] || "");
   const voci = campi(rec, val);
   const figure = voci.map(([, v]) => figura(rec.tipo, v));
   return { voci, figure: rec.tipo === "inserimento" ? figure.slice(0, 1) : figure };
