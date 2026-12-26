@@ -63,6 +63,13 @@ export const services = [
   },
   {
     category: "personale",
+    icon: "CalendarCheck",
+    title: "Prenotazioni Questura",
+    desc: "Appuntamenti dei cittadini da confermare",
+    view: "prenotazioni",
+  },
+  {
+    category: "personale",
     icon: "Briefcase",
     title: "Risorse Umane",
     desc: "Rilascio equipaggiamento e personale",

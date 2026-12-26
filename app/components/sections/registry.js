@@ -18,6 +18,7 @@ import InstallaApp from "./app/InstallaApp";
 import AiView from "./ai/AiView";
 import PraticheView from "./pratiche/PraticheView";
 import RichiesteView from "./richieste/RichiesteView";
+import PrenotazioniView from "./prenotazioni/PrenotazioniView";
 
 // Intestazione e contenuto di ogni sezione aperta dalla dashboard.
 // title: [parte normale, parte in accento]
@@ -31,6 +32,11 @@ export const SECTIONS = {
     title: ["Richieste", "Gerarchia"],
     sub: "Inserimenti, aggiornamenti di qualifica e cambi di giorno libero: approva o respingi, Discord si aggiorna da solo.",
     Component: RichiesteView,
+  },
+  prenotazioni: {
+    title: ["Prenotazioni", "Questura"],
+    sub: "Colloqui, licenze armi, denunce e URP prenotati dai cittadini: conferma o rifiuta, Discord si aggiorna da solo.",
+    Component: PrenotazioniView,
   },
   hr: {
     title: ["Risorse", "Umane"],

@@ -1,0 +1,18 @@
+# Copia di prova: canale del server test e database suo. Segreti su Cloudflare: DISCORD_WEBHOOK, FORM_TOKEN.
+name = "prenotazioni-questura-prova"
+main = "src/worker.js"
+compatibility_date = "2025-01-01"
+workers_dev = true
+
+[vars]
+RUOLO = "" # ruolo da taggare quando arriva una prenotazione
+
+[[rules]]
+type = "Data"
+globs = ["**/*.png"]
+fallthrough = false
+
+[[d1_databases]]
+binding = "DB"
+database_name = "prenotazioni-prova"
+database_id = "fabdeba1-0aff-451f-a755-33c07c936adc"

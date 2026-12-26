@@ -11703,3 +11703,24 @@ html.rs .shell-grid { display: none; }
   .rg-esito { align-items: flex-start; }
   .rg-esito .rec-card-meta { justify-content: flex-start; }
 }
+
+/* Prenotazioni Questura: icona del servizio, chi, dati su due colonne, esito */
+.pq-scheda { grid-template-columns: 56px minmax(170px, 1fr) minmax(300px, 1.7fr) 230px; }
+.pq-icona { width: 56px; height: 56px; }
+.pq-dati { display: grid; grid-template-columns: minmax(192px, 1.4fr) minmax(0, 1fr); gap: 8px 14px; margin: 0; min-width: 0; }
+.pq-dati dt { font-size: 11px; color: var(--ink-dim); }
+.pq-dati dd { margin: 0; font-size: 13px; overflow-wrap: anywhere; }
+.pq-dati dd.is-forte { font-weight: 600; }
+.pq-dati .is-larga { grid-column: 1 / -1; }
+.pq-dati .is-larga dd { white-space: pre-line; }
+.pq-nota { display: flex; align-items: center; gap: 5px; margin-top: 3px; font-size: 12px; color: var(--c-warn); }
+.pq-testa { display: flex; align-items: center; gap: 14px; }
+.pq-testa strong { font-size: 16px; font-weight: 600; overflow-wrap: anywhere; }
+@media (max-width: 1080px) {
+  .pq-scheda { grid-template-columns: 56px minmax(0, 1fr) auto; }
+  .pq-scheda .pq-dati { grid-column: 1 / -1; grid-row: 2; }
+}
+@media (max-width: 700px) {
+  .pq-scheda { grid-template-columns: 56px minmax(0, 1fr); }
+  .pq-scheda .rg-tasti, .pq-scheda .rg-esito { grid-column: 1 / -1; }
+}

@@ -71,7 +71,7 @@ export default function CommandPalette({ profile, roster, access }) {
     const allowed = (key) => {
       if (key === "hr" || key === "investigativa") return access[key] === true;
       if (key === "promozioni" || key === "statistiche") return manager;
-      if (key === "richieste") return isValutatore(me);
+      if (key === "richieste" || key === "prenotazioni") return isValutatore(me);
       if (key === "registro") return isOwnerId(me);
       return true;
     };

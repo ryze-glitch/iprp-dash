@@ -5,6 +5,7 @@ import {
   BarChart3,
   BookOpenCheck,
   Briefcase,
+  CalendarCheck,
   CalendarClock,
   CalendarDays,
   ClipboardCheck,
@@ -46,6 +47,7 @@ const MAIN = [
 const RESERVED = [
   { view: "hr", label: "Risorse Umane", Icon: Briefcase, beta: true },
   { view: "richieste", label: "Richieste Gerarchia", Icon: ClipboardList, beta: true },
+  { view: "prenotazioni", label: "Prenotazioni Questura", Icon: CalendarCheck, beta: true },
   { view: "investigativa", label: "Investigativa", Icon: Search },
   { view: "promozioni", label: "Promozioni", Icon: TrendingUp },
   { view: "statistiche", label: "Statistiche", Icon: BarChart3 },

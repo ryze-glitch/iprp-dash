@@ -555,6 +555,13 @@ export default {
         if (out.errore === "riservato") return errore(403, "riservato ai valutatori");
         return json(out);
       }
+      // prenotazioni della Questura: come sopra, chi può entrare lo decide prenotazioni-questura
+      if (url.pathname === "/api/prenotazioni" && request.method === "POST") {
+        if (!env.PRENOTAZIONI) return errore(503, "Prenotazioni non ancora collegate");
+        const out = body.id ? await env.PRENOTAZIONI.valuta(s.id, String(body.id), String(body.esito || "")) : await env.PRENOTAZIONI.elenco(s.id);
+        if (out.errore === "riservato") return errore(403, "riservato ai valutatori");
+        return json(out);
+      }
       if (url.pathname === "/api/write") {
         const ids = await scrivi(env, s, body);
         // avviso su Discord degli aggiornamenti delle pratiche (lo manda il Worker dello Sportello)
