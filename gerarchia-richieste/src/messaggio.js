@@ -16,8 +16,8 @@ export const GRADI = [
 ];
 // Gradi senza segni: le sigle della spallina, sopra l'aquila.
 export const SIGLE = {
-  "allievo-agente": "A.A.", "agente-in-prova": "A.P.", "allievo-sovrintendente": "A.S.",
-  "allievo-ispettore": "A.I.", "allievo-commissario": "A.C."
+  "allievo-agente": "AA", "agente-in-prova": "AP", "allievo-sovrintendente": "AS",
+  "allievo-ispettore": "AI", "allievo-commissario": "AC"
 };
 const GIORNI = ["lunedi", "martedi", "mercoledi", "giovedi", "venerdi", "sabato", "domenica"];
 
