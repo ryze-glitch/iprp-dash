@@ -28,7 +28,8 @@ const nomeProprio = (s) => String(s).toLowerCase().replace(/(^|[\s'’-])(\p{L})
 const pulito = (s) => String(s).replace(/([\\*_~`|>#[\]])/g, "\\$1").replace(/\s+/g, " ").trim();
 
 const testo = (content) => ({ type: 10, content });
-const bottone = (label, url, disabled = false) => ({ type: 2, style: 5, label: label.slice(0, 80), url, disabled });
+const EMOJI = { approvata: "✅", respinta: "❌" };
+const bottone = (esito, label, url, disabled = false) => ({ type: 2, style: 5, emoji: { name: EMOJI[esito] }, label: label.slice(0, 80), url, disabled });
 
 // Nome dell'insegna o del calendario da mostrare per un valore del modulo.
 function figura(tipo, valore) {
@@ -62,13 +63,13 @@ export function creaMessaggio(rec, { origin, ruolo, data }) {
   const figure = rec.tipo === "inserimento" ? prima : `cambio_${prima}_${dopo}`;
 
   const righe = [
-    `-# Richiedente\n**${nome}**${rec.did ? `  │  <@${rec.did}>` : ""}`,
+    `-# Richiedente\n**${nome}**${rec.did ? `  –  <@${rec.did}>` : ""}`,
     ...voci.map(([k, v, nuovo]) => `-# ${k}\n${!v ? "—" : nuovo ? `**${pulito(v)}**` : pulito(v)}`)
   ].join("\n");
 
   const tasti = rec.stato === "attesa"
-    ? [bottone("Approva", link("approvata")), bottone("Respingi", link("respinta"))]
-    : [bottone(`${STATI[rec.stato]} da ${nomeProprio(rec.val || "—")}`, link(rec.stato), true)];
+    ? [bottone("approvata", "Approva", link("approvata")), bottone("respinta", "Respingi", link("respinta"))]
+    : [bottone(rec.stato, `${STATI[rec.stato]} da ${nomeProprio(rec.val || "—")}`, link(rec.stato), true)];
 
   const riquadro = {
     type: 17,
@@ -79,7 +80,7 @@ export function creaMessaggio(rec, { origin, ruolo, data }) {
         : [testo(righe), { type: 12, items: [{ media: img(figure), description: `Prima: ${voci[0][1]}. Dopo: ${voci[1][1]}`.slice(0, 200) }] }]),
       { type: 14, divider: true, spacing: 1 },
       { type: 1, components: tasti },
-      testo(`-# ${[data, rec.did && `ID ${rec.did}`, "by Ryze"].filter(Boolean).join("  │  ")}`)
+      testo(`-# ${[data, rec.did && `ID ${rec.did}`, "Versione Beta"].filter(Boolean).join("  –  ")}`)
     ]
   };
   // Nei Components V2 "content" non esiste: il tag al ruolo è un testo sopra il riquadro.
