@@ -71,7 +71,7 @@ function Conferma({ r, esito, profile, onClose, onFatto }) {
         n,
         n.foglio === "manuale"
           ? { kind: "warn", text: `Richiesta di ${n.nome} approvata, ma il foglio va aggiornato a mano: ${n.fnote}` }
-          : { kind: "ok", text: `Richiesta di ${n.nome} ${approva ? "approvata" : "respinta"}. Messaggio su Discord aggiornato${n.foglio === "ok" ? ", foglio compreso" : ""}.` }
+          : { kind: "ok", text: `Richiesta di ${n.nome} ${approva ? "approvata" : "respinta"}. ${n.foglio === "ok" ? "Foglio aggiornato. " : ""}${n.senzaMessaggio ? "Il messaggio su Discord non c'è più, quindi lì non cambia nulla." : "Messaggio su Discord aggiornato."}` }
       );
       onClose();
     } catch (e) {

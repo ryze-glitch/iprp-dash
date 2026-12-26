@@ -130,7 +130,12 @@ async function registraEsito(env, rec, esito, chi, url) {
   rec.val = chi.nome;
   rec.valId = chi.id;
   const res = await aggiorna(env, rec, url);
-  if (!res.ok) throw new Error(`Discord HTTP ${res.status}: ${await res.text()}`);
+  if (!res.ok) {
+    const testo = await res.text();
+    // Messaggio cancellato da Discord (10008): la valutazione vale lo stesso.
+    if (!testo.includes("10008")) throw new Error(`Discord HTTP ${res.status}: ${testo}`);
+    rec.senzaMessaggio = true;
+  }
   await env.GERARCHIA_KV.put(`req:${rec.id}`, JSON.stringify(rec));
   await indicizza(env, rec);
   return "";
@@ -143,6 +148,7 @@ const perDash = (rec) => ({
   vts: rec.vts || null, val: rec.val ? nomeProprio(rec.val) : "",
   foglio: typeof rec.foglio === "string" ? rec.foglio : rec.foglio ? (rec.foglio.ok ? "ok" : "manuale") : null,
   fnote: rec.fnote ?? (rec.foglio ? rec.foglio.note || rec.foglio.motivo || "" : ""),
+  senzaMessaggio: !!rec.senzaMessaggio,
   ...dettagli(rec),
 });
 
@@ -157,7 +163,9 @@ export class Dash extends WorkerEntrypoint {
   async ridisegna(ids) {
     return Promise.all(ids.map(async (id) => {
       const rec = await leggi(this.env, id);
-      return { id, status: rec ? (await aggiorna(this.env, rec, new URL(CONFIG.INDIRIZZO))).status : 404 };
+      if (!rec) return { id, errore: "inesistente" };
+      const res = await aggiorna(this.env, rec, new URL(CONFIG.INDIRIZZO));
+      return { id, status: res.status, ...(res.ok ? {} : { errore: (await res.text()).slice(0, 200) }) };
     }));
   }
   async valuta(did, id, esito) {
