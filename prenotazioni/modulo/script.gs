@@ -5,7 +5,7 @@ const CODICE = "";
 
 function installa() {
   ScriptApp.getProjectTriggers()
-    .filter((t) => t.getHandlerFunction() === "inviaPrenotazione")
+    .filter((t) => ["inviaPrenotazione", "inviaPrenotazioneDiscord"].includes(t.getHandlerFunction())) // anche quello vecchio
     .forEach((t) => ScriptApp.deleteTrigger(t));
   ScriptApp.newTrigger("inviaPrenotazione").forForm(FormApp.getActiveForm()).onFormSubmit().create();
 }
