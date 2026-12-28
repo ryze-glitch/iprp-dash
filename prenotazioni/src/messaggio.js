@@ -1,5 +1,4 @@
 // Le prenotazioni della Questura: lettura delle risposte del modulo e messaggio Discord (Components V2).
-import { SERVIZI } from "../../lib/prenotazioni.js";
 
 export const STATI = { attesa: "In Attesa", confermata: "Confermata", rifiutata: "Rifiutata" };
 
@@ -56,6 +55,7 @@ const linea = { type: 14, divider: true, spacing: 1 };
 
 export function creaMessaggio(p, { ruoli = [], inviata, versione }) {
   const immagini = [`fascia-${p.servizio}-${p.stato}`, `icona-${p.servizio}`];
+  // Niente "description" sulle immagini: da telefono Discord ci scrive sopra ALT.
   const media = (n) => ({ url: `attachment://${n}.png` });
   const chi = idValido(p.did) ? `  –  <@${p.did}>` : p.did ? `  –  ID ${pulito(p.did, 40)}` : "";
   return {
@@ -66,11 +66,11 @@ export function creaMessaggio(p, { ruoli = [], inviata, versione }) {
       {
         type: 17,
         components: [
-          { type: 12, items: [{ media: media(immagini[0]), description: `${SERVIZI[p.servizio]}: ${STATI[p.stato]}` }] },
+          { type: 12, items: [{ media: media(immagini[0]) }] },
           {
             type: 9,
             components: [voci([["Cittadino", `${forte(pulito(nomeProprio(p.nome))) || "—"}${chi}`], ["Data di Nascita", pulito(dataEstesa(p.nascita))], ["Numero di Telefono", pulito(p.telefono)]])],
-            accessory: { type: 11, media: media(immagini[1]), description: SERVIZI[p.servizio] }
+            accessory: { type: 11, media: media(immagini[1]) }
           },
           linea,
           voci([["Data della Prenotazione", forte(pulito(dataEstesa(p.data, true)))], ["Fascia Oraria", forte(pulito(p.ora))], ...(p.note ? [["Note", pulito(p.note, 1000)]] : [])]),

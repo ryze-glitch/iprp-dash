@@ -61,8 +61,8 @@ export function dettagli(rec) {
 
 export function creaMessaggio(rec, { origin, ruolo, data, versione, tasti = true }) {
   const link = (e) => `${origin}/valuta?r=${rec.id}&e=${e}`;
+  // Niente "description" sulle immagini: da telefono Discord ci scrive sopra ALT.
   const img = (nome) => ({ url: `attachment://${nome}.png` });
-  const titolo = TITOLI[rec.tipo];
   const nome = rec.nome ? pulito(nomeProprio(rec.nome)) : "—";
   const fascia = `fascia-${rec.tipo}-${rec.stato}`;
 
@@ -82,10 +82,10 @@ export function creaMessaggio(rec, { origin, ruolo, data, versione, tasti = true
   const riquadro = {
     type: 17,
     components: [
-      { type: 12, items: [{ media: img(fascia), description: `${titolo}: ${STATI[rec.stato]}` }] },
+      { type: 12, items: [{ media: img(fascia) }] },
       ...(rec.tipo === "inserimento"
-        ? [{ type: 9, components: [testo(righe)], accessory: { type: 11, media: img(figure), description: voci[0][1].slice(0, 200) || "Stemma" } }]
-        : [testo(righe), { type: 12, items: [{ media: img(figure), description: `Prima: ${voci[0][1]}. Dopo: ${voci[1][1]}`.slice(0, 200) }] }]),
+        ? [{ type: 9, components: [testo(righe)], accessory: { type: 11, media: img(figure) } }]
+        : [testo(righe), { type: 12, items: [{ media: img(figure) }] }]),
       { type: 14, divider: true, spacing: 1 },
       ...(tasti ? [{ type: 1, components: bottoni }] : []),
       testo(`-# ${[!tasti && rec.stato !== "attesa" && `${STATI[rec.stato]} da ${pulito(nomeProprio(rec.val || "—"))}`, data, versione].filter(Boolean).join("  │  ")}`)
