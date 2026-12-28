@@ -1,0 +1,21 @@
+# Schede Discord della Scuola: Allievi Agenti (canale) e Agenti in Prova (thread).
+# DISCORD_WEBHOOK e RUN_TOKEN sono segreti già salvati su Cloudflare; SHEET_ID, SHEET_GID e LISTA_GID
+# sono variabili già salvate lì: keep_vars le conserva.
+name = "allievi-discord-sync"
+main = "src/worker.js"
+compatibility_date = "2025-01-01"
+keep_vars = true
+
+[vars]
+PROVA_GID = "732641413"
+PROVA_THREAD = "1587166680839102555"
+
+[[kv_namespaces]]
+binding = "ALLIEVI_KV"
+id = "98e071ffa69d40c09d4c813217d701ee"
+
+[triggers]
+crons = ["* * * * *", "*/1 * * * *"]
+
+
+
