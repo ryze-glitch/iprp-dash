@@ -1,22 +1,21 @@
 // Agenti in Prova: secondo foglio, stesso webhook, messaggi dentro un thread.
-// Una scheda per agente: si crea una volta e si modifica solo quando il foglio cambia.
+// Una scheda per agente: si crea una volta; quando il foglio cambia si ridisegna la foto nello stesso messaggio.
 import {
-  caricaDbDiscord, cercaDiscordId, conRetry, discordConImmagini, discordJson, isSpuntato,
+  caricaDbDiscord, cercaDiscordId, conRetry, discordJson,
   leggiFoglio, pad, parseData, parseOre, sha1, sleep, trovaColonne,
 } from "./worker.js";
+import { fotoScheda } from "./foto.js";
 
 export const CRON_PROVA = "*/1 * * * *";
 
-const VERSIONE = 2;
+const VERSIONE = 3;
 const KV_PROVA = "prova-messaggi";
 const DISTANZA_POST_MIN = 8; // oltre 7 minuti Discord mostra di nuovo nome e icona su ogni scheda
 const ORE_PUNTINO = 6;       // ogni quante ore il "." che tiene vivo il thread
 const MAX_CHIAMATE = 40;
+const MAX_FOTO = 3;          // foto disegnate per giro: il piano gratuito dà poco tempo di calcolo, le altre al minuto dopo
 const MINUTI_VUOTO = 10;     // foglio vuoto da tanto: è voluto, non qualcuno che lo sta sistemando
 const NOME_WEBHOOK = "Gestionario Agenti in Prova - PDS XI";
-const FIRMA = "Sistema di Gestione Agenti in Prova  |  by Ryze";
-const ICONA = "https://i.imgur.com/6UB4lHp.png";
-const BLU = 4829944, VERDE = 0x2ecc71, ROSSO = 0xe74c3c;
 
 export async function sincronizzaProva(env, quando = Date.now()) {
   const webhook = (env.DISCORD_WEBHOOK || "").replace(/\/+$/, "");
@@ -42,7 +41,6 @@ export async function sincronizzaProva(env, quando = Date.now()) {
   const col = trovaColonne(righe[0] || []);
   const testa = (righe.shift() || []).map((h) => String(h).trim().toUpperCase());
   col.stato = testa.indexOf("STATUS");
-  col.gestione = testa.indexOf("GESTIONE DISCORD");
   if (col.nome < 0 || col.matricola < 0) throw new Error("Colonne NOME E COGNOME / MATRICOLA non trovate");
   const db = caricaDbDiscord(await leggiFoglio(env.SHEET_ID, env.LISTA_GID ?? "1756401659"));
 
@@ -54,7 +52,7 @@ export async function sincronizzaProva(env, quando = Date.now()) {
     agenti.set(a.matricola, a);
   }
 
-  let chiamate = 0;
+  let chiamate = 0, foto = 0;
   // Chi non è più nel foglio: la scheda si toglie. Se mancano quasi tutti si aspetta, può essere una modifica a metà
   const orfani = Object.keys(stato.schede).filter((k) => !agenti.has(k));
   const sospetto = orfani.length > 0 && (!agenti.size || orfani.length > Math.max(3, Math.floor(agenti.size / 2)));
@@ -75,10 +73,21 @@ export async function sincronizzaProva(env, quando = Date.now()) {
     const fp = await sha1(JSON.stringify([VERSIONE, a]));
     let s = stato.schede[a.matricola];
     const distanzaOk = Date.now() - stato.ultimoPost >= DISTANZA_POST_MIN * 60_000;
-    const cambiaNome = s && s.nome !== NOME_WEBHOOK && distanzaOk; // il nome di un messaggio già mandato non si modifica
-    if (s && s.fp === fp && !giroPieno && !cambiaNome) { report.invariati++; continue; }
+    // Il nome di un messaggio già mandato non si modifica, e una scheda vecchio tipo non diventa Components V2: si rimanda.
+    const vecchia = s && (s.nome !== NOME_WEBHOOK || !s.agg);
+    const daRimandare = vecchia && distanzaOk;
+    if (s && !daRimandare && (vecchia || (s.fp === fp && !giroPieno))) { report.invariati++; continue; }
+    const avvisa = !s; // la notifica arriva solo con la prima scheda
+    if (s && s.fp === fp && !daRimandare) { // controllo periodico: la scheda c'è ancora?
+      const res = await conRetry(() => fetch(url(`/messages/${s.id}`)));
+      chiamate++;
+      if (res.status !== 404) { report.invariati++; continue; }
+      delete stato.schede[a.matricola]; // tolta a mano su Discord: si rimanda
+      s = null;
+    }
+    if (foto >= MAX_FOTO) { report.inAttesa++; continue; }
     try {
-      if (cambiaNome) {
+      if (daRimandare) {
         const res = await conRetry(() => fetch(url(`/messages/${s.id}`), { method: "DELETE" }));
         chiamate++;
         if (!res.ok && res.status !== 404) { report.errori.push(`${a.matricola}: HTTP ${res.status}`); continue; }
@@ -86,17 +95,21 @@ export async function sincronizzaProva(env, quando = Date.now()) {
         s = null;
       }
       if (s) {
-        const res = await discordJson("PATCH", url(`/messages/${s.id}`), scheda(a, false));
+        const agg = Math.floor(Date.now() / 1000);
+        foto++;
+        const res = await mandaScheda("PATCH", url(`/messages/${s.id}`, "with_components=true"), a, agg, false);
         chiamate++;
-        if (res.ok) { s.fp = fp; report.aggiornati++; continue; }
+        if (res.ok) { s.fp = fp; s.agg = agg; report.aggiornati++; continue; }
         if (res.status !== 404) { report.errori.push(`${a.matricola}: HTTP ${res.status} ${await res.text()}`); continue; }
         delete stato.schede[a.matricola]; // tolta a mano su Discord: si rimanda
       }
       if (!distanzaOk) { report.inAttesa++; continue; }
-      const res = await discordConImmagini(url("", "wait=true"), { username: NOME_WEBHOOK, ...scheda(a, true) });
+      const agg = Math.floor(Date.now() / 1000);
+      foto++;
+      const res = await mandaScheda("POST", url("", "wait=true&with_components=true"), a, agg, avvisa);
       chiamate++;
       if (!res.ok) { report.errori.push(`${a.matricola}: HTTP ${res.status} ${await res.text()}`); continue; }
-      stato.schede[a.matricola] = { id: (await res.json()).id, fp, nome: NOME_WEBHOOK };
+      stato.schede[a.matricola] = { id: (await res.json()).id, fp, nome: NOME_WEBHOOK, agg };
       stato.ultimoPost = Date.now();
       report.inviati++;
       await env.ALLIEVI_KV.put(KV_PROVA, JSON.stringify(stato)); // subito: se il giro si interrompe non si rimanda
@@ -131,32 +144,28 @@ function leggi(r, col) {
     nome, matricola,
     ingresso: se(col.dataIngresso, d ? `${pad(d.d)}/${pad(d.m)}/${d.y}` : val(col.dataIngresso) || "—"),
     ore: se(col.ore, `${Math.floor(minuti / 60)}h ${pad(minuti % 60)}m`),
-    corso: se(col.corso, isSpuntato(val(col.corso))),
     stato: se(col.stato, val(col.stato) || "—"),
-    gestione: se(col.gestione, val(col.gestione) || "—"),
   };
 }
 
-function scheda(a, nuovo) {
-  const adesso = Math.floor(Date.now() / 1000), S = (a.stato || "").toUpperCase();
-  return {
-    content: a.discordId ? `<@${a.discordId}>` : "",
-    embeds: [{
-      author: { name: FIRMA, icon_url: ICONA },
-      title: `${a.nome}  |  ${a.matricola}`,
-      description: [
-        `- ${a.nome}${a.discordId ? ` | <@${a.discordId}>` : ""}`,
-        a.ingresso !== null && `- Data Entrata: **${a.ingresso}**`,
-        a.ore !== null && `- Ore di Squadra Volante: **${a.ore}**`,
-        a.corso !== null && `- Corso di Formazione: ${a.corso ? "🟢" : "🔴"}`,
-        a.stato !== null && `- Stato: **${a.stato}**`,
-        a.gestione !== null && `- Gestione: **${a.gestione}**`,
-        "⠀",
-        `> -# **Ultimo Aggiornamento: <t:${adesso}:R>**`,
-      ].filter(Boolean).join("\n"),
-      color: S.includes("PROMOSSO") ? VERDE : S.includes("CONGEDATO") ? ROSSO : BLU,
-      thumbnail: { url: "attachment://thumb.png" },
-    }],
-    allowed_mentions: nuovo && a.discordId ? { users: [a.discordId] } : { parse: [] },
+// Sopra la foto: tag e ultimo aggiornamento (":R" lo fa contare a Discord da solo: "2 minuti fa").
+// Niente "description" sull'immagine: da telefono Discord ci scrive sopra ALT.
+async function mandaScheda(metodo, indirizzo, a, agg, avvisa) {
+  const foto = await fotoScheda(a);
+  const dati = {
+    ...(metodo === "POST" ? { username: NOME_WEBHOOK } : {}),
+    flags: 1 << 15,
+    allowed_mentions: avvisa && a.discordId ? { users: [a.discordId] } : { parse: [] },
+    attachments: [{ id: 0, filename: "scheda.png" }],
+    components: [
+      { type: 10, content: `${a.discordId ? `<@${a.discordId}>  |  ` : ""}Ultimo aggiornamento: <t:${agg}:R>` },
+      { type: 12, items: [{ media: { url: "attachment://scheda.png" } }] },
+    ],
   };
+  return conRetry(() => {
+    const fd = new FormData();
+    fd.append("payload_json", JSON.stringify(dati));
+    fd.append("files[0]", foto, "scheda.png");
+    return fetch(indirizzo, { method: metodo, body: fd });
+  });
 }
