@@ -27,7 +27,7 @@ export default function WelcomeTour({ profile }) {
       /* archiviazione non disponibile: niente tour automatico */
     }
     let t;
-    if (!seen) t = setTimeout(() => setOpen(true), 900);
+    if (!seen && !profile.ospite) t = setTimeout(() => setOpen(true), 900);
     const onOpen = () => {
       setStep(0);
       setOpen(true);
@@ -37,7 +37,7 @@ export default function WelcomeTour({ profile }) {
       clearTimeout(t);
       window.removeEventListener(OPEN_TOUR, onOpen);
     };
-  }, [profile.discordId]);
+  }, [profile.discordId, profile.ospite]);
 
   function close() {
     setOpen(false);

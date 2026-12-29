@@ -11,6 +11,7 @@ import Sidebar from "./Sidebar";
 import { NEW_HOME } from "@/lib/features";
 import { isOwnerId } from "@/lib/hr";
 import { PREVIEW_EVENT, readPreview } from "@/lib/preview";
+import { entraOspite, esciOspite, profiloOspite, scadenzaOspite } from "@/lib/ospite";
 import Dashboard from "./Dashboard";
 import PhotoManager from "./PhotoManager";
 import { takeRememberChoice } from "@/lib/rememberLogin";
@@ -231,8 +232,9 @@ export default function AuthGate() {
   // il cookie di sessione del server è scaduto: serve un nuovo accesso
   useEffect(() => {
     const onExpired = () => {
+      const eraOspite = Boolean(scadenzaOspite()); // resta scaduto fino al prossimo ingresso, così nessuna richiesta arriva al server
       clearStoredProfile();
-      setState({ status: "unauthenticated", profile: null, reason: null });
+      setState({ status: "unauthenticated", profile: null, reason: eraOspite ? "ospite_finito" : null });
     };
     window.addEventListener("iprp:sessione-scaduta", onExpired);
     return () => window.removeEventListener("iprp:sessione-scaduta", onExpired);
@@ -310,6 +312,7 @@ export default function AuthGate() {
       return;
     }
     if (hash.includes("access_token=")) {
+      esciOspite(); // chi entra con Discord non è più ospite
       const params = new URLSearchParams(hash.slice(1));
       const accessToken = params.get("access_token");
       const remember = takeRememberChoice();
@@ -331,6 +334,12 @@ export default function AuthGate() {
       return;
     }
 
+    const ospite = profiloOspite();
+    if (ospite) {
+      setState({ status: "authenticated", profile: ospite, reason: null });
+      return;
+    }
+    esciOspite();
     const stored = loadStoredProfile();
     if (stored) {
       setState({ status: "authenticated", profile: stored, reason: null });
@@ -347,6 +356,7 @@ export default function AuthGate() {
   }, [applyResult]);
 
   function handleLogout() {
+    esciOspite();
     clearStoredProfile();
     setPhotoTarget(null);
     setState({ status: "unauthenticated", profile: null, reason: null });
@@ -392,5 +402,11 @@ export default function AuthGate() {
     );
   }
 
-  return <LoginScreen reason={state.reason} signingIn={signingIn} />;
+  return (
+    <LoginScreen
+      reason={state.reason}
+      signingIn={signingIn}
+      onOspite={() => setState({ status: "authenticated", profile: entraOspite(), reason: null })}
+    />
+  );
 }

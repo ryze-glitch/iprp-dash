@@ -108,7 +108,18 @@ export default function Dashboard({ profile, ownerMode = false, onLogout, onSync
       />
     ) : null}
     <main className={`main${NEW_HOME ? " ui-v2" : ""}`}>
-      {profile.preview ? (
+      {profile.ospite ? (
+        <div className="preview-banner" role="status">
+          <Eye size={16} strokeWidth={2} />
+          <span>
+            <strong>Accesso temporaneo</strong> fino alle {new Date(profile.expires).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" })}. Nomi e
+            dati sono inventati e non puoi modificare niente.
+          </span>
+          <button type="button" onClick={onLogout}>
+            Esci
+          </button>
+        </div>
+      ) : profile.preview ? (
         <div className="preview-banner" role="status">
           <Eye size={16} strokeWidth={2} />
           <span>
