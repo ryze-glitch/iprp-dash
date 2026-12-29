@@ -12,9 +12,9 @@ binding = "DB"
 database_name = "iprp-dash"
 database_id = "6f3b0dcf-9c0e-411b-83a0-29563a9c6efa"
 
-# Sincronizzazioni dal foglio e da Discord (ogni ora)
+# Gerarchia e personale dal foglio Google (ogni 10 minuti)
 [triggers]
-crons = ["17 * * * *"]
+crons = ["7-59/10 * * * *"]
 
 # Assistente AI (Workers AI, quota gratuita)
 [ai]

@@ -1,5 +1,5 @@
 // Worker "iprp-dash": serve il sito, fa da server dei dati (D1) e controlla l'accesso con Discord.
-import { applicaFoglio, sincronizza } from "./sync.js";
+import { sincronizza } from "./sync.js";
 import { rispondiAi } from "./ai.js";
 import { controllaPratica, trovaPratica } from "./pratiche.js";
 
@@ -483,7 +483,7 @@ export default {
       if (url.pathname === "/api/logout") {
         return json({ ok: true }, 200, { "Set-Cookie": `sid=; Path=${area || "/"}; HttpOnly; Secure; SameSite=Lax; Max-Age=0` });
       }
-      // il foglio Google manda Gerarchia e personale (ogni ora): si entra solo con il codice SYNC_TOKEN
+      // aggiornamento a richiesta dal foglio Google (lo fa già il giro automatico): si entra solo con il codice SYNC_TOKEN
       if (url.pathname === "/api/sync/foglio" && request.method === "POST") {
         const t = request.headers.get("X-Sync-Token") || "";
         const atteso = env.SYNC_TOKEN || "";
@@ -494,16 +494,7 @@ export default {
           uguale = diff === 0;
         }
         if (!uguale) return errore(401, "codice non valido");
-        const raw = await request.text();
-        if (raw.length > 900000) return errore(413, "dati troppo grandi");
-        let dati;
-        try {
-          dati = JSON.parse(raw);
-        } catch {
-          return errore(400, "dati non validi");
-        }
-        const esito = await applicaFoglio(env, dati);
-        return esito.errore ? errore(esito.status || 400, esito.errore) : json(esito);
+        return json(await sincronizza(env));
       }
       // lettura pubblica per lo script Google del modulo rapporti (stessi dati che prima erano pubblici su Firestore)
       const pub = url.pathname.match(/^\/api\/pub\/([A-Za-z]+)\/([^/]+)$/);
@@ -588,6 +579,6 @@ export default {
   },
 
   async scheduled(event, env, ctx) {
-    ctx.waitUntil(sincronizza(env));
+    ctx.waitUntil(sincronizza(env).then((e) => console.log("foglio", JSON.stringify(e)), (e) => console.error("foglio non sincronizzato:", e.message)));
   },
 };

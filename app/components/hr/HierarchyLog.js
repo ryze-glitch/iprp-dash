@@ -19,8 +19,8 @@ function ago(ms, now) {
 
 const dateTime = (ms) => (ms ? new Date(ms).toLocaleString("it-IT", { dateStyle: "short", timeStyle: "short" }) : "");
 
-// Solo per il responsabile: tutta la Gerarchia come sta nel foglio (si aggiorna ogni
-// ora) con l'ultimo accesso di ognuno e se usa l'app. Si può scaricare in CSV.
+// Solo per il responsabile: tutta la Gerarchia come sta nel foglio (si aggiorna ogni 10
+// minuti) con l'ultimo accesso di ognuno e se usa l'app. Si può scaricare in CSV.
 export default function HierarchyLog() {
   const people = useCollection("gerarchiaFoglio", [], [], { sort: null });
   const usage = useCollection("appUsage", [], [], { sort: null });
@@ -73,7 +73,7 @@ export function HierarchyLogView({ people, usage }) {
         </button>
       </div>
       <p className="hr-hint">
-        La Gerarchia è quella del foglio, aggiornata ogni ora. L&apos;ultimo accesso si segna quando una persona entra con Discord: chi non è
+        La Gerarchia è quella del foglio, aggiornata ogni 10 minuti. L&apos;ultimo accesso si segna quando una persona entra con Discord: chi non è
         mai entrato dopo l&apos;attivazione risulta “mai”.
       </p>
       <p className="app-usage-sum">
