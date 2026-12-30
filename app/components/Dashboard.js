@@ -190,7 +190,7 @@ export default function Dashboard({ profile, ownerMode = false, onLogout, onSync
             <div className="stat-tile-value">{rank ? `${rank.pos}°` : "—"}</div>
             <div className="stat-tile-label">{rank ? `Grado su ${rank.total}` : "Grado"}</div>
           </div>
-          <div className="stat-tile">
+          <div className="stat-tile stat-tile--telefono">
             <div className="stat-tile-value">{profile.matricola}</div>
             <div className="stat-tile-label">Matricola</div>
           </div>

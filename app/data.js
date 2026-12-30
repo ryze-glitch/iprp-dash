@@ -1,3 +1,4 @@
+// title: cosa si fa entrando (il titolo è il link della scheda). Il nome della sezione resta nella pagina e, dove serve, nella descrizione.
 export const categories = [
   { key: "reparti", label: "Reparti specializzati" },
   { key: "giudiziario", label: "Ambito giudiziario" },
@@ -8,15 +9,15 @@ export const services = [
   {
     category: "reparti",
     icon: "ClipboardCheck",
-    title: "Rapporto di Servizio",
-    desc: "Verifica rapporti di reparto",
+    title: "Consulta i rapporti",
+    desc: "Rapporti di Servizio inviati, in revisione e il loro esito",
     view: "rapporti",
   },
   {
     category: "reparti",
     icon: "PenLine",
-    title: "Assistente Rapporti",
-    desc: "Scrivi il rapporto di servizio passo passo",
+    title: "Scrivi un rapporto",
+    desc: "Assistente Rapporti: il rapporto del turno, passo passo",
     view: "assistente",
   },
   {
@@ -29,8 +30,8 @@ export const services = [
   {
     category: "giudiziario",
     icon: "Inbox",
-    title: "Pratiche Sportello",
-    desc: "Denunce, porto d'armi e colloqui dei cittadini",
+    title: "Gestisci le pratiche",
+    desc: "Sportello: denunce, porto d'armi e colloqui dei cittadini",
     view: "pratiche",
   },
   {
@@ -50,22 +51,22 @@ export const services = [
   {
     category: "personale",
     icon: "Network",
-    title: "Gerarchia",
+    title: "Consulta la gerarchia",
     desc: "Organico completo diviso per grado",
     view: "gerarchia",
   },
   {
     category: "personale",
     icon: "ClipboardList",
-    title: "Richieste Gerarchia",
-    desc: "Inserimenti, qualifiche e giorni liberi da valutare",
+    title: "Valuta le richieste",
+    desc: "Gerarchia: inserimenti, qualifiche e giorni liberi",
     view: "richieste",
   },
   {
     category: "personale",
     icon: "CalendarCheck",
-    title: "Prenotazioni Questura",
-    desc: "Appuntamenti dei cittadini da confermare",
+    title: "Conferma le prenotazioni",
+    desc: "Questura: appuntamenti chiesti dai cittadini",
     view: "prenotazioni",
   },
   {
@@ -113,8 +114,8 @@ export const services = [
   {
     category: "personale",
     icon: "BookOpenCheck",
-    title: "Regolamento",
-    desc: "Consulta il regolamento interno",
+    title: "Leggi il regolamento",
+    desc: "Il regolamento interno, articolo per articolo",
     view: "regolamento",
   },
   {

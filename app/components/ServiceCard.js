@@ -1,5 +1,5 @@
 import { ICONS } from "./icons";
-import { Lock, ArrowRight, Hourglass } from "lucide-react";
+import { ChevronRight, Hourglass, Lock } from "lucide-react";
 
 // Un solo aggiornamento per frame, qualunque sia la frequenza del mouse.
 function trackPointer(e) {
@@ -30,7 +30,10 @@ export default function ServiceCard({ icon, title, desc, locked, soon, beta, ind
         <Icon size={18} strokeWidth={1.8} />
       </div>
       {beta ? <span className="beta-badge service-card-beta">BETA</span> : null}
-      <h3 className="service-card-title">{title}</h3>
+      <h3 className="service-card-title">
+        {title}
+        {clickable ? <ChevronRight size={16} strokeWidth={2.2} aria-hidden="true" /> : null}
+      </h3>
       <p className="service-card-desc">{desc}</p>
       {soon ? (
         <span className="service-card-lock">
@@ -42,12 +45,7 @@ export default function ServiceCard({ icon, title, desc, locked, soon, beta, ind
           <Lock size={12} strokeWidth={2} />
           Accesso riservato
         </span>
-      ) : (
-        <span className="service-card-link">
-          Accedi
-          <ArrowRight size={13} strokeWidth={2} />
-        </span>
-      )}
+      ) : null}
     </Tag>
   );
 }

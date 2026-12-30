@@ -4,6 +4,7 @@
   --bg-side: #0a0e14;
   --ink: #eef4fa;
   --ink-dim: #8a98a9;
+  --ink-soft: #b9c4d0; /* testi piccoli da leggere: descrizioni, note */
   --line: rgba(238, 244, 250, 0.1);
   --accent: #3498db;
   --font: "Lexend", system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
@@ -42,6 +43,7 @@
   --bg-side: #ffffff;
   --ink: #0c1320;
   --ink-dim: #637083;
+  --ink-soft: #465264;
   --line: rgba(12, 19, 32, 0.1);
   --accent: #2b7fc6;
   --ink-rgb: 12 19 32;
@@ -1314,12 +1316,18 @@ button {
   transform: translateY(-2px) rotate(-4deg);
 }
 
-.service-card-link svg {
+.service-card-title svg {
+  flex: none;
+  color: var(--accent);
   transition: transform 0.2s ease;
 }
 
-.service-card:hover .service-card-link svg {
+.service-card:hover .service-card-title svg {
   transform: translateX(3px);
+}
+
+.service-card.is-clickable:hover .service-card-title {
+  color: var(--c-accent-ink);
 }
 
 .service-section-title {
@@ -1339,30 +1347,25 @@ button {
 }
 
 .service-card-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
   font-family: var(--font);
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 600;
-  margin: 0;
+  margin: 4px 0 0;
+  transition: color 0.15s ease;
 }
 
 .service-card-desc {
-  font-size: 12.5px;
-  color: var(--ink-dim);
+  font-size: 13px;
+  color: var(--ink-soft);
   margin: 0;
   flex: 1;
   line-height: 1.5;
 }
 
-.service-card-link {
-  font-family: var(--font);
-  font-size: 10.5px;
-  letter-spacing: 0.04em;
-  color: var(--accent);
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  text-transform: uppercase;
-}
 
 .service-card-lock {
   font-family: var(--font);
@@ -8848,6 +8851,7 @@ body:has(.ui-v2) {
   --bg-side: #0a0e14;
   --ink: #eef4fa;
   --ink-dim: #8a98a9;
+  --ink-soft: #b9c4d0; /* testi piccoli da leggere: descrizioni, note */
   --line: rgba(238, 244, 250, 0.1);
   --accent: #3498db;
   --ink-rgb: 238 244 250;
@@ -11210,17 +11214,17 @@ button.gx-chip {
 .lgg-brand { display: flex; align-items: center; gap: 14px; }
 .lgg-brand img { height: 70px; width: auto; filter: drop-shadow(0 6px 18px rgba(0, 0, 0, 0.5)); }
 .lgg-brand strong { display: block; font-size: 14px; letter-spacing: 0.06em; }
-.lgg-brand small { display: block; margin-top: 3px; color: var(--ink-dim); font-size: 11.5px; }
+.lgg-brand small { display: block; margin-top: 3px; color: var(--ink-soft); font-size: 13px; }
 .lgg-card { background: rgba(10, 15, 23, 0.88); border: 1px solid rgba(255, 255, 255, 0.13); border-radius: 22px; padding: 32px; box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55); display: flex; flex-direction: column; gap: 16px; }
 .lgg-card h1, .lgg-verify h2 { margin: 8px 0 0; font-size: 27px; }
 .lgg-tag { display: inline-flex; align-items: center; gap: 7px; font-size: 10.5px; letter-spacing: 0.16em; font-weight: 700; text-transform: uppercase; color: var(--c-accent-ink); border: 1px solid color-mix(in srgb, var(--c-accent-ink) 35%, transparent); padding: 6px 12px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 10%, transparent); }
-.lgg-text { margin: 8px 0 18px; color: var(--ink-dim); font-size: 14px; line-height: 1.55; }
+.lgg-text { margin: 8px 0 18px; color: var(--ink-soft); font-size: 14px; line-height: 1.55; }
 .lgg-discord { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 18px; padding: 15px; border-radius: 12px; background: #5865f2; color: #fff; font-weight: 600; font-size: 15px; text-decoration: none; box-shadow: 0 12px 30px rgba(88, 101, 242, 0.35); transition: transform 0.15s, box-shadow 0.15s; }
 .lgg-discord:hover { transform: translateY(-1px); box-shadow: 0 16px 36px rgba(88, 101, 242, 0.5); }
-.lgg-steps { list-style: none; margin: 20px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: 12px; color: var(--ink-dim); }
+.lgg-steps { list-style: none; margin: 20px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: 12px; color: var(--ink-soft); }
 .lgg-steps b { color: var(--c-accent-ink); margin-right: 6px; }
 .lgg-verify { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
-.lgg-foot { margin: 0; text-align: center; font-size: 11px; line-height: 1.55; color: var(--ink-dim); }
+.lgg-foot { margin: 0; text-align: center; font-size: 12px; line-height: 1.55; color: var(--ink-soft); }
 .lgg-right { position: relative; min-width: 0; }
 .lgg-prev { position: relative; transform: perspective(1800px) rotateY(-14deg) rotateX(4deg) scale(1.08); transform-origin: left center; margin-right: -160px; border-radius: 16px; border: 1px solid rgba(255, 255, 255, 0.14); background: #0a0f17; box-shadow: 0 40px 100px rgba(0, 0, 0, 0.6); overflow: hidden; font-size: 11px; pointer-events: none; user-select: none; }
 .lgg-prev::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent 55%, var(--bg)); }
@@ -11724,3 +11728,51 @@ html.rs .shell-grid { display: none; }
   .pq-scheda { grid-template-columns: 56px minmax(0, 1fr); }
   .pq-scheda .rg-tasti, .pq-scheda .rg-esito { grid-column: 1 / -1; }
 }
+
+/* Barra laterale: profilo compatto. ID Discord e ruoli stanno in "Dettagli profilo". */
+.stat-tile--telefono { display: none; }
+@media (max-width: 860px) {
+  .stat-tile--telefono { display: block; }
+  .sidebar-details { display: none; }
+}
+@media (min-width: 861px) {
+  .sidebar { gap: 0; }
+  .sidebar-profile {
+    display: grid;
+    grid-template-columns: 60px minmax(0, 1fr);
+    align-items: center;
+    gap: 16px 16px;
+    margin-top: 24px;
+    padding: 22px 0 18px;
+    border-bottom: 0;
+    text-align: left;
+  }
+  .sidebar-profile .agent-portrait { width: 60px; height: 74px; margin: 0; padding: 3px; border-radius: 11px; font-size: 20px; box-shadow: none; }
+  .sidebar-profile .agent-portrait img { inset: 3px; width: calc(100% - 6px); height: calc(100% - 6px); border-radius: 8px; }
+  .sidebar-profile .agent-portrait-edit { width: 26px; height: 26px; right: -8px; bottom: -8px; }
+  .sidebar-name { line-height: 1.3; overflow-wrap: anywhere; }
+  .sidebar-matricola { margin-top: 4px; font-size: 13px; color: var(--ink-soft); }
+  .sidebar-profile .sidebar-rank { grid-column: 1 / -1; justify-self: stretch; align-items: flex-start; margin: 0; }
+}
+.sidebar-details { margin-bottom: 26px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.sidebar-details summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  border-radius: 6px;
+  cursor: pointer;
+  list-style: none;
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+.sidebar-details summary::-webkit-details-marker { display: none; }
+.sidebar-details summary:hover { color: var(--ink); }
+.sidebar-details summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.sidebar-details summary svg { transition: transform 0.2s ease; }
+.sidebar-details[open] summary svg { transform: rotate(180deg); }
+.sidebar-details .sidebar-meta { padding: 6px 0 18px; }
+.sidebar-details .sidebar-roles { padding-bottom: 18px; }
+@media (min-width: 1200px) { .service-space .service-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (prefers-reduced-motion: reduce) { .sidebar-details summary svg, .service-card-title svg { transition: none; } }
+.lgg .login-remember small { color: var(--ink-soft); }

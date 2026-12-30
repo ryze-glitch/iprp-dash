@@ -18,10 +18,10 @@ const REASONS = {
 const STEPS = ["Autorizza l'accesso su Discord", "Verifica della matricola", "Apertura della dashboard"];
 const MENU = ["Home", "Posta Interna", "Turni di Servizio", "Rapporto di Servizio", "Udienze", "Formazione", "Regolamento"];
 const CARDS = [
-  ["Rapporto di Servizio", "Verifica rapporti di reparto"],
-  ["Turni di Servizio", "Calendario settimanale"],
-  ["Posta Interna", "Messaggi e circolari"],
-  ["Gerarchia", "Organico per grado"],
+  ["Consulta i rapporti", "Inviati, in revisione ed esiti"],
+  ["Scrivi un rapporto", "Passo passo"],
+  ["Consulta la gerarchia", "Organico per grado"],
+  ["Leggi il regolamento", "Articolo per articolo"],
 ];
 
 // Anteprima decorativa della dashboard (non interattiva).
