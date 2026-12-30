@@ -11,7 +11,6 @@ import Sidebar from "./Sidebar";
 import { NEW_HOME } from "@/lib/features";
 import { isOwnerId } from "@/lib/hr";
 import { PREVIEW_EVENT, readPreview } from "@/lib/preview";
-import { entraOspite, esciOspite, profiloOspite, scadenzaOspite } from "@/lib/ospite";
 import Dashboard from "./Dashboard";
 import PhotoManager from "./PhotoManager";
 import { takeRememberChoice } from "@/lib/rememberLogin";
@@ -188,10 +187,6 @@ async function refreshProfile(profile) {
   return { profile: updated };
 }
 
-function togliLinkOspite() {
-  if (new URLSearchParams(window.location.search).has("ospite")) window.history.replaceState(null, "", window.location.pathname);
-}
-
 export default function AuthGate() {
   const [state, setState] = useState({ status: "loading", profile: null, reason: null });
   const [signingIn, setSigningIn] = useState(false);
@@ -236,10 +231,8 @@ export default function AuthGate() {
   // il cookie di sessione del server è scaduto: serve un nuovo accesso
   useEffect(() => {
     const onExpired = () => {
-      const eraOspite = Boolean(scadenzaOspite()); // resta scaduto fino al prossimo ingresso, così nessuna richiesta arriva al server
-      if (eraOspite) togliLinkOspite();
-      else clearStoredProfile();
-      setState({ status: "unauthenticated", profile: null, reason: eraOspite ? "ospite_finito" : null });
+      clearStoredProfile();
+      setState({ status: "unauthenticated", profile: null, reason: null });
     };
     window.addEventListener("iprp:sessione-scaduta", onExpired);
     return () => window.removeEventListener("iprp:sessione-scaduta", onExpired);
@@ -317,7 +310,6 @@ export default function AuthGate() {
       return;
     }
     if (hash.includes("access_token=")) {
-      esciOspite(); // chi entra con Discord non è più ospite
       const params = new URLSearchParams(hash.slice(1));
       const accessToken = params.get("access_token");
       const remember = takeRememberChoice();
@@ -339,13 +331,6 @@ export default function AuthGate() {
       return;
     }
 
-    // "?ospite" nell'indirizzo entra da solo: serve a chi legge le pagine ma non può premere i tasti (es. un'AI)
-    const ospite = profiloOspite() || (query.has("ospite") ? entraOspite() : null);
-    if (ospite) {
-      setState({ status: "authenticated", profile: ospite, reason: null });
-      return;
-    }
-    esciOspite();
     const stored = loadStoredProfile();
     if (stored) {
       setState({ status: "authenticated", profile: stored, reason: null });
@@ -362,14 +347,6 @@ export default function AuthGate() {
   }, [applyResult]);
 
   function handleLogout() {
-    if (state.profile?.ospite) {
-      // si torna al proprio accesso con Discord, se c'era
-      const mio = loadStoredProfile();
-      esciOspite();
-      togliLinkOspite();
-      setState({ status: mio ? "authenticated" : "unauthenticated", profile: mio, reason: null });
-      return;
-    }
     clearStoredProfile();
     setPhotoTarget(null);
     setState({ status: "unauthenticated", profile: null, reason: null });
@@ -415,11 +392,5 @@ export default function AuthGate() {
     );
   }
 
-  return (
-    <LoginScreen
-      reason={state.reason}
-      signingIn={signingIn}
-      onOspite={() => setState({ status: "authenticated", profile: entraOspite(), reason: null })}
-    />
-  );
+  return <LoginScreen reason={state.reason} signingIn={signingIn} />;
 }

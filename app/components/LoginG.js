@@ -4,7 +4,7 @@ import { BASE } from "@/lib/base";
 import InstallApp from "./InstallApp";
 import RememberCheck from "./RememberCheck";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowRight, Eye, Lock } from "lucide-react";
+import { ArrowRight, Lock } from "lucide-react";
 import { pageSwap } from "@/lib/motion";
 import { DiscordIcon } from "./icons";
 import { authorizeUrl } from "@/lib/discordAuth";
@@ -12,7 +12,6 @@ import { authorizeUrl } from "@/lib/discordAuth";
 const REASONS = {
   denied: "Accesso disabilitato: risulti licenziato dal dipartimento.",
   not_found: "Il tuo account Discord non è collegato a nessuna matricola.",
-  ospite_finito: "L'accesso temporaneo è finito.",
   error: "Errore durante l'accesso con Discord. Riprova.",
 };
 
@@ -71,7 +70,7 @@ function Anteprima() {
   );
 }
 
-export default function LoginG({ reason, signingIn, onOspite }) {
+export default function LoginG({ reason, signingIn }) {
   const message = reason && REASONS[reason];
 
   return (
@@ -110,11 +109,6 @@ export default function LoginG({ reason, signingIn, onOspite }) {
                     Accedi con Discord
                     <ArrowRight size={17} strokeWidth={2.2} />
                   </a>
-                  <button type="button" className="lgg-ospite" onClick={onOspite}>
-                    <Eye size={18} strokeWidth={2} />
-                    Accesso temporaneo
-                  </button>
-                  <p className="lgg-ospite-nota">Per 2 ore, con dati di esempio e senza poter modificare niente.</p>
                   <ol className="lgg-steps">
                     {STEPS.map((s, i) => (
                       <li key={s}>
