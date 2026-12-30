@@ -1,4 +1,3 @@
-// title: cosa si fa entrando (il titolo è il link della scheda). Il nome della sezione resta nella pagina e, dove serve, nella descrizione.
 export const categories = [
   { key: "reparti", label: "Reparti specializzati" },
   { key: "giudiziario", label: "Ambito giudiziario" },
@@ -9,15 +8,15 @@ export const services = [
   {
     category: "reparti",
     icon: "ClipboardCheck",
-    title: "Consulta i rapporti",
-    desc: "Rapporti di Servizio e il loro esito",
+    title: "Rapporto di Servizio",
+    desc: "Verifica rapporti di reparto",
     view: "rapporti",
   },
   {
     category: "reparti",
     icon: "PenLine",
-    title: "Scrivi un rapporto",
-    desc: "Assistente Rapporti, passo passo",
+    title: "Assistente Rapporti",
+    desc: "Scrivi il rapporto di servizio passo passo",
     view: "assistente",
   },
   {
@@ -30,8 +29,8 @@ export const services = [
   {
     category: "giudiziario",
     icon: "Inbox",
-    title: "Gestisci le pratiche",
-    desc: "Denunce, porto d'armi e colloqui",
+    title: "Pratiche Sportello",
+    desc: "Denunce, porto d'armi e colloqui dei cittadini",
     view: "pratiche",
   },
   {
@@ -51,29 +50,29 @@ export const services = [
   {
     category: "personale",
     icon: "Network",
-    title: "Consulta la gerarchia",
+    title: "Gerarchia",
     desc: "Organico completo diviso per grado",
     view: "gerarchia",
   },
   {
     category: "personale",
     icon: "ClipboardList",
-    title: "Valuta le richieste",
-    desc: "Inserimenti, qualifiche, giorni liberi",
+    title: "Richieste Gerarchia",
+    desc: "Inserimenti, qualifiche e giorni liberi da valutare",
     view: "richieste",
   },
   {
     category: "personale",
     icon: "CalendarCheck",
-    title: "Conferma le prenotazioni",
-    desc: "Appuntamenti chiesti dai cittadini",
+    title: "Prenotazioni Questura",
+    desc: "Appuntamenti dei cittadini da confermare",
     view: "prenotazioni",
   },
   {
     category: "personale",
     icon: "Briefcase",
     title: "Risorse Umane",
-    desc: "Rilascio equipaggiamento e turni",
+    desc: "Rilascio equipaggiamento e personale",
     view: "hr",
   },
   {
@@ -114,8 +113,8 @@ export const services = [
   {
     category: "personale",
     icon: "BookOpenCheck",
-    title: "Leggi il regolamento",
-    desc: "Norme interne, articolo per articolo",
+    title: "Regolamento",
+    desc: "Consulta il regolamento interno",
     view: "regolamento",
   },
   {
@@ -129,7 +128,7 @@ export const services = [
     category: "personale",
     icon: "Download",
     title: "Installa l'app",
-    desc: "Programma per Windows",
+    desc: "Programma per Windows, leggero e sempre aggiornato",
     view: "app",
   },
 ];

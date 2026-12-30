@@ -1,9 +1,9 @@
 "use client";
 
 import { BASE } from "@/lib/base";
-import { Camera, ChevronDown, LogOut } from "lucide-react";
+import { Camera, LogOut } from "lucide-react";
 import { resolveRoles } from "@/lib/discordRoles";
-import { canManagePhotos } from "@/lib/ranks";
+import { canManagePhotos, rankLabel } from "@/lib/ranks";
 import { initials } from "@/lib/initials";
 import { portraitOf, useAgentPhoto, useRoleMeta } from "./useLiveDoc";
 import { RankLine } from "./Rank";
@@ -73,42 +73,41 @@ export default function Sidebar({ profile, onLogout, onManagePhotos }) {
             </button>
           ) : null}
         </div>
-        <div className="sidebar-id">
-          <div className="sidebar-name">{profile.nome}</div>
-          <div className="sidebar-matricola">{profile.matricola}</div>
+        <div className="sidebar-name">{profile.nome}</div>
+        <div className="sidebar-grado">
+          @{profile.username} <span aria-hidden="true">|</span> {profile.matricola}
         </div>
         <RankLine qualifica={profile.qualifica} className="sidebar-rank" />
-      </div>
 
-      <details className="sidebar-details">
-        <summary>
-          Dettagli profilo
-          <ChevronDown size={15} strokeWidth={2} aria-hidden="true" />
-        </summary>
         <dl className="sidebar-meta">
           <div>
-            <dt>Discord</dt>
-            <dd>@{profile.username}</dd>
+            <dt>Matricola</dt>
+            <dd>{profile.matricola}</dd>
+          </div>
+          <div>
+            <dt>Qualifica</dt>
+            <dd>{rankLabel(profile.qualifica)}</dd>
           </div>
           <div>
             <dt>ID Discord</dt>
             <dd className="mono">{profile.discordId}</dd>
           </div>
         </dl>
-        {roles.length > 0 ? (
-          <div className="sidebar-roles">
-            <div className="sidebar-roles-label">
-              Ruoli Discord
-              <span>{roles.filter((r) => !r.separator).length}</span>
-            </div>
-            <ul>
-              {roles.map((role, i) => (
-                <RoleChip key={role.id} role={role} index={i} />
-              ))}
-            </ul>
+      </div>
+
+      {roles.length > 0 ? (
+        <div className="sidebar-roles">
+          <div className="sidebar-roles-label">
+            Ruoli Discord
+            <span>{roles.filter((r) => !r.separator).length}</span>
           </div>
-        ) : null}
-      </details>
+          <ul>
+            {roles.map((role, i) => (
+              <RoleChip key={role.id} role={role} index={i} />
+            ))}
+          </ul>
+        </div>
+      ) : null}
 
       <button className="sidebar-logout" onClick={onLogout}>
         <LogOut size={14} strokeWidth={2} />

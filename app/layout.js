@@ -29,7 +29,7 @@ export const metadata = {
 };
 
 export const viewport = {
-  themeColor: "#0b1220",
+  themeColor: "#3498db",
 };
 
 export default function RootLayout({ children }) {
@@ -46,7 +46,7 @@ export default function RootLayout({ children }) {
         />
         <link
           rel="stylesheet"
-          href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300..800&display=swap"
+          href="https://fonts.googleapis.com/css2?family=Lexend:wght@300..800&family=Inter:opsz,wght@14..32,300..800&display=swap"
         />
         {RESTYLE ? (
           <link

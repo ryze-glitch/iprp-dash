@@ -8,10 +8,10 @@ import { ArrowLeft, CalendarDays, Eye, FolderOpen, Home, Mail } from "lucide-rea
 import { stopPreview } from "@/lib/preview";
 import PreviewPicker from "./PreviewPicker";
 import { services } from "../data";
-import { rankLabel } from "@/lib/ranks";
+import { rankInfo, rankLabel } from "@/lib/ranks";
 import { fade, pageSwap } from "@/lib/motion";
 import ServiceCard from "./ServiceCard";
-import TopbarActions, { OnlineOra } from "./TopbarActions";
+import TopbarActions from "./TopbarActions";
 import { usePresence } from "./usePresence";
 import { SECTIONS } from "./sections/registry";
 import CommandPalette from "./search/CommandPalette";
@@ -88,6 +88,7 @@ export default function Dashboard({ profile, ownerMode = false, onLogout, onSync
   const { allowed: staffAllowed } = useAccess("staffAccess", profile);
   const restricted = { hr: hrAllowed || staffAllowed, investigativa: invAllowed, promozioni: isManager(profile), statistiche: isManager(profile), richieste: isValutatore(profile.discordId), prenotazioni: serviziDi(profile.discordId, profile.roleIds).length > 0 };
   const roster = useRoster();
+  const rank = rankInfo(profile.qualifica);
   const { count: onlineCount, people: onlinePeople } = usePresence(profile);
   const onlineIds = useMemo(() => new Set(onlinePeople.map((p) => p.id)), [onlinePeople]);
   const { unread: unreadMail } = useUnreadMail(profile.discordId);
@@ -138,20 +139,19 @@ export default function Dashboard({ profile, ownerMode = false, onLogout, onSync
               </motion.div>
             ) : (
               <motion.div key="home-head" {...pageSwap}>
-                {NEW_HOME ? <p className="topbar-kicker">Polizia di Stato · IPRP XI</p> : null}
+                <p className="topbar-kicker">Polizia di Stato · IPRP XI</p>
                 <h1 className="topbar-title">
-                  {NEW_HOME ? (
-                    <>
-                      <span className="tt-full">
-                        {greeting()}, <span>{firstName(profile.nome)}</span>
-                      </span>
-                      <span className="tt-short">Home</span>
-                    </>
-                  ) : (
-                    "Panoramica"
-                  )}
+                  <span className="tt-full">
+                    {NEW_HOME ? greeting() : "Benvenuto"}, <span>{NEW_HOME ? firstName(profile.nome) : profile.nome}</span>
+                  </span>
+                  {NEW_HOME ? <span className="tt-short">Home</span> : null}
                 </h1>
-                {NEW_HOME ? null : <p className="topbar-sub">Benvenuto, {profile.nome}</p>}
+                {NEW_HOME ? null : (
+                  <p className="topbar-sub">
+                    Sei autenticato come <strong>{rankLabel(profile.qualifica)}</strong>. Le
+                    funzioni disponibili dipendono dal tuo grado.
+                  </p>
+                )}
                 <InstallApp />
               </motion.div>
             )}
@@ -159,6 +159,8 @@ export default function Dashboard({ profile, ownerMode = false, onLogout, onSync
         </div>
         <TopbarActions
           profile={profile}
+          onlineCount={onlineCount}
+          onlinePeople={onlinePeople}
           onSync={onSync}
           syncing={syncing}
           onLogout={onLogout}
@@ -174,11 +176,24 @@ export default function Dashboard({ profile, ownerMode = false, onLogout, onSync
       ) : (
         <>
         {NEW_HOME ? <HomeOverview profile={profile} onSync={onSync} syncing={syncing} onManagePhotos={onManagePhotos} /> : (
-        <div className="pan-fascia">
-          <span>
-            <strong>{roster ? roster.length : "…"}</strong> agenti in organico
-          </span>
-          <OnlineOra count={onlineCount} people={onlinePeople} />
+        <div className="stat-grid">
+          <div className="stat-tile">
+            <div className="stat-tile-value">{roster ? roster.length : "…"}</div>
+            <div className="stat-tile-label">Agenti in organico</div>
+          </div>
+
+          <div className="stat-tile">
+            <div className="stat-tile-value is-online">{onlineCount}</div>
+            <div className="stat-tile-label">Online ora</div>
+          </div>
+          <div className="stat-tile">
+            <div className="stat-tile-value">{rank ? `${rank.pos}°` : "—"}</div>
+            <div className="stat-tile-label">{rank ? `Grado su ${rank.total}` : "Grado"}</div>
+          </div>
+          <div className="stat-tile">
+            <div className="stat-tile-value">{profile.matricola}</div>
+            <div className="stat-tile-label">Matricola</div>
+          </div>
         </div>
         )}
 
