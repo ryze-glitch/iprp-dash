@@ -188,6 +188,10 @@ async function refreshProfile(profile) {
   return { profile: updated };
 }
 
+function togliLinkOspite() {
+  if (new URLSearchParams(window.location.search).has("ospite")) window.history.replaceState(null, "", window.location.pathname);
+}
+
 export default function AuthGate() {
   const [state, setState] = useState({ status: "loading", profile: null, reason: null });
   const [signingIn, setSigningIn] = useState(false);
@@ -233,7 +237,8 @@ export default function AuthGate() {
   useEffect(() => {
     const onExpired = () => {
       const eraOspite = Boolean(scadenzaOspite()); // resta scaduto fino al prossimo ingresso, così nessuna richiesta arriva al server
-      clearStoredProfile();
+      if (eraOspite) togliLinkOspite();
+      else clearStoredProfile();
       setState({ status: "unauthenticated", profile: null, reason: eraOspite ? "ospite_finito" : null });
     };
     window.addEventListener("iprp:sessione-scaduta", onExpired);
@@ -334,7 +339,8 @@ export default function AuthGate() {
       return;
     }
 
-    const ospite = profiloOspite();
+    // "?ospite" nell'indirizzo entra da solo: serve a chi legge le pagine ma non può premere i tasti (es. un'AI)
+    const ospite = profiloOspite() || (query.has("ospite") ? entraOspite() : null);
     if (ospite) {
       setState({ status: "authenticated", profile: ospite, reason: null });
       return;
@@ -356,7 +362,14 @@ export default function AuthGate() {
   }, [applyResult]);
 
   function handleLogout() {
-    esciOspite();
+    if (state.profile?.ospite) {
+      // si torna al proprio accesso con Discord, se c'era
+      const mio = loadStoredProfile();
+      esciOspite();
+      togliLinkOspite();
+      setState({ status: mio ? "authenticated" : "unauthenticated", profile: mio, reason: null });
+      return;
+    }
     clearStoredProfile();
     setPhotoTarget(null);
     setState({ status: "unauthenticated", profile: null, reason: null });
