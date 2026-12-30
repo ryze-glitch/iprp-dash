@@ -10,14 +10,14 @@ export const services = [
     category: "reparti",
     icon: "ClipboardCheck",
     title: "Consulta i rapporti",
-    desc: "Rapporti di Servizio inviati, in revisione e il loro esito",
+    desc: "Rapporti di Servizio e il loro esito",
     view: "rapporti",
   },
   {
     category: "reparti",
     icon: "PenLine",
     title: "Scrivi un rapporto",
-    desc: "Assistente Rapporti: il rapporto del turno, passo passo",
+    desc: "Assistente Rapporti, passo passo",
     view: "assistente",
   },
   {
@@ -31,7 +31,7 @@ export const services = [
     category: "giudiziario",
     icon: "Inbox",
     title: "Gestisci le pratiche",
-    desc: "Sportello: denunce, porto d'armi e colloqui dei cittadini",
+    desc: "Denunce, porto d'armi e colloqui",
     view: "pratiche",
   },
   {
@@ -59,21 +59,21 @@ export const services = [
     category: "personale",
     icon: "ClipboardList",
     title: "Valuta le richieste",
-    desc: "Gerarchia: inserimenti, qualifiche e giorni liberi",
+    desc: "Inserimenti, qualifiche, giorni liberi",
     view: "richieste",
   },
   {
     category: "personale",
     icon: "CalendarCheck",
     title: "Conferma le prenotazioni",
-    desc: "Questura: appuntamenti chiesti dai cittadini",
+    desc: "Appuntamenti chiesti dai cittadini",
     view: "prenotazioni",
   },
   {
     category: "personale",
     icon: "Briefcase",
     title: "Risorse Umane",
-    desc: "Rilascio equipaggiamento e personale",
+    desc: "Rilascio equipaggiamento e turni",
     view: "hr",
   },
   {
@@ -115,7 +115,7 @@ export const services = [
     category: "personale",
     icon: "BookOpenCheck",
     title: "Leggi il regolamento",
-    desc: "Il regolamento interno, articolo per articolo",
+    desc: "Norme interne, articolo per articolo",
     view: "regolamento",
   },
   {
@@ -129,7 +129,7 @@ export const services = [
     category: "personale",
     icon: "Download",
     title: "Installa l'app",
-    desc: "Programma per Windows, leggero e sempre aggiornato",
+    desc: "Programma per Windows",
     view: "app",
   },
 ];

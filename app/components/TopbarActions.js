@@ -164,10 +164,43 @@ function Avatar({ src, name, size }) {
   );
 }
 
+// "7 online ora": con il mouse, da tastiera o con un tocco mostra chi è.
+export function OnlineOra({ count, people }) {
+  return (
+    <div className="tb-online" tabIndex={0} aria-label={`${count} online ora`}>
+      <span className="tb-online-dot" aria-hidden="true" />
+      <span>
+        <strong className="tb-online-count" key={count}>
+          {count}
+        </strong>{" "}
+        online ora
+      </span>
+      <div className="tb-pop tb-online-pop" role="tooltip">
+        <ul className="tb-online-list">
+          {people.length > 0 ? (
+            people.map((p) => (
+              <li key={p.id}>
+                <span className="tb-online-dot" aria-hidden="true" />
+                <span>
+                  {p.nome}
+                  {p.self ? <em> (tu)</em> : null}
+                  <small>
+                    <RankLine qualifica={p.qualifica} compact />
+                  </small>
+                </span>
+              </li>
+            ))
+          ) : (
+            <li className="tb-empty">Solo tu, per ora</li>
+          )}
+        </ul>
+      </div>
+    </div>
+  );
+}
+
 export default function TopbarActions({
   profile,
-  onlineCount,
-  onlinePeople,
   onSync,
   syncing,
   onLogout,
@@ -197,41 +230,6 @@ export default function TopbarActions({
 
   return (
     <div className="tb-bar">
-      {v2 ? null : (
-        <>
-      <div className="tb-online" tabIndex={0} aria-label={`${onlineCount} agenti online`}>
-        <span className="tb-online-dot" aria-hidden="true" />
-        <span className="tb-online-count" key={onlineCount}>
-          {onlineCount}
-        </span>
-        <div className="tb-pop tb-online-pop" role="tooltip">
-          <p className="tb-pop-title">Online ora · {onlineCount}</p>
-          <ul className="tb-online-list">
-            {onlinePeople.length > 0 ? (
-              onlinePeople.map((p) => (
-                <li key={p.id}>
-                  <span className="tb-online-dot" aria-hidden="true" />
-                  <span>
-                    {p.nome}
-                    {p.self ? <em> (tu)</em> : null}
-                    <small>
-                      <RankLine qualifica={p.qualifica} compact />
-                    </small>
-                  </span>
-                </li>
-              ))
-            ) : (
-              <li className="tb-empty">Solo tu, per ora</li>
-            )}
-          </ul>
-        </div>
-      </div>
-
-      <span className="tb-sep" aria-hidden="true" />
-
-        </>
-      )}
-
       {v2 ? (
         <button
           type="button"
@@ -250,7 +248,7 @@ export default function TopbarActions({
           title="Cerca (Ctrl+K)"
           onClick={() => window.dispatchEvent(new Event(OPEN_SEARCH))}
         >
-          <Search size={15} strokeWidth={1.9} />
+          <Search size={18} strokeWidth={1.9} />
         </button>
       )}
 
@@ -280,7 +278,7 @@ export default function TopbarActions({
             markSeen();
           }}
         >
-          <Bell size={15} strokeWidth={1.9} className={unread ? "tb-bell-ring" : undefined} />
+          <Bell size={18} strokeWidth={1.9} className={unread ? "tb-bell-ring" : undefined} />
           {unread ? (
             <span className="tb-badge" key={unread}>
               {unread > 9 ? "9+" : unread}
@@ -323,27 +321,7 @@ export default function TopbarActions({
         >
           {theme === "light" ? <Moon size={16} strokeWidth={1.9} /> : <Sun size={16} strokeWidth={1.9} />}
         </button>
-      ) : (
-        <>
-      <button
-        className={`tb-btn${syncing ? " is-syncing" : ""}`}
-        aria-label="Sincronizza dati"
-        title="Sincronizza grado e ruoli"
-        onClick={onSync}
-        disabled={syncing}
-      >
-        <RefreshCw size={15} strokeWidth={1.9} />
-      </button>
-
-      <span className="tb-sep" aria-hidden="true" />
-
-      <span className="tb-timer" title="Versione della dashboard">
-        <span className="mono">{APP_VERSION}</span>
-      </span>
-
-      <span className="tb-sep" aria-hidden="true" />
-        </>
-      )}
+      ) : null}
 
       <div className="tb-menu" ref={menu.ref}>
         <button
@@ -353,7 +331,7 @@ export default function TopbarActions({
           onClick={() => menu.setOpen((o) => !o)}
         >
           <span className="tb-avatar-wrap">
-            <Avatar src={avatar} name={profile.nome} size={26} />
+            <Avatar src={avatar} name={profile.nome} size={32} />
             <span className="tb-avatar-badge" aria-hidden="true">
               <DiscordIcon size={9} />
             </span>
@@ -368,7 +346,7 @@ export default function TopbarActions({
               <Avatar src={avatar} name={profile.nome} size={40} />
               <div>
                 <strong>{profile.nome}</strong>
-                <span>@{profile.username}</span>
+                <span>{profile.matricola}</span>
                 <RankLine qualifica={profile.qualifica} className="tb-profile-rank" compact />
               </div>
             </div>
@@ -422,15 +400,13 @@ export default function TopbarActions({
               </button>
             ) : null}
             <button
-              className="tb-item"
+              className={`tb-item${syncing ? " is-syncing" : ""}`}
               role="menuitem"
-              onClick={() => {
-                menu.setOpen(false);
-                onSync();
-              }}
+              disabled={syncing}
+              onClick={onSync}
             >
               <RefreshCw size={15} strokeWidth={1.9} />
-              Sincronizza dati
+              {syncing ? "Sincronizzazione in corso…" : "Sincronizza grado e ruoli"}
             </button>
             {onPreview ? (
               <button
@@ -455,6 +431,7 @@ export default function TopbarActions({
               <LogOut size={15} strokeWidth={1.9} />
               Esci
             </button>
+            <p className="tb-versione">Versione {APP_VERSION}</p>
           </motion.div>
         ) : null}
         </AnimatePresence>

@@ -45,10 +45,10 @@ function Anteprima() {
         </div>
         <div className="lgg-prev-main">
           <div className="lgg-prev-title">
-            Benvenuto, <span>Agente</span>
+            Panoramica
           </div>
           <div className="lgg-prev-kpi">
-            {[["68", "AGENTI"], ["12", "ONLINE"], ["5°", "GRADO"], ["0006", "MATRICOLA"]].map(([n, l]) => (
+            {[["67", "Agenti in organico"], ["12", "Online ora"]].map(([n, l]) => (
               <div key={l}>
                 <b>{n}</b>
                 <small>{l}</small>
