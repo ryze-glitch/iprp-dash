@@ -11967,7 +11967,7 @@ html.rs .shell-grid { display: none; }
 :where(.lge, .lge *) { box-sizing: border-box; margin: 0; border: 0 solid; }
 .lge { grid-column: 1 / -1; width: 100%; position: relative; z-index: 1; }
 /* valori di partenza che Tailwind mette solo con il reset: senza, scale, rotate e ring non funzionano */
-:where(.lge, .lge *) { --tw-translate-x: 0; --tw-translate-y: 0; --tw-rotate: 0deg; --tw-skew-x: 0deg; --tw-skew-y: 0deg; --tw-scale-x: 1; --tw-scale-y: 1; --tw-ring-offset-shadow: 0 0 #0000; --tw-ring-shadow: 0 0 #0000; --tw-shadow: 0 0 #0000; --tw-ring-offset-width: 0px; --tw-ring-offset-color: #09090b; }
+:where(.lge, .lge *) { --tw-translate-x: 0; --tw-translate-y: 0; --tw-rotate: 0deg; --tw-skew-x: 0deg; --tw-skew-y: 0deg; --tw-scale-x: 1; --tw-scale-y: 1; --tw-ring-offset-shadow: 0 0 #0000; --tw-ring-shadow: 0 0 #0000; --tw-shadow: 0 0 #0000; --tw-ring-offset-width: 0px; --tw-ring-offset-color: #09090b; --tw-ring-inset: ; --tw-gradient-from-position: ; --tw-gradient-via-position: ; --tw-gradient-to-position: ; --tw-blur: ; --tw-brightness: ; --tw-contrast: ; --tw-grayscale: ; --tw-hue-rotate: ; --tw-invert: ; --tw-saturate: ; --tw-sepia: ; --tw-drop-shadow: ; }
 :where(.lge button) { background: transparent; padding: 0; color: inherit; font-family: inherit; }
 
 @keyframes loginLineUp {

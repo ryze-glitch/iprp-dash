@@ -149,9 +149,9 @@ function Pannello() {
       {FOTO ? (
         <>
           <div ref={foto} className="pointer-events-none absolute inset-0 transition-transform duration-500 ease-out">
-            <img src={`${BASE}/assets/${FOTO}`} alt="Volante della Polizia in un vicolo di notte" className="login-photo-settle absolute inset-0 h-full w-full object-cover" />
+            <img src={`${BASE}/assets/${FOTO}`} alt="Volante della Polizia in un vicolo di notte" className="login-photo-settle absolute inset-0 h-full w-full object-cover brightness-[1.08] contrast-[1.04]" />
           </div>
-          <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/55 via-black/15 to-black/85" />
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/35 via-transparent to-black/80" />
         </>
       ) : null}
 
@@ -171,9 +171,9 @@ function Pannello() {
         </div>
         <div className="mt-5 grid grid-cols-3 gap-2">
           {SLIDES.map((s, i) => (
-            <button key={s.title} type="button" onClick={() => setSlide(i)} aria-label={`Mostra ${s.title}`} className="cursor-pointer py-1.5">
-              <span className="block h-[2px] w-full overflow-hidden rounded-full bg-white/20">
-                <span key={`${i}-${slide}`} className={`block h-full w-full bg-white ${i === slide ? "login-progress-active" : i < slide ? "" : "scale-x-0"}`} />
+            <button key={s.title} type="button" onClick={() => setSlide(i)} aria-label={`Mostra ${s.title}`} className="cursor-pointer rounded py-1.5 focus:outline-none focus-visible:ring-1 focus-visible:ring-white/40">
+              <span className="block h-[2px] w-full overflow-hidden rounded-full bg-white/25">
+                {i === slide ? <span key={slide} className="login-progress-active block h-full w-full bg-white" /> : null}
               </span>
             </button>
           ))}
@@ -186,8 +186,8 @@ function Pannello() {
 export default function LoginE({ reason, signingIn }) {
   return (
     <div className="lge min-h-dvh bg-[#09090b] text-zinc-50 antialiased">
-      <div className="mx-auto grid min-h-dvh max-w-[1600px] grid-cols-1 lg:grid-cols-12">
-        <div className="flex flex-col justify-between px-6 py-8 sm:px-10 lg:col-span-6 lg:px-14 lg:py-10">
+      <div className="mx-auto grid min-h-dvh w-full grid-cols-1 lg:grid-cols-[minmax(460px,44%)_1fr]">
+        <div className="flex flex-col justify-between px-6 py-8 sm:px-10 lg:px-14 lg:py-10">
           <header className="login-fade-up flex items-center justify-between" style={ritardo(40)}>
             <div className="flex items-center gap-3">
               <img src={`${BASE}/assets/stemma-polizia.png`} alt="Stemma Polizia di Stato IPRP XI" width={32} height={41} className="h-9 w-auto object-contain" />
@@ -199,7 +199,7 @@ export default function LoginE({ reason, signingIn }) {
             <span className="font-mono text-xs text-zinc-600">PDS XI</span>
           </header>
 
-          <main className="my-12 w-full max-w-[360px] self-center lg:self-start">
+          <main className="mx-auto my-12 w-full max-w-[380px]">
             <h1 className="text-3xl font-semibold leading-[1.15] tracking-[-0.03em] text-zinc-50 sm:text-[34px]">
               <span className="login-mask-line">
                 <span style={ritardo(90)}>{signingIn ? "Verifica in corso…" : "Accedi al portale"}</span>
@@ -217,7 +217,7 @@ export default function LoginE({ reason, signingIn }) {
           </footer>
         </div>
 
-        <div className="hidden p-4 pl-0 lg:col-span-6 lg:flex">
+        <div className="hidden p-4 pl-0 lg:flex">
           <Pannello />
         </div>
       </div>
