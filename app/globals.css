@@ -11962,3 +11962,107 @@ html.rs .shell-grid { display: none; }
   .sa .hr-actions > *, .sa-codice-tasto { flex: 1 1 auto; justify-content: center; min-height: 44px; }
   .sa-spunte { max-height: 52vh; }
 }
+
+/* Accesso «editoriale»: Tailwind qui è senza reset, quindi serve un minimo solo per questa pagina. */
+:where(.lge, .lge *) { box-sizing: border-box; margin: 0; border: 0 solid; }
+.lge { grid-column: 1 / -1; width: 100%; position: relative; z-index: 1; }
+/* valori di partenza che Tailwind mette solo con il reset: senza, scale, rotate e ring non funzionano */
+:where(.lge, .lge *) { --tw-translate-x: 0; --tw-translate-y: 0; --tw-rotate: 0deg; --tw-skew-x: 0deg; --tw-skew-y: 0deg; --tw-scale-x: 1; --tw-scale-y: 1; --tw-ring-offset-shadow: 0 0 #0000; --tw-ring-shadow: 0 0 #0000; --tw-shadow: 0 0 #0000; --tw-ring-offset-width: 0px; --tw-ring-offset-color: #09090b; }
+:where(.lge button) { background: transparent; padding: 0; color: inherit; font-family: inherit; }
+
+@keyframes loginLineUp {
+  from {
+    transform: translateY(110%);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes loginFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes loginPhotoSettle {
+  from {
+    transform: scale(1.08);
+  }
+  to {
+    transform: scale(1.03);
+  }
+}
+
+@keyframes loginSlideSwap {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes loginProgressFill {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.login-mask-line {
+  display: block;
+  overflow: hidden;
+}
+
+.login-mask-line > span {
+  display: block;
+  animation: loginLineUp 0.75s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.login-fade-up {
+  animation: loginFadeUp 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.login-photo-settle {
+  animation: loginPhotoSettle 1.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.login-slide-text {
+  animation: loginSlideSwap 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.login-progress-active {
+  transform-origin: left center;
+  animation: loginProgressFill 5s linear forwards;
+}
+
+.login-check-path {
+  stroke-dasharray: 22;
+  stroke-dashoffset: 22;
+  transition: stroke-dashoffset 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.login-check-path[data-checked='true'] {
+  stroke-dashoffset: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .login-mask-line > span,
+  .login-fade-up,
+  .login-photo-settle,
+  .login-slide-text {
+    animation: none;
+  }
+}
