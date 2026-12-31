@@ -12,6 +12,7 @@ export const VIEW_HASH = {
   richieste: "richieste-gerarchia",
   prenotazioni: "prenotazioni-questura",
   arresti: "verbali-arresto",
+  scuola: "scuola-allievi",
   hr: "risorse-umane",
   posta: "posta-interna",
   permessi: "richieste-permesso",

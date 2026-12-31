@@ -39,6 +39,7 @@ const MAIN = [
   { view: "permessi", label: "Richieste Permesso", Icon: ClipboardList },
   { view: "udienze", label: "Udienze", Icon: CalendarClock },
   { view: "formazione", label: "Formazione", Icon: GraduationCap },
+  { view: "scuola", label: "Scuola Allievi", Icon: GraduationCap, beta: true },
   { view: "fascicolo", label: "Fascicolo Operatore", Icon: FolderOpen },
   { view: "regolamento", label: "Regolamento", Icon: BookOpenCheck },
   { view: "gerarchia", label: "Gerarchia", Icon: Network },

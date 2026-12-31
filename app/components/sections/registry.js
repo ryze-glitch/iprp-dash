@@ -19,6 +19,7 @@ import AiView from "./ai/AiView";
 import PraticheView from "./pratiche/PraticheView";
 import RichiesteView from "./richieste/RichiesteView";
 import ArrestiView from "./arresti/ArrestiView";
+import ScuolaView from "./scuola/ScuolaView";
 import PrenotazioniView from "./prenotazioni/PrenotazioniView";
 
 // Intestazione e contenuto di ogni sezione aperta dalla dashboard.
@@ -58,6 +59,11 @@ export const SECTIONS = {
     title: ["Richieste", "Permesso"],
     sub: "Ferie e permessi: invia la richiesta e ricevi l'esito nella Posta Interna.",
     Component: LeaveView,
+  },
+  scuola: {
+    title: ["Scuola", "Allievi"],
+    sub: "Esercitati a compilare il modulo arresti su casi inventati: la correzione è immediata e non viene inviato nulla.",
+    Component: ScuolaView,
   },
   turni: {
     title: ["Turni di", "Servizio"],

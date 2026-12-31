@@ -49,6 +49,13 @@ export const services = [
   },
   {
     category: "personale",
+    icon: "GraduationCap",
+    title: "Scuola Allievi",
+    desc: "Esercitazioni sui verbali d'arresto",
+    view: "scuola",
+  },
+  {
+    category: "personale",
     icon: "Network",
     title: "Gerarchia",
     desc: "Organico completo diviso per grado",
