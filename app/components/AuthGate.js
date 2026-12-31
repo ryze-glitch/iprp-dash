@@ -15,6 +15,7 @@ import Dashboard from "./Dashboard";
 import PhotoManager from "./PhotoManager";
 import { takeRememberChoice } from "@/lib/rememberLogin";
 import LoginScreen from "./LoginScreen";
+import { ricordaAutorizzazione, statoValido } from "@/lib/discordAuth";
 import { useBuildWatcher } from "./useBuildWatcher";
 
 const STORAGE_KEY = "iprp_profile";
@@ -304,6 +305,7 @@ export default function AuthGate() {
       try { sessionStorage.removeItem(SSO_KEY); } catch { /* storage non disponibile */ }
     }
     if (tornatoConErrore) {
+      ricordaAutorizzazione(false); // al prossimo tentativo Discord richiede l'autorizzazione
       // l'accesso silenzioso non era possibile (app mai autorizzata o Discord senza sessione): schermata normale
       window.history.replaceState(null, "", window.location.pathname);
       setState({ status: "unauthenticated", profile: null, reason: null });
@@ -319,6 +321,11 @@ export default function AuthGate() {
         sessionStorage.removeItem("iprp_after_login");
       } catch { /* storage non disponibile */ }
       window.history.replaceState(null, "", back);
+      if (!statoValido(params.get("state"))) {
+        setState({ status: "unauthenticated", profile: null, reason: "error" });
+        return;
+      }
+      ricordaAutorizzazione(true);
 
       setSigningIn(true);
       setState({ status: "unauthenticated", profile: null, reason: null });

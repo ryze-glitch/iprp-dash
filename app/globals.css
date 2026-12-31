@@ -11232,13 +11232,13 @@ button.gx-chip {
 .lgg-text { margin: 8px 0 18px; color: var(--ink-soft); font-size: 14px; line-height: 1.55; }
 .lgg-discord { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 18px; padding: 15px; border-radius: 12px; background: #5865f2; color: #fff; font-weight: 600; font-size: 15px; text-decoration: none; box-shadow: 0 12px 30px rgba(88, 101, 242, 0.35); transition: transform 0.15s, box-shadow 0.15s; }
 .lgg-discord:hover { transform: translateY(-1px); box-shadow: 0 16px 36px rgba(88, 101, 242, 0.5); }
-.lgg-steps { list-style: none; margin: 20px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: 12px; color: var(--ink-soft); }
+.lgg-steps { list-style: none; margin: 20px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; font-size: 12px; color: var(--ink-soft); }
 .lgg-steps b { color: var(--c-accent-ink); margin-right: 6px; }
 .lgg-verify { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
 .lgg-foot { margin: 0; text-align: center; font-size: 12px; line-height: 1.55; color: var(--ink-soft); }
 .lgg-right { position: relative; min-width: 0; }
-.lgg-prev { position: relative; transform: perspective(1800px) rotateY(-14deg) rotateX(4deg) scale(1.08); transform-origin: left center; margin-right: -160px; border-radius: 16px; border: 1px solid rgba(255, 255, 255, 0.14); background: var(--bg); box-shadow: 0 40px 100px rgba(0, 0, 0, 0.6); overflow: hidden; font-size: 11px; pointer-events: none; user-select: none; }
-.lgg-prev::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent 55%, var(--bg)); }
+.lgg-prev { position: relative; transform: perspective(1800px) rotateY(-12deg) rotateX(4deg); transform-origin: left center; border-radius: 16px; border: 1px solid rgba(255, 255, 255, 0.14); background: var(--bg); box-shadow: 0 40px 100px rgba(0, 0, 0, 0.6); overflow: hidden; font-size: 11px; pointer-events: none; user-select: none; }
+.lgg-prev::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent 80%, color-mix(in srgb, var(--bg) 60%, transparent)); }
 .lgg-prev-bar { display: flex; gap: 6px; align-items: center; padding: 10px 14px; background: var(--surface); border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
 .lgg-prev-bar i { width: 9px; height: 9px; border-radius: 50%; background: #2a3444; }
 .lgg-prev-bar span { margin-left: 10px; color: #6b7a8c; font-size: 10.5px; }
@@ -11257,7 +11257,7 @@ button.gx-chip {
 .lgg-prev-kpi small { font-size: 10px; color: var(--ink-dim); }
 .lgg-prev-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
 .lgg-prev-grid div { border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px; padding: 12px; background: var(--surface); }
-.lgg-prev-grid i { display: block; width: 24px; height: 24px; border-radius: 7px; background: rgb(var(--ink-rgb) / 0.1); margin-bottom: 9px; }
+.lgg-prev-grid i { display: grid; place-items: center; color: var(--c-accent-ink); width: 24px; height: 24px; border-radius: 7px; background: rgb(var(--ink-rgb) / 0.1); margin-bottom: 9px; }
 .lgg-prev-grid b { display: block; font-size: 12px; margin-bottom: 3px; }
 .lgg-prev-grid small { color: var(--ink-dim); font-size: 10px; }
 @media (max-width: 1000px) { .lgg-wrap { grid-template-columns: 1fr; padding: 0 20px; max-width: 520px; } .lgg-right { display: none; } .lgg-card { padding: 24px; } }

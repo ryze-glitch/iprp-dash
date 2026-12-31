@@ -4,7 +4,7 @@ import { BASE } from "@/lib/base";
 import InstallApp from "./InstallApp";
 import RememberCheck from "./RememberCheck";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowRight, Lock } from "lucide-react";
+import { ArrowRight, BookOpenCheck, ClipboardCheck, FilePen, Lock, Network } from "lucide-react";
 import { pageSwap } from "@/lib/motion";
 import { DiscordIcon } from "./icons";
 import { authorizeUrl } from "@/lib/discordAuth";
@@ -18,10 +18,10 @@ const REASONS = {
 const STEPS = ["Autorizza l'accesso su Discord", "Verifica della matricola", "Apertura della dashboard"];
 const MENU = ["Home", "Posta Interna", "Turni di Servizio", "Rapporto di Servizio", "Udienze", "Formazione", "Regolamento"];
 const CARDS = [
-  ["Consulta i rapporti", "Inviati, in revisione ed esiti"],
-  ["Scrivi un rapporto", "Passo passo"],
-  ["Consulta la gerarchia", "Organico per grado"],
-  ["Leggi il regolamento", "Articolo per articolo"],
+  [ClipboardCheck, "Consulta i rapporti", "Inviati, in revisione ed esiti"],
+  [FilePen, "Scrivi un rapporto", "Passo passo"],
+  [Network, "Consulta la gerarchia", "Organico per grado"],
+  [BookOpenCheck, "Leggi il regolamento", "Articolo per articolo"],
 ];
 
 // Anteprima decorativa della dashboard (non interattiva).
@@ -56,9 +56,11 @@ function Anteprima() {
             ))}
           </div>
           <div className="lgg-prev-grid">
-            {CARDS.map(([t, d]) => (
+            {CARDS.map(([Icona, t, d]) => (
               <div key={t}>
-                <i />
+                <i>
+                  <Icona size={14} strokeWidth={2} />
+                </i>
                 <b>{t}</b>
                 <small>{d}</small>
               </div>
