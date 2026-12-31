@@ -4,6 +4,7 @@
 // - Sportello: pagine servite da qui (KV), pratiche nel database D1.
 // - Area Personale: porta alla dashboard, che ha il suo accesso con Discord su D1.
 import { trovaPratica, CODICE } from "../../worker/src/pratiche.js";
+import { conAvviso, soloStriscia } from "./avviso.js";
 
 const ORIGINE = "https://polizia-iprp.web.app";
 const DASH = "https://dash.polizia-iprp.com";
@@ -107,7 +108,8 @@ export default {
             "X-Content-Type-Options": "nosniff",
           },
         });
-        return ext || via.startsWith("/sportello") ? pagina : conBarra(pagina);
+        if (via.startsWith("/sportello")) return ext && ext !== "html" ? pagina : soloStriscia(pagina);
+        return ext ? pagina : conAvviso(conBarra(pagina));
       }
     }
 
@@ -138,6 +140,6 @@ export default {
     const risposta = new Response(r.body, { status: r.status, headers: h });
     if (!/^text\/html/.test(h.get("content-type") || "")) return risposta;
     for (const k of ["etag", "last-modified", "content-length"]) risposta.headers.delete(k);
-    return conBarra(risposta);
+    return conAvviso(conBarra(risposta));
   },
 };
