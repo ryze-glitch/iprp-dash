@@ -5,7 +5,6 @@ import { BASE } from "@/lib/base";
 import { authorizeUrl } from "@/lib/discordAuth";
 import { getRememberPref, setRememberChoice } from "@/lib/rememberLogin";
 import { DiscordIcon } from "./icons";
-import InstallApp from "./InstallApp";
 
 const REASONS = {
   denied: "Accesso disabilitato: risulti licenziato dal dipartimento.",
@@ -52,7 +51,6 @@ function Accesso() {
       <p id="lgf-aiuto" className="lgf-aiuto-testo" hidden={!help}>
         L&apos;accesso controlla da solo ruolo e matricola sul server Discord di IPRP XI. Se sei appena entrato in servizio o hai cambiato account, contatta un superiore.
       </p>
-      <InstallApp className="install-app-login" />
     </div>
   );
 }
@@ -92,6 +90,7 @@ function Finestre() {
           </div>
           <Elenco titolo="Posta Interna" />
           <Elenco titolo="Permessi" chiara />
+          <Elenco titolo="Gerarchia" />
         </div>
         <div className="lgf-col">
           <Elenco titolo="Udienze" righe={4} chiara />
@@ -101,12 +100,21 @@ function Finestre() {
           <Elenco titolo="Gerarchia" righe={6} />
           <Elenco titolo="Formazione" chiara />
           <Elenco titolo="Regolamento" />
+          <Elenco titolo="Organico" chiara />
         </div>
         <div className="lgf-col">
           <Elenco titolo="Regolamento" />
           <Elenco titolo="Organico" righe={6} chiara />
           <Elenco titolo="Rapporti" righe={4} />
           <Elenco titolo="Udienze" chiara />
+          <Elenco titolo="Posta Interna" />
+        </div>
+        <div className="lgf-col">
+          <Elenco titolo="Formazione" chiara />
+          <Elenco titolo="Permessi" righe={6} />
+          <Elenco titolo="Posta Interna" righe={4} chiara />
+          <Elenco titolo="Udienze" />
+          <Elenco titolo="Rapporti" chiara />
         </div>
       </div>
     </div>
