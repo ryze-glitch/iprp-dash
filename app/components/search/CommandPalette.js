@@ -74,6 +74,7 @@ export default function CommandPalette({ profile, roster, access }) {
       if (key === "promozioni" || key === "statistiche") return manager;
       if (key === "richieste") return isValutatore(me);
       if (key === "prenotazioni") return serviziDi(me, profile.roleIds).length > 0;
+      if (key === "arresti") return access.arresti === true;
       if (key === "registro") return isOwnerId(me);
       return true;
     };

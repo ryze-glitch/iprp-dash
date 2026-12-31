@@ -86,7 +86,7 @@ export default function Dashboard({ profile, ownerMode = false, onLogout, onSync
   const { allowed: hrAllowed } = useAccess("hrAccess", profile);
   const { allowed: invAllowed } = useAccess("invAccess", profile);
   const { allowed: staffAllowed } = useAccess("staffAccess", profile);
-  const restricted = { hr: hrAllowed || staffAllowed, investigativa: invAllowed, promozioni: isManager(profile), statistiche: isManager(profile), richieste: isValutatore(profile.discordId), prenotazioni: serviziDi(profile.discordId, profile.roleIds).length > 0 };
+  const restricted = { hr: hrAllowed || staffAllowed, investigativa: invAllowed, arresti: staffAllowed || isManager(profile), promozioni: isManager(profile), statistiche: isManager(profile), richieste: isValutatore(profile.discordId), prenotazioni: serviziDi(profile.discordId, profile.roleIds).length > 0 };
   const roster = useRoster();
   const rank = rankInfo(profile.qualifica);
   const { count: onlineCount, people: onlinePeople } = usePresence(profile);
@@ -120,7 +120,7 @@ export default function Dashboard({ profile, ownerMode = false, onLogout, onSync
           </button>
         </div>
       ) : null}
-      <CommandPalette profile={profile} roster={roster} access={{ hr: hrAllowed, investigativa: invAllowed }} />
+      <CommandPalette profile={profile} roster={roster} access={{ hr: hrAllowed, investigativa: invAllowed, arresti: restricted.arresti }} />
       <WelcomeTour profile={profile} />
       <div className="topbar">
         <div className="topbar-heading">
@@ -172,7 +172,7 @@ export default function Dashboard({ profile, ownerMode = false, onLogout, onSync
       <AnimatePresence mode="wait" initial={false} onExitComplete={() => window.scrollTo({ top: 0 })}>
       <motion.div key={view} {...pageSwap}>
       {section ? (
-        <section.Component profile={profile} onlineIds={onlineIds} roster={roster} param={route.param} />
+        <section.Component profile={profile} onlineIds={onlineIds} roster={roster} param={route.param} staff={staffAllowed} />
       ) : (
         <>
         {NEW_HOME ? <HomeOverview profile={profile} onSync={onSync} syncing={syncing} onManagePhotos={onManagePhotos} /> : (

@@ -69,6 +69,13 @@ export const services = [
     view: "prenotazioni",
   },
   {
+    category: "giudiziario",
+    icon: "Gavel",
+    title: "Verbali d'Arresto",
+    desc: "Controllo dei moduli arresti con le norme di IPRP",
+    view: "arresti",
+  },
+  {
     category: "personale",
     icon: "Briefcase",
     title: "Risorse Umane",

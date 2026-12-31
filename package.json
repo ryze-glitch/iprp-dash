@@ -10,6 +10,7 @@
     "sync-discord-roles": "node scripts/sync-discord-roles.js"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
     "firebase": "^12.19.0",
     "framer-motion": "^12.43.0",
     "lucide-react": "^1.47.0",

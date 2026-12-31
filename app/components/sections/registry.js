@@ -18,6 +18,7 @@ import InstallaApp from "./app/InstallaApp";
 import AiView from "./ai/AiView";
 import PraticheView from "./pratiche/PraticheView";
 import RichiesteView from "./richieste/RichiesteView";
+import ArrestiView from "./arresti/ArrestiView";
 import PrenotazioniView from "./prenotazioni/PrenotazioniView";
 
 // Intestazione e contenuto di ogni sezione aperta dalla dashboard.
@@ -37,6 +38,11 @@ export const SECTIONS = {
     title: ["Prenotazioni", "Questura"],
     sub: "Colloqui, licenze armi, denunce e URP prenotati dai cittadini: conferma o rifiuta, Discord si aggiorna da solo.",
     Component: PrenotazioniView,
+  },
+  arresti: {
+    title: ["Verbali", "d'Arresto"],
+    sub: "Carica gli screenshot dei verbali: reati, pene, tempi, firme e sequestri vengono controllati con le norme di IPRP.",
+    Component: ArrestiView,
   },
   hr: {
     title: ["Risorse", "Umane"],

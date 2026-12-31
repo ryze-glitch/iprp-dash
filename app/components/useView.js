@@ -11,6 +11,7 @@ export const VIEW_HASH = {
   gerarchia: "gerarchia",
   richieste: "richieste-gerarchia",
   prenotazioni: "prenotazioni-questura",
+  arresti: "verbali-arresto",
   hr: "risorse-umane",
   posta: "posta-interna",
   permessi: "richieste-permesso",
