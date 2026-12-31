@@ -17,8 +17,20 @@ const enc = new TextEncoder();
 const b64u = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 const unb64u = (s) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
 
+// Nomi che in JavaScript toccano gli oggetti di sistema: mai accettati, né come campo né dentro un percorso "a.b".
+const VIETATI = new Set(["__proto__", "constructor", "prototype"]);
+async function leggiCorpo(request) {
+  const corpo = JSON.parse(await request.text(), (k, v) => {
+    if (VIETATI.has(k)) throw new Rifiuto("campo non valido", 400);
+    return v;
+  });
+  if (!corpo || typeof corpo !== "object" || Array.isArray(corpo)) throw new Rifiuto("richiesta non valida", 400);
+  return corpo;
+}
+
 async function hmacKey(env) {
-  return crypto.subtle.importKey("raw", enc.encode(env.SESSION_SECRET || "non-impostato"), { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"]);
+  if (!env.SESSION_SECRET) throw new Error("SESSION_SECRET non impostato");
+  return crypto.subtle.importKey("raw", enc.encode(env.SESSION_SECRET), { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"]);
 }
 async function firma(env, payload) {
   const body = b64u(enc.encode(JSON.stringify(payload)));
@@ -114,6 +126,9 @@ const tsOk = (v) => v && typeof v === "object" && typeof v.__ts === "number";
 const minuti = (t) => (/^([01]\d|2[0-3]):[0-5]\d$/.test(t || "") ? true : false);
 const giorno = (d) => /^\d{4}-\d{2}-\d{2}$/.test(d || "");
 
+// i link "su Discord" portano solo a Discord
+const cambiaLink = (old, next) => Boolean(next.discordUrl) && next.discordUrl !== old?.discordUrl && !/^https:\/\/(?:[a-z]+\.)?discord\.com\//.test(next.discordUrl);
+
 // Controlla una scrittura già calcolata. old = documento prima (o null), next = dopo.
 async function puoScrivere(env, s, w, now) {
   const { op, col, id, old, next } = w;
@@ -121,6 +136,7 @@ async function puoScrivere(env, s, w, now) {
     throw new Rifiuto(`${col}/${id}: ${m || "non permesso"}`);
   };
   if (op === "delete") return nega("eliminazione non permessa");
+  if (cambiaLink(old, next)) return nega("link non valido");
   const cambiati = old ? Object.keys(next).filter((k) => JSON.stringify(next[k]) !== JSON.stringify(old[k])) : Object.keys(next);
   switch (col) {
     case "hrAccess":
@@ -197,6 +213,7 @@ async function puoScrivere(env, s, w, now) {
         if (next.by !== s.id) nega("by non corrisponde");
         if (next.status !== "submitted" || next.revision !== 1) nega("rapporto non valido");
         if (!tsOk(next.createdAt) || !tsOk(next.updatedAt)) nega("date non valide");
+        if (["rating", "reviewedBy", "reviewedNome", "reviewNote", "reviewedAt", "discordUrl", "reviewEdits"].some((k) => k in next)) nega("la valutazione la scrive chi revisiona");
         return;
       }
       const solo = (lista) => cambiati.every((k) => lista.includes(k));
@@ -279,6 +296,8 @@ async function puoScrivere(env, s, w, now) {
     case "auditLog":
     case "notifications":
       if (old) nega("non modificabile");
+      if (next.by !== s.id) nega("by non corrisponde");
+      next.byNome = s.nome;
       return;
     case "notifState":
       if (id !== s.id) nega("solo il proprio");
@@ -311,6 +330,7 @@ function risolvi(old, valori, now, profondo = false) {
 }
 function impostaPercorso(obj, percorso, v) {
   const parti = percorso.split(".");
+  if (!pathOk(percorso) || parti.some((p) => VIETATI.has(p))) throw new Rifiuto("campo non valido", 400);
   let o = obj;
   for (let i = 0; i < parti.length - 1; i++) {
     if (!o[parti[i]] || typeof o[parti[i]] !== "object") o[parti[i]] = {};
@@ -394,7 +414,7 @@ async function ruoliDiscord(h) {
 }
 async function accedi(env, body) {
   const token = String(body.token || "");
-  if (env.DEV_FAKE_LOGIN === "1" && token.startsWith("dev:")) {
+  if (Object.hasOwn(env, "DEV_FAKE_LOGIN") && env.DEV_FAKE_LOGIN === "1" && token.startsWith("dev:")) {
     // solo per le prove in locale: "dev:<ID>:<ruoli separati da virgola>"
     const [, id, ruoli] = token.split(":");
     const r = await leggi(env, "roster", id);
@@ -457,6 +477,9 @@ async function servi(env, url) {
       "Content-Type": TIPI[ext] || "application/octet-stream",
       "Cache-Control": immutabile ? "public, max-age=31536000, immutable" : "no-cache",
       "X-Content-Type-Options": "nosniff",
+      "Content-Security-Policy": "frame-ancestors 'self'; object-src 'none'; base-uri 'self'",
+      "Strict-Transport-Security": "max-age=31536000",
+      "Referrer-Policy": "strict-origin-when-cross-origin",
       ...(download ? { "Content-Disposition": `attachment; filename="${chiave.split("/").pop()}"` } : {}),
     },
   });
@@ -475,7 +498,7 @@ export default {
         if (origin && origin !== url.origin) return errore(403, "origine non consentita");
       }
       if (url.pathname === "/api/login" && request.method === "POST") {
-        const out = await accedi(env, await request.json());
+        const out = await accedi(env, await leggiCorpo(request));
         if (out.reason) return json({ reason: out.reason });
         const cookie = `sid=${await firma(env, out.sessione)}; Path=${area || "/"}; HttpOnly; Secure; SameSite=Lax; Max-Age=${Math.floor(out.durata / 1000)}`;
         return json({ profile: out.profile, expires: out.sessione.exp }, 200, { "Set-Cookie": cookie });
@@ -505,8 +528,12 @@ export default {
       }
       const s = await leggiSessione(env, request);
       if (!s) return errore(401, "accesso richiesto");
+      // chi viene disabilitato o tolto dal personale esce subito; nome e qualifica sono quelli di adesso, non del login
+      const attuale = await leggi(env, "roster", s.id);
+      if (!attuale || attuale.data.disabled) return errore(401, "accesso non più attivo");
+      Object.assign(s, { nome: attuale.data.nome, matricola: attuale.data.matricola, qualifica: attuale.data.qualifica });
       if (url.pathname === "/api/me") return json({ id: s.id, nome: s.nome, matricola: s.matricola, qualifica: s.qualifica, roleIds: s.roles, expires: s.exp });
-      const body = request.method === "POST" ? await request.json() : {};
+      const body = request.method === "POST" ? await leggiCorpo(request) : {};
       if (url.pathname === "/api/get") {
         if (!colOk(body.col) || !idOk(body.id)) return errore(400, "richiesta non valida");
         if (!(await puoLeggere(env, s, body.col, body.id))) return errore(403, `${body.col}: lettura non permessa`);
