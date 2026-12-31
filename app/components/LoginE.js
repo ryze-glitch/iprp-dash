@@ -1,13 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { BASE } from "@/lib/base";
 import { authorizeUrl } from "@/lib/discordAuth";
 import { getRememberPref, setRememberChoice } from "@/lib/rememberLogin";
 import InstallApp from "./InstallApp";
 
-// Foto del riquadro a destra, in public/assets. Vuota finché il file non c'è.
-const FOTO = "";
+// Foto del riquadro a destra, in public/assets.
+const FOTO = "login-bg.webp";
 
 const REASONS = {
   denied: "Accesso disabilitato: risulti licenziato dal dipartimento.",
@@ -131,11 +131,26 @@ function Pannello() {
     return () => clearTimeout(id);
   }, [slide]);
 
+  // la foto segue appena il mouse; il movimento sta sul contenitore, l'entrata sull'immagine
+  const foto = useRef(null);
+  const muovi = (e) => {
+    if (!foto.current || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const r = e.currentTarget.getBoundingClientRect();
+    const x = ((e.clientX - r.left) / r.width - 0.5) * -12;
+    const y = ((e.clientY - r.top) / r.height - 0.5) * -12;
+    foto.current.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
+  };
+  const ferma = () => {
+    if (foto.current) foto.current.style.transform = "";
+  };
+
   return (
-    <div className="relative flex w-full flex-col justify-between overflow-hidden rounded-2xl bg-zinc-900 ring-1 ring-inset ring-white/10">
+    <div onMouseMove={muovi} onMouseLeave={ferma} className="relative flex w-full flex-col justify-between overflow-hidden rounded-2xl bg-zinc-900 ring-1 ring-inset ring-white/10">
       {FOTO ? (
         <>
-          <img src={`${BASE}/assets/${FOTO}`} alt="Pattuglia notturna" className="login-photo-settle pointer-events-none absolute inset-0 h-full w-full object-cover" />
+          <div ref={foto} className="pointer-events-none absolute inset-0 transition-transform duration-500 ease-out">
+            <img src={`${BASE}/assets/${FOTO}`} alt="Volante della Polizia in un vicolo di notte" className="login-photo-settle absolute inset-0 h-full w-full object-cover" />
+          </div>
           <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/55 via-black/15 to-black/85" />
         </>
       ) : null}
