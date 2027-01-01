@@ -8,7 +8,7 @@ import { fotoScheda } from "./foto.js";
 
 export const CRON_PROVA = "*/1 * * * *";
 
-const VERSIONE = 3;
+const VERSIONE = 4;
 const KV_PROVA = "prova-messaggi";
 const DISTANZA_POST_MIN = 8; // oltre 7 minuti Discord mostra di nuovo nome e icona su ogni scheda
 const ORE_PUNTINO = 6;       // ogni quante ore il "." che tiene vivo il thread
@@ -77,7 +77,6 @@ export async function sincronizzaProva(env, quando = Date.now()) {
     const vecchia = s && (s.nome !== NOME_WEBHOOK || !s.agg);
     const daRimandare = vecchia && distanzaOk;
     if (s && !daRimandare && (vecchia || (s.fp === fp && !giroPieno))) { report.invariati++; continue; }
-    const avvisa = !s; // la notifica arriva solo con la prima scheda
     if (s && s.fp === fp && !daRimandare) { // controllo periodico: la scheda c'è ancora?
       const res = await conRetry(() => fetch(url(`/messages/${s.id}`)));
       chiamate++;
@@ -97,7 +96,7 @@ export async function sincronizzaProva(env, quando = Date.now()) {
       if (s) {
         const agg = Math.floor(Date.now() / 1000);
         foto++;
-        const res = await mandaScheda("PATCH", url(`/messages/${s.id}`, "with_components=true"), a, agg, false);
+        const res = await mandaScheda("PATCH", url(`/messages/${s.id}`, "with_components=true"), a, agg);
         chiamate++;
         if (res.ok) { s.fp = fp; s.agg = agg; report.aggiornati++; continue; }
         if (res.status !== 404) { report.errori.push(`${a.matricola}: HTTP ${res.status} ${await res.text()}`); continue; }
@@ -106,7 +105,7 @@ export async function sincronizzaProva(env, quando = Date.now()) {
       if (!distanzaOk) { report.inAttesa++; continue; }
       const agg = Math.floor(Date.now() / 1000);
       foto++;
-      const res = await mandaScheda("POST", url("", "wait=true&with_components=true"), a, agg, avvisa);
+      const res = await mandaScheda("POST", url("", "wait=true&with_components=true"), a, agg);
       chiamate++;
       if (!res.ok) { report.errori.push(`${a.matricola}: HTTP ${res.status} ${await res.text()}`); continue; }
       stato.schede[a.matricola] = { id: (await res.json()).id, fp, nome: NOME_WEBHOOK, agg };
@@ -148,19 +147,20 @@ function leggi(r, col) {
   };
 }
 
-// Sopra la foto: tag e ultimo aggiornamento (":R" lo fa contare a Discord da solo: "2 minuti fa").
+// Foto, riga divisoria e una sola riga sotto: ID Discord (senza tag) e ultimo aggiornamento (":R" lo conta Discord: "2 minuti fa").
 // Niente "description" sull'immagine: da telefono Discord ci scrive sopra ALT.
-async function mandaScheda(metodo, indirizzo, a, agg, avvisa) {
+async function mandaScheda(metodo, indirizzo, a, agg) {
   const foto = await fotoScheda(a);
   const dati = {
     ...(metodo === "POST" ? { username: NOME_WEBHOOK } : {}),
     flags: 1 << 15,
-    allowed_mentions: avvisa && a.discordId ? { users: [a.discordId] } : { parse: [] },
+    allowed_mentions: { parse: [] },
     attachments: [{ id: 0, filename: "scheda.png" }],
-    components: [
-      { type: 10, content: `${a.discordId ? `<@${a.discordId}>  |  ` : ""}Ultimo aggiornamento: <t:${agg}:R>` },
+    components: [{ type: 17, components: [
       { type: 12, items: [{ media: { url: "attachment://scheda.png" } }] },
-    ],
+      { type: 14, divider: true, spacing: 1 },
+      { type: 10, content: `-# ${a.discordId ? `ID Discord: ${a.discordId}  |  ` : ""}Ultimo aggiornamento <t:${agg}:R>` },
+    ] }],
   };
   return conRetry(() => {
     const fd = new FormData();

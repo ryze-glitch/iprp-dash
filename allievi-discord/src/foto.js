@@ -7,7 +7,7 @@ import altro from "./file/scheda-altro.bin";
 import lettere from "./file/lettere.bin";
 import INDICE from "./file/lettere.json";
 
-const W = 600, H = 344, RISERVA = 48;
+const W = 566, H = 350, RISERVA = 48;
 const FONDI = { operativo, promosso, congedato, rimandato, altro };
 const CRC = Uint32Array.from({ length: 256 }, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1; return n; });
 
@@ -37,15 +37,16 @@ export function qualeStato(stato) {
 // Un carattere che manca perde l'accento; se manca ancora si salta.
 const SENZA_ACCENTO = { Đ: "D", đ: "d", Ð: "D", Ł: "L", ł: "l", Ø: "O", ø: "o", ß: "ss" };
 const scrivibile = (t) => [...String(t).normalize("NFC").replace(/[ĐđÐŁłØøß]/g, (c) => SENZA_ACCENTO[c])].map((c) => (INDICE[36][c] ? c : [...c.normalize("NFD")][0])).filter((c) => INDICE[36][c]).join("").replace(/\s+/g, " ").trim();
-const larghezza = (t, corpo) => [...t].reduce((n, c) => n + INDICE[corpo][c][5], 0);
+const larghezza = (t, corpo) => [...t].reduce((n, c) => n + (INDICE[corpo][c]?.[5] ?? 0), 0);
+const CORPI = Object.keys(INDICE).map(Number).sort((a, b) => b - a);
 
-function scrivi(righe, pixel, t, x, y, corpo, spazio, { destra = false, rampa = 0 } = {}) {
+function scrivi(righe, pixel, t, x, y, corpo, spazio, { centro = false, rampa = 0 } = {}) {
   t = scrivibile(t) || "—";
-  while (larghezza(t, corpo) > spazio && corpo > 20) corpo -= 2;
+  for (const c of CORPI) if (c < corpo && larghezza(t, corpo) > spazio) corpo = c;
   while (larghezza(t, corpo) > spazio) t = t.slice(0, -1);
-  if (destra) x -= larghezza(t, corpo);
+  if (centro) x -= Math.round(larghezza(t, corpo) / 2);
   for (const c of t) {
-    const [pos, w, h, sx, su, avanti] = INDICE[corpo][c];
+    const [pos, w, h, sx, su, avanti] = INDICE[corpo][c] || [0, 0, 0, 0, 0, 0];
     for (let r = 0; r < h; r++) {
       const riga = (y - su + r) * (W + 1) + 1 + x + sx;
       for (let k = 0; k < w; k++) {
@@ -60,7 +61,7 @@ function scrivi(righe, pixel, t, x, y, corpo, spazio, { destra = false, rampa = 
 // Massimiliano Bartolomeo Castiglione -> Massimiliano B. Castiglione, solo se intero sarebbe troppo piccolo
 function nomeCorto(nome, spazio) {
   const t = scrivibile(nome), p = t.split(" ");
-  if (larghezza(t, 26) <= spazio || p.length < 3) return t;
+  if (larghezza(t, 38) <= spazio || p.length < 3) return t;
   return [p[0], ...p.slice(1, -1).map((x) => `${x[0]}.`), p.at(-1)].join(" ");
 }
 
@@ -68,11 +69,11 @@ export async function fotoScheda(a) {
   const { tipo, scritta } = qualeStato(a.stato);
   const [fondo, pixel] = await Promise.all([apri(FONDI[tipo]), (pronte ||= apri(lettere))]);
   const righe = fondo.subarray(1024); // prima la tavolozza (768) e le trasparenze (256)
-  scrivi(righe, pixel, nomeCorto(a.nome, 270), 24, 196, 36, 270);
-  scrivi(righe, pixel, a.matricola, 328, 196, 36, 248);
-  scrivi(righe, pixel, a.ore ?? "—", 24, 314, 36, 270);
-  scrivi(righe, pixel, a.ingresso ?? "—", 328, 314, 36, 248);
-  if (scritta) scrivi(righe, pixel, scritta, 576, 62, 24, 176, { destra: true, rampa: RISERVA });
+  scrivi(righe, pixel, nomeCorto(a.nome, 522), 22, 172, 38, 522);
+  scrivi(righe, pixel, a.ore ?? "—", 22, 302, 64, 280, { rampa: RISERVA });
+  scrivi(righe, pixel, a.matricola, 342, 250, 26, 206);
+  scrivi(righe, pixel, a.ingresso ?? "—", 342, 330, 26, 206);
+  if (scritta) scrivi(righe, pixel, scritta, 456, 59, 20, 160, { centro: true, rampa: 2 * RISERVA });
   const testa = new Uint8Array(13), v = new DataView(testa.buffer);
   v.setUint32(0, W); v.setUint32(4, H); testa.set([8, 3, 0, 0, 0], 8);
   return new Blob([
