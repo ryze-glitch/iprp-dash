@@ -73,7 +73,7 @@ export async function fotoScheda(a) {
   scrivi(righe, pixel, a.ore ?? "—", 22, 302, 64, 280, { rampa: RISERVA });
   scrivi(righe, pixel, a.matricola, 342, 250, 26, 206);
   scrivi(righe, pixel, a.ingresso ?? "—", 342, 330, 26, 206);
-  if (scritta) scrivi(righe, pixel, scritta, 456, 59, 20, 160, { centro: true, rampa: 2 * RISERVA });
+  if (scritta) scrivi(righe, pixel, scritta, 466, 59, 20, 140, { centro: true, rampa: 2 * RISERVA });
   const testa = new Uint8Array(13), v = new DataView(testa.buffer);
   v.setUint32(0, W); v.setUint32(4, H); testa.set([8, 3, 0, 0, 0], 8);
   return new Blob([
