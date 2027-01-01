@@ -61,7 +61,7 @@ def fondo(scritta, colore, piano, icon):
     return f'''<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}"><defs><clipPath id="r"><rect width="{W}" height="{H}" rx="10"/></clipPath><linearGradient id="g" x1="0" y1="0" x2="1" y2=".2"><stop stop-color="#1c2a4a"/><stop offset=".75" stop-color="{FONDO}"/></linearGradient></defs><g clip-path="url(#r)">
 <rect width="{W}" height="{H}" fill="{FONDO}"/><rect width="{W}" height="104" fill="url(#g)"/>{riga(0, 104, W, 2)}{riga(0, 190, W, 2)}{riga(320, 192, 2, H - 192)}{riga(322, 270, W - 322, 2)}
 <image href="{stemma}" x="20" y="14" width="59" height="76"/>{testo(96, 50, 28, 700, "#ffffff", "Fascicolo Personale")[0]}{grigio(96, 78, "Polizia di Stato – Periodo di Prova")}{targa}
-{grigio(22, 132, "Agente in Prova")}{grigio(22, 224, "Ore di Volante")}{grigio(342, 220, "Matricola")}{grigio(342, 300, "Ingresso")}</g></svg>'''
+{grigio(22, 132, "Operatore")}{grigio(22, 224, "Ore di Volante")}{grigio(342, 220, "Matricola")}{grigio(342, 300, "Ingresso")}</g></svg>'''
 
 (tmp / "s.json").write_text(json.dumps({k: fondo(*v) for k, v in STATI.items()}))
 subprocess.run(["node", str(QUI / "foto.mjs"), str(tmp)], check=True)
