@@ -1,5 +1,6 @@
 // Agenti in Prova: secondo foglio, stesso webhook, messaggi dentro un thread.
-// Una scheda per agente: si crea una volta; quando il foglio cambia si ridisegna la foto nello stesso messaggio.
+// Una scheda per agente: si crea una volta; a ogni giro si riscrive l'ultimo aggiornamento (come per gli allievi)
+// e la foto si ridisegna nello stesso messaggio solo quando il foglio cambia.
 import {
   caricaDbDiscord, cercaDiscordId, conRetry, discordJson,
   leggiFoglio, pad, parseData, parseOre, sha1, sleep, trovaColonne,
@@ -13,6 +14,7 @@ const KV_PROVA = "prova-messaggi";
 const DISTANZA_POST_MIN = 8; // oltre 7 minuti Discord mostra di nuovo nome e icona su ogni scheda
 const ORE_PUNTINO = 6;       // ogni quante ore il "." che tiene vivo il thread
 const MAX_CHIAMATE = 40;
+const ORE_FOTO = 6;          // ogni quante ore la foto si ricarica comunque: il suo indirizzo Discord non dura per sempre
 const MAX_FOTO = 3;          // foto disegnate per giro: il piano gratuito dà poco tempo di calcolo, le altre al minuto dopo
 const MINUTI_VUOTO = 10;     // foglio vuoto da tanto: è voluto, non qualcuno che lo sta sistemando
 const NOME_WEBHOOK = "Gestionario Agenti in Prova - PDS XI";
@@ -76,13 +78,26 @@ export async function sincronizzaProva(env, quando = Date.now()) {
     // Il nome di un messaggio già mandato non si modifica, e una scheda vecchio tipo non diventa Components V2: si rimanda.
     const vecchia = s && (s.nome !== NOME_WEBHOOK || !s.agg);
     const daRimandare = vecchia && distanzaOk;
-    if (s && !daRimandare && (vecchia || (s.fp === fp && !giroPieno))) { report.invariati++; continue; }
-    if (s && s.fp === fp && !daRimandare) { // controllo periodico: la scheda c'è ancora?
-      const res = await conRetry(() => fetch(url(`/messages/${s.id}`)));
-      chiamate++;
-      if (res.status !== 404) { report.invariati++; continue; }
-      delete stato.schede[a.matricola]; // tolta a mano su Discord: si rimanda
-      s = null;
+    if (vecchia && !daRimandare) { report.invariati++; continue; }
+    if (s && !daRimandare && s.fp === fp && Date.now() - (s.caricata || 0) < ORE_FOTO * 3_600_000) { // solo l'orario
+      try {
+        if (!s.foto) { // scheda mandata prima che si tenesse l'indirizzo della foto: si legge una volta
+          const res = await conRetry(() => fetch(url(`/messages/${s.id}`)));
+          chiamate++;
+          if (res.status === 404) { delete stato.schede[a.matricola]; continue; } // tolta a mano: al giro dopo si rimanda
+          if (!res.ok) { report.errori.push(`${a.matricola}: HTTP ${res.status}`); continue; }
+          s.foto = indirizzoFoto(await res.json());
+          if (!s.foto) { delete s.caricata; report.errori.push(`${a.matricola}: foto non trovata nel messaggio`); continue; }
+        }
+        const res = await mandaScheda("PATCH", url(`/messages/${s.id}`, "with_components=true"), a, Math.floor(Date.now() / 1000), s.foto);
+        chiamate++;
+        if (res.ok) report.invariati++;
+        else if (res.status === 404) delete stato.schede[a.matricola];
+        else { delete s.foto; delete s.caricata; report.errori.push(`${a.matricola}: HTTP ${res.status} ${await res.text()}`); }
+      } catch (e) {
+        report.errori.push(`${a.matricola}: ${e.message}`);
+      }
+      continue;
     }
     if (foto >= MAX_FOTO) { report.inAttesa++; continue; }
     try {
@@ -98,7 +113,7 @@ export async function sincronizzaProva(env, quando = Date.now()) {
         foto++;
         const res = await mandaScheda("PATCH", url(`/messages/${s.id}`, "with_components=true"), a, agg);
         chiamate++;
-        if (res.ok) { s.fp = fp; s.agg = agg; report.aggiornati++; continue; }
+        if (res.ok) { Object.assign(s, { fp, agg, foto: indirizzoFoto(await res.json()), caricata: Date.now() }); report.aggiornati++; continue; }
         if (res.status !== 404) { report.errori.push(`${a.matricola}: HTTP ${res.status} ${await res.text()}`); continue; }
         delete stato.schede[a.matricola]; // tolta a mano su Discord: si rimanda
       }
@@ -108,7 +123,8 @@ export async function sincronizzaProva(env, quando = Date.now()) {
       const res = await mandaScheda("POST", url("", "wait=true&with_components=true"), a, agg);
       chiamate++;
       if (!res.ok) { report.errori.push(`${a.matricola}: HTTP ${res.status} ${await res.text()}`); continue; }
-      stato.schede[a.matricola] = { id: (await res.json()).id, fp, nome: NOME_WEBHOOK, agg };
+      const msg = await res.json();
+      stato.schede[a.matricola] = { id: msg.id, fp, nome: NOME_WEBHOOK, agg, foto: indirizzoFoto(msg), caricata: Date.now() };
       stato.ultimoPost = Date.now();
       report.inviati++;
       await env.ALLIEVI_KV.put(KV_PROVA, JSON.stringify(stato)); // subito: se il giro si interrompe non si rimanda
@@ -132,6 +148,8 @@ async function puntino(url, stato, report) {
   else report.errori.push(`puntino non cancellato: HTTP ${del.status}`);
 }
 
+const indirizzoFoto = (msg) => msg?.components?.[0]?.components?.[0]?.items?.[0]?.media?.url;
+
 function leggi(r, col) {
   const val = (i) => (i >= 0 && r[i] != null ? String(r[i]).replace(/\s+/g, " ").trim() : "");
   const nome = val(col.nome), matricola = val(col.matricola).toUpperCase();
@@ -149,20 +167,22 @@ function leggi(r, col) {
 
 // Foto, riga divisoria e una sola riga sotto: ID Discord (senza tag) e ultimo aggiornamento (":R" lo conta Discord: "2 minuti fa").
 // Niente "description" sull'immagine: da telefono Discord ci scrive sopra ALT.
-async function mandaScheda(metodo, indirizzo, a, agg) {
-  const foto = await fotoScheda(a);
+// Con "giaCaricata" si riscrive solo l'orario: la foto resta quella, senza ridisegnarla né ricaricarla.
+async function mandaScheda(metodo, indirizzo, a, agg, giaCaricata) {
+  const foto = giaCaricata ? null : await fotoScheda(a);
   const dati = {
     ...(metodo === "POST" ? { username: NOME_WEBHOOK } : {}),
     flags: 1 << 15,
     allowed_mentions: { parse: [] },
-    attachments: [{ id: 0, filename: "scheda.png" }],
+    ...(foto ? { attachments: [{ id: 0, filename: "scheda.png" }] } : {}),
     components: [{ type: 17, components: [
-      { type: 12, items: [{ media: { url: "attachment://scheda.png" } }] },
+      { type: 12, items: [{ media: { url: giaCaricata || "attachment://scheda.png" } }] },
       { type: 14, divider: true, spacing: 1 },
       { type: 10, content: `-# ${a.discordId ? `ID Discord: ${a.discordId}  |  ` : ""}Ultimo aggiornamento <t:${agg}:R>` },
     ] }],
   };
   return conRetry(() => {
+    if (!foto) return fetch(indirizzo, { method: metodo, headers: { "Content-Type": "application/json" }, body: JSON.stringify(dati) });
     const fd = new FormData();
     fd.append("payload_json", JSON.stringify(dati));
     fd.append("files[0]", foto, "scheda.png");
