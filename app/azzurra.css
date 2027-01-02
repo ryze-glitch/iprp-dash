@@ -73,6 +73,10 @@
 .hz-q { flex: none; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 16px; background: #d3ebff; color: var(--accent); }
 .hz-c:focus-visible, .hz-l:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
 
+@container (max-width: 1450px) {
+  .hz-a1 { width: 260px; right: 20px; }
+  .hz-a2 { width: 250px; }
+}
 @container (max-width: 1240px) {
   .hz h1 { font-size: 44px; }
   .hz-griglia { gap: 12px; margin-top: 22px; grid-auto-rows: minmax(84px, auto); }
@@ -132,6 +136,13 @@
   .az .role-chip { background: #fff; border-color: transparent; }
   .az .role-chip-dot { display: none; }
   .az .sidebar-logout { margin: 0; justify-content: center; border: 0; border-radius: 99px; padding: 13px; background: #0b2038; color: #fff; }
+}
+/* Computer: tutto più piccolo, perché su uno schermo 1920x1080 la home stia senza scorrere */
+@media (min-width: 901px) {
+  .az { --z: 0.82; }
+  .az .shell { grid-template-columns: 266px minmax(0, 1fr); }
+  .az .sidebar { zoom: var(--z); top: calc(16px / var(--z)); height: calc((100vh - 32px) / var(--z)); margin: calc(16px / var(--z)) 0 calc(16px / var(--z)) calc(16px / var(--z)); }
+  .az .hz { zoom: var(--z); max-width: 1760px; }
 }
 @media (min-width: 901px) and (max-height: 860px) {
   .az .agent-portrait { width: 132px; height: 158px; }

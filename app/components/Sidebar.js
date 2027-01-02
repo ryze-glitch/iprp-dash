@@ -5,6 +5,7 @@ import { Camera, LogOut } from "lucide-react";
 import { resolveRoles } from "@/lib/discordRoles";
 import { canManagePhotos, rankLabel } from "@/lib/ranks";
 import { initials } from "@/lib/initials";
+import { titleCase } from "@/lib/hr";
 import { portraitOf, useAgentPhoto, useRoleMeta } from "./useLiveDoc";
 import { RankLine } from "./Rank";
 
@@ -74,7 +75,7 @@ export default function Sidebar({ profile, onLogout, onManagePhotos }) {
             </button>
           ) : null}
         </div>
-        <div className="sidebar-name">{profile.nome}</div>
+        <div className="sidebar-name">{titleCase(profile.nome)}</div>
         <div className="sidebar-grado">
           @{profile.username} <span aria-hidden="true">|</span> {profile.matricola}
         </div>
