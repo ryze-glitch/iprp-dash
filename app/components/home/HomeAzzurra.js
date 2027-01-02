@@ -87,8 +87,12 @@ export default function HomeAzzurra({ profile, sezioni, restricted }) {
 
   return (
     <div className="hz">
-      <h1>
-        {saluto(ora.getHours())}, {nomeProprio(profile.nome)}.
+      <h1 aria-label={`${saluto(ora.getHours())}, ${nomeProprio(profile.nome)}.`}>
+        {`${saluto(ora.getHours())}, ${nomeProprio(profile.nome)}.`.split(" ").map((parola, i) => (
+          <span key={i} className="hz-parola" aria-hidden="true" style={{ "--i": i }}>
+            {parola}{" "}
+          </span>
+        ))}
       </h1>
       <p className="hz-sotto">
         {totale ? (
@@ -102,11 +106,11 @@ export default function HomeAzzurra({ profile, sezioni, restricted }) {
       {/* l'installazione dal browser (telefono); il programma per Windows ha il suo riquadro */}
       <InstallApp />
       <nav className="hz-griglia" aria-label="Sezioni">
-        {grandi.map((s) => {
+        {grandi.map((s, i) => {
           const [classe, testo, disegno] = GRANDI[s.view];
           const no = chiusa(s);
           return (
-            <button key={s.view} type="button" className={`hz-c hz-${classe}`} disabled={no} onClick={() => openView(s.view)}>
+            <button key={s.view} type="button" className={`hz-c hz-${classe}`} style={{ "--i": i }} disabled={no} onClick={() => openView(s.view)}>
               <span className="hz-x">
                 <b>{s.title}</b>
                 <small>{testo}</small>
@@ -120,11 +124,11 @@ export default function HomeAzzurra({ profile, sezioni, restricted }) {
             </button>
           );
         })}
-        {piccoli.map((s) => {
+        {piccoli.map((s, i) => {
           const Icona = ICONS[s.icon];
           const no = chiusa(s);
           return (
-            <button key={s.view} type="button" className="hz-l" disabled={no} onClick={() => openView(s.view)}>
+            <button key={s.view} type="button" className="hz-l" style={{ "--i": grandi.length + i }} disabled={no} onClick={() => openView(s.view)}>
               <span className="hz-q">{no ? <Lock size={22} strokeWidth={1.7} /> : <Icona size={26} strokeWidth={1.6} />}</span>
               <span>
                 <b>{s.title}</b>

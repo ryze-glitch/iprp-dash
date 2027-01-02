@@ -4,6 +4,7 @@ import InstallApp from "./InstallApp";
 import { useAppUsageReporter } from "./hr/useAppUsage";
 import { useMemo, useState, useEffect, useLayoutEffect } from "react";
 import { AnimatePresence, motion } from "framer-motion";
+import Lenis from "lenis";
 import { ArrowLeft, CalendarDays, Eye, FolderOpen, Home, Mail } from "lucide-react";
 import { stopPreview } from "@/lib/preview";
 import PreviewPicker from "./PreviewPicker";
@@ -92,6 +93,12 @@ export default function Dashboard({ profile, ownerMode = false, onLogout, onSync
       root.classList.remove("az");
       root.removeAttribute("data-theme");
     };
+  }, []);
+  // Scorrimento morbido con la rotella (il tocco resta quello del telefono).
+  useEffect(() => {
+    if (!CHIARA || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return undefined;
+    const lenis = new Lenis({ autoRaf: true, allowNestedScroll: true, lerp: 0.1 });
+    return () => lenis.destroy();
   }, []);
   useRoleAccessSync(profile);
   useAppUsageReporter(profile);
