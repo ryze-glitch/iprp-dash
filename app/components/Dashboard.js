@@ -2,7 +2,7 @@
 
 import InstallApp from "./InstallApp";
 import { useAppUsageReporter } from "./hr/useAppUsage";
-import { useMemo, useState, useEffect } from "react";
+import { useMemo, useState, useEffect, useLayoutEffect } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowLeft, CalendarDays, Eye, FolderOpen, Home, Mail } from "lucide-react";
 import { stopPreview } from "@/lib/preview";
@@ -21,7 +21,8 @@ import { isValutatore } from "@/lib/hr";
 import { serviziDi } from "@/lib/prenotazioni";
 import { useAccess, useRoleAccessSync, useRoster } from "./hr/useHr";
 import { openView, useRoute } from "./useView";
-import { NEW_HOME, isBeta, isComingSoon } from "@/lib/features";
+import { CHIARA, NEW_HOME, isBeta, isComingSoon } from "@/lib/features";
+import HomeAzzurra from "./home/HomeAzzurra";
 import HomeOverview from "./home/HomeOverview";
 import NavSidebar from "./NavSidebar";
 import { useUnreadMail } from "./sections/mail/useMail";
@@ -81,6 +82,17 @@ export default function Dashboard({ profile, ownerMode = false, onLogout, onSync
       document.title = "Dashboard\u00a0 -\u00a0 PDS XI"; // uscendo, torna il titolo della pagina di accesso
     };
   }, [sectionName]);
+  // Colori chiari solo dopo l'accesso: la pagina di accesso resta com'è.
+  useLayoutEffect(() => {
+    if (!CHIARA) return undefined;
+    const root = document.documentElement;
+    root.classList.add("az");
+    root.setAttribute("data-theme", "light");
+    return () => {
+      root.classList.remove("az");
+      root.removeAttribute("data-theme");
+    };
+  }, []);
   useRoleAccessSync(profile);
   useAppUsageReporter(profile);
   const { allowed: hrAllowed } = useAccess("hrAccess", profile);
@@ -137,7 +149,7 @@ export default function Dashboard({ profile, ownerMode = false, onLogout, onSync
                 </h1>
                 <p className="topbar-sub">{section.sub}</p>
               </motion.div>
-            ) : (
+            ) : CHIARA ? null : (
               <motion.div key="home-head" {...pageSwap}>
                 <p className="topbar-kicker">Polizia di Stato · IPRP XI</p>
                 <h1 className="topbar-title">
@@ -173,6 +185,8 @@ export default function Dashboard({ profile, ownerMode = false, onLogout, onSync
       <motion.div key={view} {...pageSwap}>
       {section ? (
         <section.Component profile={profile} onlineIds={onlineIds} roster={roster} param={route.param} staff={staffAllowed} />
+      ) : CHIARA ? (
+        <HomeAzzurra profile={profile} sezioni={disponibili} restricted={restricted} />
       ) : (
         <>
         {NEW_HOME ? <HomeOverview profile={profile} onSync={onSync} syncing={syncing} onManagePhotos={onManagePhotos} /> : (

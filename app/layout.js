@@ -1,5 +1,6 @@
 import "./globals.css";
 import "./tailwind.css";
+import "./azzurra.css";
 import Guard from "./components/Guard";
 import { BASE } from "@/lib/base";
 import { NEW_HOME, RESTYLE } from "@/lib/features";
