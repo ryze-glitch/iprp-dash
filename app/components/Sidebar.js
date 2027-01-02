@@ -35,7 +35,8 @@ export function RoleChip({ role, index }) {
 export default function Sidebar({ profile, onLogout, onManagePhotos }) {
   const photo = useAgentPhoto(profile.discordId, true);
   const roleMeta = useRoleMeta();
-  const roles = resolveRoles(profile.roleIds ?? profile.ruoli ?? [], roleMeta);
+  // i ruoli senza nome (solo numero ID) non si mostrano né si contano
+  const roles = resolveRoles(profile.roleIds ?? profile.ruoli ?? [], roleMeta).filter((r) => r.known);
   const canEdit = canManagePhotos(profile.qualifica);
   const portrait = portraitOf(photo, profile.avatar);
 
